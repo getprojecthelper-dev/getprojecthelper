@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { premadeAvailabilityKey, usePremadeAvailability } from "@/hooks/use-site-availability";
-import { getPaddleEnvironment } from "@/lib/paddle";
+import { usePaymentEnvironment } from "@/lib/razorpay";
 import {
   deleteListing,
   listAdminListings,
@@ -57,7 +57,7 @@ async function resizeImage(file: File): Promise<string> {
 }
 
 export function AdminProjectPricing() {
-  const environment = getPaddleEnvironment();
+  const environment = usePaymentEnvironment();
   const queryClient = useQueryClient();
   const list = useServerFn(listAdminListings);
   const save = useServerFn(saveListing);
@@ -100,7 +100,7 @@ export function AdminProjectPricing() {
 
   const priceMinor = draft ? Math.round(Number(draft.price || 0) * 100) : 0;
   const valid = draft && draft.title.trim().length >= 2 && draft.description.trim().length >= 10
-    && draft.techStack.trim() && priceMinor >= 70;
+    && draft.techStack.trim() && priceMinor >= 100;
 
   return (
     <>

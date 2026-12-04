@@ -7,10 +7,9 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import {
-  getPaddleEnvironment,
-  getLocalizedProjectPricing,
-  openProjectCheckout,
-} from "@/lib/paddle";
+  usePaymentEnvironment,
+  useRazorpayCheckout,
+} from "@/lib/razorpay";
 import { getLiveListing } from "@/lib/premade-listings.functions";
 import { getProjectPurchase } from "@/lib/premade.functions";
 import { DOMAINS, getTemplate } from "@/lib/project-domain";
@@ -34,7 +33,8 @@ function ProjectDetails() {
   const { projectId } = Route.useParams();
   const { user } = useAuth();
   const navigate = useNavigate();
-  const environment = getPaddleEnvironment();
+  const environment = usePaymentEnvironment();
+  const { openProjectCheckout } = useRazorpayCheckout();
   const [busy, setBusy] = useState(false);
   const { data: entry, isPending } = useQuery({
     queryKey: ["premade-listing", projectId],
@@ -43,11 +43,6 @@ function ProjectDetails() {
   const { data: purchase } = useQuery({
     queryKey: ["project-purchase", projectId, environment],
     queryFn: () => getProjectPurchase({ data: { id: projectId, environment } }),
-  });
-  const { data: localizedPrice } = useQuery({
-    queryKey: ["premade-localized-price", entry?.providerPriceId],
-    queryFn: () => getLocalizedProjectPricing(entry?.providerPriceId ?? "", 0),
-    enabled: Boolean(entry?.providerPriceId && entry.isAvailable),
   });
   if (isPending)
     return (
@@ -63,9 +58,7 @@ function ProjectDetails() {
     setBusy(true);
     try {
       await openProjectCheckout({
-        priceId: entry.providerPriceId ?? "",
         catalogProjectId: entry.id,
-        userId: user.id,
         ...(user.email ? { customerEmail: user.email } : {}),
       });
     } catch (error) {
@@ -118,7 +111,7 @@ function ProjectDetails() {
             used to operate a business or commercial service.
           </div>
           <p className="mt-1 text-3xl font-semibold">
-            {localizedPrice?.salePrice ?? `₹${(entry.priceMinor / 100).toLocaleString("en-IN")}`}
+            {`₹${(entry.priceMinor / 100).toLocaleString("en-IN")}`}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">One-time purchase</p>
           {purchase?.owned && purchase.projectId ? (

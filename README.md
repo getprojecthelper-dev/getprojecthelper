@@ -35,8 +35,8 @@ AI usage is metered in credits based on actual model token usage:
 
 - Credits settle at real model rates (1,000 input tokens = 1 credit; 1,000 output tokens = 5 credits).
 - When credits run out, AI features pause until the next monthly reset or an upgrade.
-- Prices adapt to the visitor's region (₹ in India, local currency elsewhere).
-- Subscriptions are handled through Paddle checkout with webhook-based activation.
+- New checkout prices are billed in INR.
+- Subscriptions are handled through Razorpay checkout with provider-verified activation.
 
 ### For admins
 
@@ -55,7 +55,7 @@ An admin panel with a dedicated sidebar:
 - **Editor:** Monaco (the editor engine behind VS Code), lazy-loaded after hydration
 - **Backend:** Lovable Cloud (auth, database, row-level security)
 - **AI:** Direct OpenAI integration (GPT Luna 6 model) for the builder, mentor, and PM tools
-- **Payments:** Paddle subscriptions
+- **Payments:** Razorpay subscriptions and one-time project orders
 - **Email:** Transactional email via notify.getprojecthelper.com
 
 ## Key behaviors
@@ -87,5 +87,21 @@ When adding a feature, keep it connected to a specific project and its lifecycle
 - Tailwind CSS v4 and Radix-based UI primitives
 - Drizzle ORM and Postgres-backed Lovable Cloud services
 - OpenAI-powered server-side AI features
-- Paddle subscriptions
+- Razorpay subscriptions and one-time project orders
 - Bun for package management and scripts
+
+
+## Razorpay setup
+
+The linked Razorpay connection supplies credentials securely at runtime. Do not commit keys or add a credential-bearing `.env` file. Checkout verifies payment by reading Razorpay through the connection, not by trusting the browser or webhook body; the private signing key is not exposed to the app.
+
+After publishing, add a webhook in Razorpay **Accounts & Settings → Webhooks → Add New Webhook**:
+
+- URL: `https://www.getprojecthelper.com/api/public/razorpay-webhook`
+- Events: `payment.captured`, `payment.authorized`, `order.paid`, `subscription.authenticated`, `subscription.activated`, `subscription.charged`, `subscription.pending`, `subscription.halted`, `subscription.cancelled`, `subscription.completed`.
+- Leave the webhook Secret field empty: the app independently verifies known orders/subscriptions through Razorpay before writing payment state.
+- Configure separate webhooks in test and live modes. For preview testing use `https://project--340a8cfe-0ebb-47c8-8fe1-b3be45e9420d-dev.lovable.app/api/public/razorpay-webhook`.
+
+Use the cards listed for **Subscriptions** on https://razorpay.com/docs/payments/payments/test-card-details/ to test a monthly plan. Standard Checkout can ask for human verification in automated browsers; complete that step manually. No balance or project is granted from a browser success callback alone.
+
+Before going live, complete Razorpay KYC/site review, register the published domain, and enter the live key pair on the **existing connection**. Preview and published sites share this connection and will both take real payments after the switch. Live plans are created automatically on first use; configure the live webhook again and publish. Verify with a small real payment and refund it. Legacy subscriptions do not migrate; cancellation/refunds use the original receipt/provider support. Tax handling remains the seller's responsibility.

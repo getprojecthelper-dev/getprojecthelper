@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { gatewayFetch, type PaddleEnv } from "@/lib/paddle.server";
+
 
 /** Permanently removes the signed-in user's account and app data. */
 export const deleteMyAccount = createServerFn({ method: "POST" })
@@ -11,41 +11,21 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const userId = context.userId;
+    const { razorpay, syncSubscription, razorpayConfig } = await import("@/lib/razorpay.server");
     const { data: subscriptions, error: subscriptionsError } = await supabaseAdmin
       .from("subscriptions")
-      .select("paddle_subscription_id, environment, status")
+      .select("provider_subscription_id,payment_provider,environment,status")
       .eq("user_id", userId);
 
     if (subscriptionsError)
       throw new Error("We couldn't verify your subscriptions. Your account was not deleted.");
 
     for (const subscription of subscriptions ?? []) {
-      const id = subscription.paddle_subscription_id;
-      const status = subscription.status.toLowerCase();
-      const environment = subscription.environment;
-      if (!id || !["active", "trialing", "past_due", "paused"].includes(status)) continue;
-      if (environment !== "sandbox" && environment !== "live") {
-        throw new Error(
-          "We couldn't verify your billing environment. Your account was not deleted.",
-        );
-      }
-
-      let response: Response;
-      try {
-        response = await gatewayFetch(environment as PaddleEnv, `/subscriptions/${id}/cancel`, {
-          method: "POST",
-          body: JSON.stringify({ effective_from: "immediately" }),
-        });
-      } catch {
-        throw new Error(
-          "We couldn't cancel your active subscription. Your account was not deleted.",
-        );
-      }
-      if (!response.ok) {
-        throw new Error(
-          "We couldn't cancel your active subscription. Your account was not deleted.",
-        );
-      }
+      if (!["created", "authenticated", "active", "trialing", "past_due", "paused", "halted"].includes(subscription.status)) continue;
+      if (subscription.payment_provider !== "razorpay") throw new Error("Cancel your previous-provider subscription using its billing receipt or support before deleting your account.");
+      if (!subscription.provider_subscription_id || subscription.environment !== razorpayConfig().environment) throw new Error("Contact support to cancel your other billing-mode subscription before deleting your account.");
+      await razorpay(`subscriptions/${subscription.provider_subscription_id}/cancel`, { method: "POST", body: { cancel_at_cycle_end: 0 } });
+      await syncSubscription(subscription.provider_subscription_id);
     }
 
     // These tables keep user IDs without auth.users foreign keys, so remove
@@ -57,6 +37,7 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
       ["credit_balances", "user_id"],
       ["code_redemptions", "user_id"],
       ["project_purchases", "user_id"],
+      ["razorpay_orders", "user_id"],
       ["subscriptions", "user_id"],
       ["user_roles", "user_id"],
       ["projects", "user_id"],

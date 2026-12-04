@@ -5,14 +5,14 @@ import { useServerFn } from "@tanstack/react-start";
 import { CheckCircle2, Loader2 } from "lucide-react";
 
 import { useAuth } from "@/hooks/use-auth";
-import { getPaddleEnvironment } from "@/lib/paddle";
+import { usePaymentEnvironment } from "@/lib/razorpay";
 import { getPlan } from "@/lib/plans";
 import { getMyPlan } from "@/lib/plans.functions";
 
 /** Shows the user's current plan in the workspace; polls briefly after checkout until the payment lands. */
 export function WorkspacePlanStatus({ justPaid }: { justPaid: boolean }) {
   const { user } = useAuth();
-  const environment = getPaddleEnvironment();
+  const environment = usePaymentEnvironment();
   const fetchPlan = useServerFn(getMyPlan);
   const { data, dataUpdatedAt, isLoading } = useQuery({
     queryKey: ["my-plan", user?.id, environment],

@@ -33,7 +33,7 @@ function PrivacyPage() {
           <li><strong>Technical data:</strong> IP address, device, browser, diagnostic logs and security events.</li>
           <li><strong>Support data:</strong> messages and information supplied when requesting help or exercising a right.</li>
         </ul>
-        <p>Payment card information is collected and processed by Paddle rather than stored by Project Helper.</p>
+        <p>Payment card information is collected and processed by Razorpay rather than stored by Project Helper.</p>
       </section>
       <section>
         <h2>3. Why we use data</h2>
@@ -41,7 +41,7 @@ function PrivacyPage() {
       </section>
       <section>
         <h2>4. Who receives data</h2>
-        <p>We share only what is reasonably necessary with service providers supporting hosting, authentication, AI processing, analytics and customer support; professional advisers such as legal and accounting providers; and authorities when required by law. Paddle receives information needed to act as Merchant of Record for product sales, subscription management where applicable, payments, GST and other tax compliance, refunds and invoicing.</p>
+        <p>We share only what is reasonably necessary with service providers supporting hosting, authentication, AI processing, analytics and customer support; professional advisers such as legal and accounting providers; and authorities when required by law. Razorpay receives the information needed to process new payments, recurring subscriptions and refunds securely. Sizcon Studios remains responsible for billing support and applicable tax compliance.</p>
       </section>
       <section>
         <h2>5. Retention</h2>

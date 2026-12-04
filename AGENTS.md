@@ -18,7 +18,7 @@
 - Load bundled Monaco only after hydration through the lazy editor module so server rendering never imports browser-only editor code or depends on a CDN.
 - Resolve implementation file buttons with the same path normalization as workspace collection; unnamed and terminal blocks stay inline because they have no saved file, and each click is a new editor request so repeated opens work.
 - Buy-project listings live in `premade_listings` (admin-written via role-checked server functions, live rows publicly readable); each listing owns its own one-time checkout price so admins can add projects without code changes.
-- Shared checkout price resolution allows configured monthly plan external IDs independently of the store lock; all other prices retain live-listing checks to prevent arbitrary catalog access.
+- Razorpay checkout uses server-stored INR prices and provider-confirmed payments; atomic fulfillment and paid-cycle credit resets prevent duplicate workspaces or allowances. Legacy payment columns are retained as deprecated accounting records, never reused for new checkout.
 - AI JSON calls settle credits only after the reply parses; unreadable or cut-off replies release the hold so users are never charged for nothing.
 
 - Turnstile is redeemed inside each auth/support handler with exact action and request-host checks and a timeout; reset each widget after attempts so tokens cannot be replayed. Keep both keys in platform secrets and return only the public site key.

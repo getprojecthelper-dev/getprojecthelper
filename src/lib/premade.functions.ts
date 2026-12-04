@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { planForPriceId } from "@/lib/plans";
+
 
 const PREMASE_CLOSED_MESSAGE = "Buy projects is launching soon. It will be open here shortly.";
 
@@ -32,7 +32,7 @@ export function createPublishableReadClient() {
   });
 }
 
-async function isPremadeOpen(): Promise<boolean> {
+export async function isPremadeOpen(): Promise<boolean> {
   const { data, error } = await createPublishableReadClient()
     .from("site_availability")
     .select("premade_enabled")
@@ -42,46 +42,6 @@ async function isPremadeOpen(): Promise<boolean> {
   return data.premade_enabled === true;
 }
 
-async function assertPremadeOpen() {
-  if (!(await isPremadeOpen())) throw new Error(PREMASE_CLOSED_MESSAGE);
-}
-
-export const resolveProjectPrice = createServerFn({ method: "GET" })
-  .inputValidator((input: unknown) =>
-    z.object({ priceId: z.string().min(1), environment: z.enum(["sandbox", "live"]) }).parse(input),
-  )
-  .handler(async ({ data }) => {
-    // Monthly plans are independent of the Buy projects store lock.
-    // Only our configured plan IDs may use the external-ID lookup.
-    if (planForPriceId(data.priceId)) {
-      const { gatewayFetch } = await import("@/lib/paddle.server");
-      const response = await gatewayFetch(
-        data.environment,
-        `/prices?external_id=${encodeURIComponent(data.priceId)}`,
-      );
-      if (!response.ok) throw new Error("This subscription price is unavailable.");
-      const result = await response.json() as {
-        data?: Array<{ id: string; import_meta?: { external_id?: string }; status: string }>;
-      };
-      const price = result.data?.find(
-        (item) => item.import_meta?.external_id === data.priceId && item.status === "active" && item.id.startsWith("pri_"),
-      );
-      if (!price) throw new Error("This subscription price is unavailable.");
-      return price.id;
-    }
-    // Only prices attached to a live, available admin listing can be resolved.
-    if (!data.priceId.startsWith("pri_")) throw new Error("This project price is unavailable.");
-    await assertPremadeOpen();
-    const { data: listing } = await createPublishableReadClient()
-      .from("premade_listings")
-      .select("id")
-      .eq("provider_price_id", data.priceId)
-      .eq("is_live", true)
-      .eq("is_available", true)
-      .maybeSingle();
-    if (!listing) throw new Error("This project is not available right now.");
-    return data.priceId;
-  });
 
 export const getProjectPurchase = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -89,11 +49,17 @@ export const getProjectPurchase = createServerFn({ method: "GET" })
     z.object({ id: z.string().min(1), environment: z.enum(["sandbox", "live"]) }).parse(input),
   )
   .handler(async ({ data, context }) => {
+    const { razorpayConfig, confirmOrder } = await import("@/lib/razorpay.server");
+    const environment = razorpayConfig().environment;
+    const { data: pending, error: pendingError } = await context.supabase.from("razorpay_orders").select("id").eq("user_id", context.userId).eq("environment", environment).eq("status", "pending");
+    if (pendingError) throw pendingError;
+    for (const order of pending ?? []) await confirmOrder(order.id);
     const { data: purchase, error } = await context.supabase
       .from("project_purchases")
       .select("project_id")
       .eq("catalog_project_id", data.id)
-      .eq("environment", data.environment)
+      .eq("environment", environment)
+      .eq("user_id", context.userId)
       .eq("status", "completed")
       .maybeSingle();
     if (error) throw new Error("We couldn't check this purchase.");
@@ -106,10 +72,16 @@ export const listProjectPurchases = createServerFn({ method: "GET" })
     z.object({ environment: z.enum(["sandbox", "live"]) }).parse(input),
   )
   .handler(async ({ data, context }) => {
+    const { razorpayConfig, confirmOrder } = await import("@/lib/razorpay.server");
+    const environment = razorpayConfig().environment;
+    const { data: pending, error: pendingError } = await context.supabase.from("razorpay_orders").select("id").eq("user_id", context.userId).eq("environment", environment).eq("status", "pending");
+    if (pendingError) throw pendingError;
+    for (const order of pending ?? []) await confirmOrder(order.id);
     const { data: purchases, error } = await context.supabase
       .from("project_purchases")
       .select("catalog_project_id,project_id")
-      .eq("environment", data.environment)
+      .eq("environment", environment)
+      .eq("user_id", context.userId)
       .eq("status", "completed");
     if (error) throw new Error("We couldn't load your purchased projects.");
     return purchases ?? [];

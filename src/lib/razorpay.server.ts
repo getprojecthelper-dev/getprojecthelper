@@ -1,0 +1,93 @@
+import { z } from "zod";
+import { getTemplate } from "@/lib/project-domain";
+import { getPlan } from "@/lib/plans";
+import { isFullyPaid, paidOrderSchema, moneySchema } from "@/lib/payment-rules";
+
+const GATEWAY_URL = "https://connector-gateway.lovable.dev/razorpay";
+export function razorpayConfig() {
+  const keyId = process.env["RAZORPAY_CONNECTION_KEY_ID"];
+  if (!keyId || !process.env["RAZORPAY_CONNECTION_KEY"] || !process.env["LOVABLE_API_KEY"]) {
+    throw new Error("Payments are not set up yet.");
+  }
+  return { keyId, environment: keyId.startsWith("rzp_live_") ? "live" as const : "sandbox" as const };
+}
+export async function razorpay(path: string, init: { method?: string; body?: unknown } = {}): Promise<unknown> {
+  razorpayConfig();
+  const response = await fetch(`${GATEWAY_URL}/${path}`, {
+    method: init.method ?? "GET",
+    headers: { Authorization: `Bearer ${process.env["LOVABLE_API_KEY"]}`, "X-Connection-Api-Key": String(process.env["RAZORPAY_CONNECTION_KEY"]), "Content-Type": "application/json" },
+    ...(init.body ? { body: JSON.stringify(init.body) } : {}),
+    signal: AbortSignal.timeout(3000),
+  });
+  if (!response.ok) {
+    const body = await response.text();
+    console.error(`Razorpay request failed [${response.status}]: ${body}`);
+    let description = body;
+    try { const parsed = JSON.parse(body); description = parsed.error?.description ?? parsed.error ?? body; } catch { /* retain provider error */ }
+    throw new Error(`Razorpay [${response.status}]: ${description}`);
+  }
+  return response.json();
+}
+export async function adminDb() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
+const subscriptionSchema = z.object({ id: z.string(), plan_id: z.string(), status: z.string(), current_start: z.number().nullable(), current_end: z.number().nullable(), paid_count: z.number().int().nonnegative() });
+const iso = (time: number | null) => time ? new Date(time * 1000).toISOString() : null;
+export async function syncSubscription(id: string) {
+  const db = await adminDb();
+  const { data: stored, error } = await db.from("subscriptions").select("id,environment").eq("provider_subscription_id", id).eq("payment_provider", "razorpay").maybeSingle();
+  if (error) throw error;
+  if (!stored) return null;
+  if (stored.environment !== razorpayConfig().environment) return null;
+  const sub = subscriptionSchema.parse(await razorpay(`subscriptions/${id}`));
+  if (sub.id !== id) throw new Error("Subscription could not be verified.");
+  const { error: saveError } = await db.rpc("sync_razorpay_subscription", { _id: id, _provider_plan: sub.plan_id, _status: sub.status, _start: iso(sub.current_start) as string, _end: iso(sub.current_end) as string, _paid_count: sub.paid_count });
+  if (saveError) throw saveError;
+  return sub;
+}
+export async function getOrCreatePlan(tier: "starter" | "student" | "professional") {
+  const db = await adminDb();
+  const plan = getPlan(tier);
+  const amount = moneySchema.parse(plan.inrPrice * 100);
+  const environment = razorpayConfig().environment;
+  const { data: stored, error } = await db.from("razorpay_plans").select("id").eq("tier", tier).eq("environment", environment).eq("amount_minor", amount).maybeSingle();
+  if (error) throw error;
+  if (stored) return stored.id;
+  const created = z.object({ id: z.string() }).parse(await razorpay("plans", { method: "POST", body: { period: "monthly", interval: 1, item: { name: `Project Helper ${plan.name}`, amount, currency: "INR" } } }));
+  const { error: saveError } = await db.from("razorpay_plans").insert({ id: created.id, tier, environment, amount_minor: amount });
+  if (saveError && saveError.code !== "23505") throw saveError;
+  const { data: saved, error: readError } = await db.from("razorpay_plans").select("id").eq("tier", tier).eq("environment", environment).eq("amount_minor", amount).single();
+  if (readError || !saved) throw readError ?? new Error("Plan could not be saved.");
+  return saved.id;
+}
+const snapshotSchema = z.object({ title: z.string(), description: z.string(), domain: z.enum(["software", "data_science", "project_management"]) });
+const paymentsSchema = z.object({ items: z.array(z.object({ id: z.string(), order_id: z.string(), status: z.string(), amount: z.number(), currency: z.string() })) });
+export async function confirmOrder(id: string) {
+  const db = await adminDb();
+  const { data: stored, error } = await db.from("razorpay_orders").select("*").eq("id", id).maybeSingle();
+  if (error) throw error;
+  if (!stored) return { paid: false, projectId: null };
+  if (stored.status === "paid") return { paid: true, projectId: stored.project_id };
+  if (!stored.provider_order_id || stored.environment !== razorpayConfig().environment) return { paid: false, projectId: null };
+  const order = paidOrderSchema.parse(await razorpay(`orders/${stored.provider_order_id}`));
+  if (order.id !== stored.provider_order_id || order.amount !== stored.amount_minor || order.currency !== stored.currency) throw new Error("Payment amount could not be verified.");
+  let paymentId: string | undefined;
+  if (isFullyPaid(order, stored.amount_minor, stored.currency)) {
+    const payments = paymentsSchema.parse(await razorpay(`orders/${order.id}/payments`));
+    paymentId = payments.items.find(p => p.order_id === order.id && p.status === "captured" && p.amount === stored.amount_minor && p.currency === stored.currency)?.id;
+  } else if (order.status === "attempted") {
+    const payments = paymentsSchema.parse(await razorpay(`orders/${order.id}/payments`));
+    const authorized = payments.items.find(p => p.order_id === order.id && p.status === "authorized" && p.amount === stored.amount_minor && p.currency === stored.currency);
+    if (authorized) {
+      const captured = z.object({ id: z.string(), status: z.string(), amount: z.number(), currency: z.string() }).parse(await razorpay(`payments/${authorized.id}/capture`, { method: "POST", body: { amount: stored.amount_minor, currency: stored.currency } }));
+      if (captured.status === "captured" && captured.amount === stored.amount_minor && captured.currency === stored.currency && captured.id === authorized.id) paymentId = captured.id;
+    }
+  }
+  if (!paymentId) return { paid: false, projectId: null };
+  const snapshot = snapshotSchema.parse(stored.listing_snapshot);
+  const template = getTemplate(snapshot.domain);
+  const { data: projectId, error: fulfilError } = await db.rpc("fulfill_razorpay_order", { _id: id, _payment_id: paymentId, _template: template.value, _tasks: template.starterTasks.map(t => ({ title: t.title, stage: t.stage })), _docs: template.documentSections.map((title, position) => ({ title, position })) });
+  if (fulfilError) throw fulfilError;
+  return { paid: true, projectId };
+}

@@ -26,7 +26,7 @@ function RefundPolicyPage() {
       </section>
       <section>
         <h2>How to request a refund</h2>
-        <p>Payments and refunds are handled by Paddle, our Merchant of Record. To request a refund, visit <a href="https://paddle.net" target="_blank" rel="noreferrer">paddle.net</a> and use the email address associated with your purchase. Paddle may ask for your transaction details to identify the order.</p>
+        <p>To request a refund, use our <a href="/contact">Contact page</a> with the email address associated with your purchase and your payment reference. Approved refunds for new purchases are processed through Razorpay. For purchases made through a previous provider, use the support details in your original billing receipt.</p>
       </section>
       <section>
         <h2>Processing</h2>
@@ -34,7 +34,7 @@ function RefundPolicyPage() {
       </section>
       <section>
         <h2>Your statutory rights</h2>
-        <p>This policy does not limit rights or remedies available under applicable consumer-protection law. Paddle’s <a href="https://www.paddle.com/legal/refund-policy" target="_blank" rel="noreferrer">Refund Policy</a> also applies to purchases processed by Paddle.</p>
+        <p>This policy does not limit rights or remedies available under applicable consumer-protection law.</p>
       </section>
     </LegalPage>
   );

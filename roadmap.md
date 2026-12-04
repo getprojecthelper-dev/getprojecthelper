@@ -1,5 +1,8 @@
 # Roadmap
 
+- [ ] Replace disconnected Paddle checkout with connected Razorpay orders and monthly subscriptions, including verified fulfillment and credit resets.
+- [ ] Verify checkout and document Razorpay webhook setup and live-mode requirements.
+
 - [x] Reuse the existing Turnstile widget and saved keys; gate auth and support handlers on action/hostname verification.
 - [ ] Verify fresh-token acceptance and replay rejection against the existing widget (blocked: Cloudflare refuses automated-browser challenges; requires a real human check after publishing).
 

@@ -31,6 +31,7 @@ import { Route as AuthenticatedCheckoutSuccessRouteImport } from './routes/_auth
 import { Route as AuthenticatedPremadeIndexRouteImport } from './routes/_authenticated.premade.index'
 import { Route as AuthenticatedPremadeProjectIdRouteImport } from './routes/_authenticated.premade.$projectId'
 import { Route as AuthenticatedProjectsProjectIdRouteImport } from './routes/_authenticated.projects.$projectId'
+import { Route as ApiPublicRazorpayWebhookRouteImport } from './routes/api/public/razorpay-webhook'
 import { Route as AuthenticatedProjectsProjectIdIndexRouteImport } from './routes/_authenticated.projects.$projectId.index'
 import { Route as AuthenticatedProjectsProjectIdBudgetRouteImport } from './routes/_authenticated.projects.$projectId.budget'
 import { Route as AuthenticatedProjectsProjectIdBuildRouteImport } from './routes/_authenticated.projects.$projectId.build'
@@ -46,7 +47,6 @@ import { Route as AuthenticatedProjectsProjectIdShowcaseRouteImport } from './ro
 import { Route as AuthenticatedProjectsProjectIdStakeholdersRouteImport } from './routes/_authenticated.projects.$projectId.stakeholders'
 import { Route as AuthenticatedProjectsProjectIdTasksRouteImport } from './routes/_authenticated.projects.$projectId.tasks'
 import { Route as AuthenticatedProjectsProjectIdTestingRouteImport } from './routes/_authenticated.projects.$projectId.testing'
-import { Route as ApiPublicPaymentsWebhookRouteImport } from './routes/api/public/payments/webhook'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 import { Route as AuthenticatedProjectsProjectIdMentorIndexRouteImport } from './routes/_authenticated.projects.$projectId.mentor.index'
 import { Route as AuthenticatedProjectsProjectIdMentorThreadIdRouteImport } from './routes/_authenticated.projects.$projectId.mentor.$threadId'
@@ -164,6 +164,12 @@ const AuthenticatedProjectsProjectIdRoute =
     path: '/projects/$projectId',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const ApiPublicRazorpayWebhookRoute =
+  ApiPublicRazorpayWebhookRouteImport.update({
+    id: '/api/public/razorpay-webhook',
+    path: '/api/public/razorpay-webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AuthenticatedProjectsProjectIdIndexRoute =
   AuthenticatedProjectsProjectIdIndexRouteImport.update({
     id: '/',
@@ -254,12 +260,6 @@ const AuthenticatedProjectsProjectIdTestingRoute =
     path: '/testing',
     getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
   } as any)
-const ApiPublicPaymentsWebhookRoute =
-  ApiPublicPaymentsWebhookRouteImport.update({
-    id: '/api/public/payments/webhook',
-    path: '/api/public/payments/webhook',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const LovableEmailTransactionalPreviewRoute =
   LovableEmailTransactionalPreviewRouteImport.update({
     id: '/lovable/email/transactional/preview',
@@ -300,6 +300,7 @@ export interface FileRoutesByFullPath {
   '/checkout/success': typeof AuthenticatedCheckoutSuccessRoute
   '/premade/$projectId': typeof AuthenticatedPremadeProjectIdRoute
   '/projects/$projectId': typeof AuthenticatedProjectsProjectIdRouteWithChildren
+  '/api/public/razorpay-webhook': typeof ApiPublicRazorpayWebhookRoute
   '/premade/': typeof AuthenticatedPremadeIndexRoute
   '/projects/$projectId/budget': typeof AuthenticatedProjectsProjectIdBudgetRoute
   '/projects/$projectId/build': typeof AuthenticatedProjectsProjectIdBuildRoute
@@ -315,7 +316,6 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId/stakeholders': typeof AuthenticatedProjectsProjectIdStakeholdersRoute
   '/projects/$projectId/tasks': typeof AuthenticatedProjectsProjectIdTasksRoute
   '/projects/$projectId/testing': typeof AuthenticatedProjectsProjectIdTestingRoute
-  '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/projects/$projectId/': typeof AuthenticatedProjectsProjectIdIndexRoute
   '/projects/$projectId/mentor/$threadId': typeof AuthenticatedProjectsProjectIdMentorThreadIdRoute
@@ -340,6 +340,7 @@ export interface FileRoutesByTo {
   '/api/chat': typeof ApiChatRoute
   '/checkout/success': typeof AuthenticatedCheckoutSuccessRoute
   '/premade/$projectId': typeof AuthenticatedPremadeProjectIdRoute
+  '/api/public/razorpay-webhook': typeof ApiPublicRazorpayWebhookRoute
   '/premade': typeof AuthenticatedPremadeIndexRoute
   '/projects/$projectId/budget': typeof AuthenticatedProjectsProjectIdBudgetRoute
   '/projects/$projectId/build': typeof AuthenticatedProjectsProjectIdBuildRoute
@@ -354,7 +355,6 @@ export interface FileRoutesByTo {
   '/projects/$projectId/stakeholders': typeof AuthenticatedProjectsProjectIdStakeholdersRoute
   '/projects/$projectId/tasks': typeof AuthenticatedProjectsProjectIdTasksRoute
   '/projects/$projectId/testing': typeof AuthenticatedProjectsProjectIdTestingRoute
-  '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/projects/$projectId': typeof AuthenticatedProjectsProjectIdIndexRoute
   '/projects/$projectId/mentor/$threadId': typeof AuthenticatedProjectsProjectIdMentorThreadIdRoute
@@ -383,6 +383,7 @@ export interface FileRoutesById {
   '/_authenticated/checkout/success': typeof AuthenticatedCheckoutSuccessRoute
   '/_authenticated/premade/$projectId': typeof AuthenticatedPremadeProjectIdRoute
   '/_authenticated/projects/$projectId': typeof AuthenticatedProjectsProjectIdRouteWithChildren
+  '/api/public/razorpay-webhook': typeof ApiPublicRazorpayWebhookRoute
   '/_authenticated/premade/': typeof AuthenticatedPremadeIndexRoute
   '/_authenticated/projects/$projectId/budget': typeof AuthenticatedProjectsProjectIdBudgetRoute
   '/_authenticated/projects/$projectId/build': typeof AuthenticatedProjectsProjectIdBuildRoute
@@ -398,7 +399,6 @@ export interface FileRoutesById {
   '/_authenticated/projects/$projectId/stakeholders': typeof AuthenticatedProjectsProjectIdStakeholdersRoute
   '/_authenticated/projects/$projectId/tasks': typeof AuthenticatedProjectsProjectIdTasksRoute
   '/_authenticated/projects/$projectId/testing': typeof AuthenticatedProjectsProjectIdTestingRoute
-  '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/_authenticated/projects/$projectId/': typeof AuthenticatedProjectsProjectIdIndexRoute
   '/_authenticated/projects/$projectId/mentor/$threadId': typeof AuthenticatedProjectsProjectIdMentorThreadIdRoute
@@ -427,6 +427,7 @@ export interface FileRouteTypes {
     | '/checkout/success'
     | '/premade/$projectId'
     | '/projects/$projectId'
+    | '/api/public/razorpay-webhook'
     | '/premade/'
     | '/projects/$projectId/budget'
     | '/projects/$projectId/build'
@@ -442,7 +443,6 @@ export interface FileRouteTypes {
     | '/projects/$projectId/stakeholders'
     | '/projects/$projectId/tasks'
     | '/projects/$projectId/testing'
-    | '/api/public/payments/webhook'
     | '/lovable/email/transactional/preview'
     | '/projects/$projectId/'
     | '/projects/$projectId/mentor/$threadId'
@@ -467,6 +467,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/checkout/success'
     | '/premade/$projectId'
+    | '/api/public/razorpay-webhook'
     | '/premade'
     | '/projects/$projectId/budget'
     | '/projects/$projectId/build'
@@ -481,7 +482,6 @@ export interface FileRouteTypes {
     | '/projects/$projectId/stakeholders'
     | '/projects/$projectId/tasks'
     | '/projects/$projectId/testing'
-    | '/api/public/payments/webhook'
     | '/lovable/email/transactional/preview'
     | '/projects/$projectId'
     | '/projects/$projectId/mentor/$threadId'
@@ -509,6 +509,7 @@ export interface FileRouteTypes {
     | '/_authenticated/checkout/success'
     | '/_authenticated/premade/$projectId'
     | '/_authenticated/projects/$projectId'
+    | '/api/public/razorpay-webhook'
     | '/_authenticated/premade/'
     | '/_authenticated/projects/$projectId/budget'
     | '/_authenticated/projects/$projectId/build'
@@ -524,7 +525,6 @@ export interface FileRouteTypes {
     | '/_authenticated/projects/$projectId/stakeholders'
     | '/_authenticated/projects/$projectId/tasks'
     | '/_authenticated/projects/$projectId/testing'
-    | '/api/public/payments/webhook'
     | '/lovable/email/transactional/preview'
     | '/_authenticated/projects/$projectId/'
     | '/_authenticated/projects/$projectId/mentor/$threadId'
@@ -543,7 +543,7 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
   ApiChatRoute: typeof ApiChatRoute
-  ApiPublicPaymentsWebhookRoute: typeof ApiPublicPaymentsWebhookRoute
+  ApiPublicRazorpayWebhookRoute: typeof ApiPublicRazorpayWebhookRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
 }
 
@@ -703,6 +703,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProjectsProjectIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/api/public/razorpay-webhook': {
+      id: '/api/public/razorpay-webhook'
+      path: '/api/public/razorpay-webhook'
+      fullPath: '/api/public/razorpay-webhook'
+      preLoaderRoute: typeof ApiPublicRazorpayWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/projects/$projectId/': {
       id: '/_authenticated/projects/$projectId/'
       path: '/'
@@ -807,13 +814,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/projects/$projectId/testing'
       preLoaderRoute: typeof AuthenticatedProjectsProjectIdTestingRouteImport
       parentRoute: typeof AuthenticatedProjectsProjectIdRoute
-    }
-    '/api/public/payments/webhook': {
-      id: '/api/public/payments/webhook'
-      path: '/api/public/payments/webhook'
-      fullPath: '/api/public/payments/webhook'
-      preLoaderRoute: typeof ApiPublicPaymentsWebhookRouteImport
-      parentRoute: typeof rootRouteImport
     }
     '/lovable/email/transactional/preview': {
       id: '/lovable/email/transactional/preview'
@@ -968,7 +968,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
   ApiChatRoute: ApiChatRoute,
-  ApiPublicPaymentsWebhookRoute: ApiPublicPaymentsWebhookRoute,
+  ApiPublicRazorpayWebhookRoute: ApiPublicRazorpayWebhookRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
 }
 export const routeTree = rootRouteImport

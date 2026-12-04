@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { DOMAINS } from "@/lib/project-domain";
 import { listLiveListings, type PremadeListing } from "@/lib/premade-listings.functions";
 import { listProjectPurchases } from "@/lib/premade.functions";
-import { getPaddleEnvironment, getLocalizedProjectPricing } from "@/lib/paddle";
+import { usePaymentEnvironment } from "@/lib/razorpay";
 
 export const Route = createFileRoute("/_authenticated/premade/")({
   head: () => ({
@@ -26,12 +26,6 @@ export const Route = createFileRoute("/_authenticated/premade/")({
 
 function PremadeCard({ entry, projectId }: { entry: PremadeListing; projectId: string | null | undefined }) {
   const domainLabel = DOMAINS.find((domain) => domain.value === entry.domain)?.label ?? entry.domain;
-  const { data: price } = useQuery({
-    queryKey: ["premade-localized-price", entry.providerPriceId],
-    queryFn: () => getLocalizedProjectPricing(entry.providerPriceId ?? "", 0),
-    enabled: Boolean(entry.providerPriceId) && entry.isAvailable,
-    staleTime: 30 * 60 * 1000,
-  });
   return (
     <article className="panel flex min-w-0 flex-col overflow-hidden">
       {entry.imageUrl ? <img src={entry.imageUrl} alt={entry.title} className="aspect-[16/10] w-full object-cover" /> : null}
@@ -47,7 +41,7 @@ function PremadeCard({ entry, projectId }: { entry: PremadeListing; projectId: s
         </div>
         <p className="text-xs text-muted-foreground"><span className="font-semibold text-foreground">Tech stack:</span> {entry.techStack}</p>
         <div className="mt-auto flex flex-wrap items-end justify-between gap-3 border-t border-border pt-4">
-          <p className="text-xl font-semibold">{price?.salePrice ?? `₹${(entry.priceMinor / 100).toLocaleString("en-IN")}`}</p>
+          <p className="text-xl font-semibold">{`₹${(entry.priceMinor / 100).toLocaleString("en-IN")}`}</p>
           <Button asChild>
             <Link to={projectId ? "/projects/$projectId" : "/premade/$projectId"} params={{ projectId: projectId ?? entry.id }}>
               {projectId ? "Open project" : "Explore"}<ArrowRight className="h-4 w-4" />
@@ -60,7 +54,7 @@ function PremadeCard({ entry, projectId }: { entry: PremadeListing; projectId: s
 }
 
 function PremadePage() {
-  const environment = getPaddleEnvironment();
+  const environment = usePaymentEnvironment();
   const { data: listings = [], isPending } = useQuery({
     queryKey: ["premade-listings", environment],
     queryFn: () => listLiveListings({ data: { environment } }),
@@ -86,7 +80,7 @@ function PremadePage() {
           {listings.map((entry) => <PremadeCard key={entry.id} entry={entry} projectId={owned.get(entry.id)} />)}
         </div>
       )}
-      <p className="mt-8 text-xs text-muted-foreground">Prices are shown in your local currency where available. Building with AI after purchase uses your normal AI credits.</p>
+      <p className="mt-8 text-xs text-muted-foreground">Prices are billed in INR. Building with AI after purchase uses your normal AI credits.</p>
     </main>
   );
 }

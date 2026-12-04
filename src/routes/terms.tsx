@@ -52,7 +52,7 @@ function TermsPage() {
       <section>
         <h2>6. Payments, GST and refunds</h2>
         <p>Prices are shown in the currency presented at checkout. Applicable Indian GST or other taxes may be calculated and collected as required. Credit packs and project purchases are one-time purchases unless a checkout expressly states otherwise.</p>
-        <p>Our order process is conducted by our online reseller Paddle.com. Paddle.com is the Merchant of Record for all our orders. Paddle provides all customer service inquiries and handles returns. Payment, billing, tax, cancellation and refund mechanics are also governed by <a href="https://www.paddle.com/legal/checkout-buyer-terms" target="_blank" rel="noreferrer">Paddle’s Buyer Terms</a> and our <a href="/refund-policy">Refund Policy</a>.</p>
+        <p>New payments are processed securely by Razorpay on behalf of Sizcon Studios. Monthly plans renew automatically until canceled; cancellation keeps access through the paid period. Contact us for billing and refund support under our <a href="/refund-policy">Refund Policy</a>. Existing purchases made through a previous provider remain subject to their original billing terms.</p>
       </section>
       <section>
         <h2>7. Availability and changes</h2>

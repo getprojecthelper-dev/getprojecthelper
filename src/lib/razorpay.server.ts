@@ -11,13 +11,13 @@ export function razorpayConfig() {
   }
   return { keyId, environment: keyId.startsWith("rzp_live_") ? "live" as const : "sandbox" as const };
 }
-export async function razorpay(path: string, init: { method?: string; body?: unknown } = {}): Promise<unknown> {
+export async function razorpay(path: string, init: { method?: string; body?: unknown; deadline?: number } = {}): Promise<unknown> {
   razorpayConfig();
   const response = await fetch(`${GATEWAY_URL}/${path}`, {
     method: init.method ?? "GET",
     headers: { Authorization: `Bearer ${process.env["LOVABLE_API_KEY"]}`, "X-Connection-Api-Key": String(process.env["RAZORPAY_CONNECTION_KEY"]), "Content-Type": "application/json" },
     ...(init.body ? { body: JSON.stringify(init.body) } : {}),
-    signal: AbortSignal.timeout(3000),
+    signal: AbortSignal.timeout(Math.max(1, Math.min(3000, (init.deadline ?? Date.now() + 3000) - Date.now()))),
   });
   if (!response.ok) {
     const body = await response.text();
@@ -34,15 +34,18 @@ export async function adminDb() {
 }
 const subscriptionSchema = z.object({ id: z.string(), plan_id: z.string(), status: z.string(), current_start: z.number().nullable(), current_end: z.number().nullable(), paid_count: z.number().int().nonnegative() });
 const iso = (time: number | null) => time ? new Date(time * 1000).toISOString() : null;
-export async function syncSubscription(id: string) {
+export async function syncSubscription(id: string, deadline?: number) {
   const db = await adminDb();
   const { data: stored, error } = await db.from("subscriptions").select("id,environment").eq("provider_subscription_id", id).eq("payment_provider", "razorpay").maybeSingle();
   if (error) throw error;
   if (!stored) return null;
   if (stored.environment !== razorpayConfig().environment) return null;
-  const sub = subscriptionSchema.parse(await razorpay(`subscriptions/${id}`));
+  const checkedAt = new Date().toISOString();
+  const sub = subscriptionSchema.parse(await razorpay(`subscriptions/${id}`, deadline ? { deadline } : {}));
   if (sub.id !== id) throw new Error("Subscription could not be verified.");
-  const { error: saveError } = await db.rpc("sync_razorpay_subscription", { _id: id, _provider_plan: sub.plan_id, _status: sub.status, _start: iso(sub.current_start) as string, _end: iso(sub.current_end) as string, _paid_count: sub.paid_count });
+  const { data: plan, error: planError } = await db.from("razorpay_plans").select("tier").eq("id", sub.plan_id).eq("environment", stored.environment).single();
+  if (planError || !plan) throw planError ?? new Error("Subscription plan could not be verified.");
+  const { error: saveError } = await db.rpc("sync_razorpay_subscription_v2", { _id: id, _provider_plan: sub.plan_id, _status: sub.status, _start: iso(sub.current_start) as string, _end: iso(sub.current_end) as string, _paid_count: sub.paid_count, _credits: getPlan(plan.tier).credits, _checked_at: checkedAt });
   if (saveError) throw saveError;
   return sub;
 }
@@ -63,24 +66,24 @@ export async function getOrCreatePlan(tier: "starter" | "student" | "professiona
 }
 const snapshotSchema = z.object({ title: z.string(), description: z.string(), domain: z.enum(["software", "data_science", "project_management"]) });
 const paymentsSchema = z.object({ items: z.array(z.object({ id: z.string(), order_id: z.string(), status: z.string(), amount: z.number(), currency: z.string() })) });
-export async function confirmOrder(id: string) {
+export async function confirmOrder(id: string, deadline?: number) {
   const db = await adminDb();
   const { data: stored, error } = await db.from("razorpay_orders").select("*").eq("id", id).maybeSingle();
   if (error) throw error;
   if (!stored) return { paid: false, projectId: null };
   if (stored.status === "paid") return { paid: true, projectId: stored.project_id };
   if (!stored.provider_order_id || stored.environment !== razorpayConfig().environment) return { paid: false, projectId: null };
-  const order = paidOrderSchema.parse(await razorpay(`orders/${stored.provider_order_id}`));
+  const order = paidOrderSchema.parse(await razorpay(`orders/${stored.provider_order_id}`, deadline ? { deadline } : {}));
   if (order.id !== stored.provider_order_id || order.amount !== stored.amount_minor || order.currency !== stored.currency) throw new Error("Payment amount could not be verified.");
   let paymentId: string | undefined;
   if (isFullyPaid(order, stored.amount_minor, stored.currency)) {
-    const payments = paymentsSchema.parse(await razorpay(`orders/${order.id}/payments`));
+    const payments = paymentsSchema.parse(await razorpay(`orders/${order.id}/payments`, deadline ? { deadline } : {}));
     paymentId = payments.items.find(p => p.order_id === order.id && p.status === "captured" && p.amount === stored.amount_minor && p.currency === stored.currency)?.id;
   } else if (order.status === "attempted") {
-    const payments = paymentsSchema.parse(await razorpay(`orders/${order.id}/payments`));
+    const payments = paymentsSchema.parse(await razorpay(`orders/${order.id}/payments`, deadline ? { deadline } : {}));
     const authorized = payments.items.find(p => p.order_id === order.id && p.status === "authorized" && p.amount === stored.amount_minor && p.currency === stored.currency);
     if (authorized) {
-      const captured = z.object({ id: z.string(), status: z.string(), amount: z.number(), currency: z.string() }).parse(await razorpay(`payments/${authorized.id}/capture`, { method: "POST", body: { amount: stored.amount_minor, currency: stored.currency } }));
+      const captured = z.object({ id: z.string(), status: z.string(), amount: z.number(), currency: z.string() }).parse(await razorpay(`payments/${authorized.id}/capture`, { method: "POST", ...(deadline ? { deadline } : {}), body: { amount: stored.amount_minor, currency: stored.currency } }));
       if (captured.status === "captured" && captured.amount === stored.amount_minor && captured.currency === stored.currency && captured.id === authorized.id) paymentId = captured.id;
     }
   }

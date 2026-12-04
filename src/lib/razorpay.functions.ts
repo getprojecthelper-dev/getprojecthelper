@@ -58,6 +58,12 @@ export const startPlanCheckout = createServerFn({ method: "POST" }).middleware([
   .handler(async ({ data, context }) => {
     const { razorpayConfig, razorpay, getOrCreatePlan, adminDb, syncSubscription } = await import("@/lib/razorpay.server");
     const config = razorpayConfig();
+    const db = await adminDb();
+    const leaseUntil = new Date(Date.now() + 60000).toISOString();
+    const lease = await db.rpc("acquire_razorpay_checkout", { _user_id: context.userId, _environment: config.environment, _lease_until: leaseUntil });
+    if (lease.error || !lease.data) throw new Error("Checkout is being prepared. Please try again shortly.");
+    try {
+
     const { data: subscriptions, error } = await context.supabase.from("subscriptions").select("*").eq("user_id", context.userId).eq("environment", config.environment).order("created_at", { ascending: false });
     if (error) throw error;
     for (const sub of subscriptions ?? []) {
@@ -70,11 +76,14 @@ export const startPlanCheckout = createServerFn({ method: "POST" }).middleware([
     const existing = refreshed?.find(s => s.payment_provider === "razorpay" && s.provider_plan_id === planId && ["created", "authenticated"].includes(s.status));
     if (existing?.provider_subscription_id) return { keyId: config.keyId, subscriptionId: existing.provider_subscription_id };
     const created = z.object({ id: z.string() }).parse(await razorpay("subscriptions", { method: "POST", body: { plan_id: planId, total_count: 120, customer_notify: 1, notes: { userId: context.userId } } }));
-    const db = await adminDb();
     const plan = getPlan(data.plan);
     const { error: saveError } = await db.from("subscriptions").insert({ user_id: context.userId, payment_provider: "razorpay", provider_subscription_id: created.id, provider_plan_id: planId, plan: data.plan, status: "created", amount_cents: plan.inrPrice * 100, currency: "INR", environment: config.environment });
     if (saveError) throw saveError;
     return { keyId: config.keyId, subscriptionId: created.id };
+    } finally {
+      const release = await db.from("razorpay_subscription_checkouts").delete().eq("user_id", context.userId).eq("environment", config.environment).eq("lease_until", leaseUntil);
+      if (release.error) console.error("Checkout coordination could not be released", release.error);
+    }
   });
 export const verifyPlanPayment = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ subscriptionId: z.string().min(1).max(100) }).parse(i))

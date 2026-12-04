@@ -931,6 +931,25 @@ export type Database = {
         }
         Relationships: []
       }
+      razorpay_subscription_checkouts: {
+        Row: {
+          environment: string
+          lease_until: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          environment: string
+          lease_until: string
+          user_id: string
+        }
+        Update: {
+          environment?: string
+          lease_until?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       referral_codes: {
         Row: {
           code: string
@@ -1373,6 +1392,7 @@ export type Database = {
           payment_provider: string
           plan: string
           price_id: string | null
+          provider_checked_at: string | null
           provider_plan_id: string | null
           provider_subscription_id: string | null
           status: string
@@ -1396,6 +1416,7 @@ export type Database = {
           payment_provider?: string
           plan?: string
           price_id?: string | null
+          provider_checked_at?: string | null
           provider_plan_id?: string | null
           provider_subscription_id?: string | null
           status?: string
@@ -1418,6 +1439,7 @@ export type Database = {
           payment_provider?: string
           plan?: string
           price_id?: string | null
+          provider_checked_at?: string | null
           provider_plan_id?: string | null
           provider_subscription_id?: string | null
           status?: string
@@ -1663,6 +1685,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      acquire_razorpay_checkout: {
+        Args: { _environment: string; _lease_until: string; _user_id: string }
+        Returns: boolean
+      }
       admin_adjust_credits: {
         Args: { _amount: number; _reason: string; _user_id: string }
         Returns: number
@@ -1707,6 +1733,19 @@ export type Database = {
       }
       sync_razorpay_subscription: {
         Args: {
+          _end: string
+          _id: string
+          _paid_count: number
+          _provider_plan: string
+          _start: string
+          _status: string
+        }
+        Returns: undefined
+      }
+      sync_razorpay_subscription_v2: {
+        Args: {
+          _checked_at: string
+          _credits: number
           _end: string
           _id: string
           _paid_count: number

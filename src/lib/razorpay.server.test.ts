@@ -1,7 +1,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 const { db, from, rpc } = vi.hoisted(() => { const from = vi.fn(), rpc = vi.fn(); return { from, rpc, db: { from, rpc } }; });
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: db }));
-import { confirmOrder } from "./razorpay.server";
+import { confirmOrder, syncSubscription } from "./razorpay.server";
 const stored = { id: "app-order", user_id: "owner", provider_order_id: "order_test", status: "pending", amount_minor: 19900, currency: "INR", environment: "sandbox", project_id: null, listing_snapshot: { title: "Project", description: "Description", domain: "software" } };
 function query(row: unknown) {
   const q = { select: vi.fn(), eq: vi.fn(), maybeSingle: vi.fn() };
@@ -42,5 +42,20 @@ describe("provider-confirmed payment fulfillment", () => {
     vi.stubGlobal("fetch", fetcher);
     expect((await confirmOrder("app-order")).paid).toBe(true);
     expect(fetcher).toHaveBeenNthCalledWith(3, expect.stringContaining("payments/pay_test/capture"), expect.objectContaining({ method: "POST", body: JSON.stringify({ amount: 19900, currency: "INR" }) }));
+  });
+});
+
+
+describe("subscription credit settlement", () => {
+  it("uses the stored plan allowance and verified paid cycle, not a client-supplied tier", async () => {
+    const subQuery = query({ id: "stored-sub", environment: "sandbox" });
+    const planQuery = { select: vi.fn(), eq: vi.fn(), single: vi.fn() };
+    planQuery.select.mockReturnValue(planQuery); planQuery.eq.mockReturnValue(planQuery);
+    planQuery.single.mockResolvedValue({ data: { tier: "student" }, error: null });
+    from.mockImplementation((table: string) => table === "subscriptions" ? subQuery : planQuery);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ id: "sub_test", plan_id: "plan_student", status: "active", current_start: 1796378400, current_end: 1799056800, paid_count: 1 })));
+    await syncSubscription("sub_test");
+    expect(planQuery.eq).toHaveBeenCalledWith("id", "plan_student");
+    expect(rpc).toHaveBeenCalledWith("sync_razorpay_subscription_v2", expect.objectContaining({ _id: "sub_test", _paid_count: 1, _credits: 1000, _status: "active" }));
   });
 });

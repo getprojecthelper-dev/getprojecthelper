@@ -8,6 +8,7 @@ export const Route = createFileRoute("/api/public/razorpay-webhook")({
     if (body.length > 100000) return new Response("Too large", { status: 413 });
     let parsed;
     try { parsed = eventSchema.parse(JSON.parse(body)); } catch { return new Response("Invalid event", { status: 400 }); }
+    const deadline = Date.now() + 4000;
     try {
       // The event is only a lookup hint, never proof: every update uses a fresh
       // authenticated read from Razorpay for an already-stored app order.
@@ -15,13 +16,13 @@ export const Route = createFileRoute("/api/public/razorpay-webhook")({
       const db = await adminDb();
       const subId = parsed.payload.subscription?.entity.id;
       if (subId && parsed.event.startsWith("subscription.")) {
-        await syncSubscription(subId);
+        await syncSubscription(subId, deadline);
       } else {
         const id = parsed.payload.payment?.entity.order_id ?? parsed.payload.order?.entity.id;
         if (id) {
           const { data: order, error } = await db.from("razorpay_orders").select("id").eq("provider_order_id", id).maybeSingle();
           if (error) throw error;
-          if (order) await confirmOrder(order.id);
+          if (order) await confirmOrder(order.id, deadline);
         }
       }
       return Response.json({ received: true });

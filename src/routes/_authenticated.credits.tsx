@@ -144,7 +144,7 @@ function CreditsPage() {
         <h2 className="font-display text-lg">Plans</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Every new account starts with {STARTER_CREDITS} free credits. Pick a monthly plan for more
-          credits and projects. Prices show in your local currency automatically.
+          credits and projects. New subscriptions are billed in INR.
         </p>
         <PlanCards className="mt-5" />
       </section>

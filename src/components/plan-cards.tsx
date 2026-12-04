@@ -37,8 +37,9 @@ export function PlanCards({ className }: { className?: string }) {
     if (!user || !plan.priceId) return;
     setBusy(planId);
     try {
-      if (current.id === "free") {
+      if (current.id === "free" || mine?.provider === "legacy") {
         if (plan.id === "free") return;
+        if (mine?.provider === "legacy" && !window.confirm("Starting a new plan does not cancel your previous subscription. Cancel it through your original billing receipt or support to avoid two subscriptions. Continue?")) return;
         await openPlanCheckout({ plan: plan.id, ...(user.email ? { customerEmail: user.email } : {}) });
       } else {
         await doChange({
@@ -69,6 +70,7 @@ export function PlanCards({ className }: { className?: string }) {
 
   return (
     <div className={className}>
+      {mine?.provider === "legacy" && <p className="mb-5 text-sm text-muted-foreground">Your previous subscription remains active until its paid period ends. Use Previous billing support to cancel it; starting a new plan does not cancel it automatically.</p>}
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         {PLANS.filter((plan) => plan.isPublic !== false || current.id === plan.id).map((plan) => {
           const isCurrent = Boolean(user) && current.id === plan.id;

@@ -4,9 +4,9 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { moneySchema, subscriptionHasAccess } from "@/lib/payment-rules";
 import { getPlan } from "@/lib/plans";
 
-export const getPaymentConfig = createServerFn({ method: "GET" }).handler(async () => {
-  const { razorpayConfig } = await import("@/lib/razorpay.server");
-  return razorpayConfig();
+export const getPaymentEnvironment = createServerFn({ method: "GET" }).handler(async () => {
+  const { paymentEnvironment } = await import("@/lib/razorpay.server");
+  return { environment: paymentEnvironment() };
 });
 export const startProjectCheckout = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ listingId: z.string().uuid() }).parse(i))

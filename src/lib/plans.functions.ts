@@ -7,13 +7,15 @@ const input = z.object({ environment: z.enum(["sandbox", "live"]) });
 
 export const getMyPlan = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => input.parse(i))
-  .handler(async ({ context }) => {
-    const { razorpayConfig, syncSubscription } = await import("@/lib/razorpay.server");
-    const environment = razorpayConfig().environment;
+  .handler(async ({ data, context }) => {
+    const { configuredRazorpayEnvironment, syncSubscription } = await import("@/lib/razorpay.server");
+    const environment = data.environment;
     const { data: rows, error } = await context.supabase.from("subscriptions").select("*").eq("user_id", context.userId).eq("environment", environment).order("created_at", { ascending: false });
     if (error) throw error;
-    for (const row of rows ?? []) {
-      if (row.payment_provider === "razorpay" && row.provider_subscription_id && !["canceled", "completed", "expired"].includes(row.status)) await syncSubscription(row.provider_subscription_id);
+    if (configuredRazorpayEnvironment() === environment) {
+      for (const row of rows ?? []) {
+        if (row.payment_provider === "razorpay" && row.provider_subscription_id && !["canceled", "completed", "expired"].includes(row.status)) await syncSubscription(row.provider_subscription_id);
+      }
     }
     const { data: subscriptions, error: readError } = await context.supabase.from("subscriptions").select("*").eq("user_id", context.userId).eq("environment", environment).order("created_at", { ascending: false });
     if (readError) throw readError;

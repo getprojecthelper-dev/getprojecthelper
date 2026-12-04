@@ -4,12 +4,23 @@ import { getPlan } from "@/lib/plans";
 import { isFullyPaid, paidOrderSchema, moneySchema } from "@/lib/payment-rules";
 
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/razorpay";
+
+/** Read-only screens can select stored records even when checkout is not configured. */
+export function paymentEnvironment() {
+  return process.env["RAZORPAY_CONNECTION_KEY_ID"]?.startsWith("rzp_live_") ? "live" as const : "sandbox" as const;
+}
+
+/** Provider reconciliation is optional for reads, but never for checkout or verification. */
+export function configuredRazorpayEnvironment() {
+  if (!process.env["RAZORPAY_CONNECTION_KEY_ID"] || !process.env["RAZORPAY_CONNECTION_KEY"] || !process.env["LOVABLE_API_KEY"]) return null;
+  return paymentEnvironment();
+}
+
 export function razorpayConfig() {
   const keyId = process.env["RAZORPAY_CONNECTION_KEY_ID"];
-  if (!keyId || !process.env["RAZORPAY_CONNECTION_KEY"] || !process.env["LOVABLE_API_KEY"]) {
-    throw new Error("Payments are not set up yet.");
-  }
-  return { keyId, environment: keyId.startsWith("rzp_live_") ? "live" as const : "sandbox" as const };
+  const environment = configuredRazorpayEnvironment();
+  if (!keyId || !environment) throw new Error("Payments are not set up yet.");
+  return { keyId, environment };
 }
 export async function razorpay(path: string, init: { method?: string; body?: unknown; deadline?: number } = {}): Promise<unknown> {
   razorpayConfig();

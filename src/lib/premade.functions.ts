@@ -1,11 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import type { Database } from "@/integrations/supabase/types";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-
 const PREMASE_CLOSED_MESSAGE = "Buy projects is launching soon. It will be open here shortly.";
+type Environment = "sandbox" | "live";
+type PurchaseReadContext = { userId: string; supabase: SupabaseClient<Database> };
 
 /**
  * The Buy projects area is locked until it is opened from the admin panel.
@@ -42,6 +45,16 @@ export async function isPremadeOpen(): Promise<boolean> {
   return data.premade_enabled === true;
 }
 
+/** Preserve payment recovery when configured without making ownership reads depend on it. */
+async function reconcilePendingPurchases(context: PurchaseReadContext, environment: Environment) {
+  const { configuredRazorpayEnvironment, confirmOrder } = await import("@/lib/razorpay.server");
+  if (configuredRazorpayEnvironment() !== environment) return;
+  const { data: pending, error } = await context.supabase
+    .from("razorpay_orders").select("id")
+    .eq("user_id", context.userId).eq("environment", environment).eq("status", "pending");
+  if (error) throw error;
+  for (const order of pending ?? []) await confirmOrder(order.id);
+}
 
 export const getProjectPurchase = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -49,16 +62,12 @@ export const getProjectPurchase = createServerFn({ method: "GET" })
     z.object({ id: z.string().min(1), environment: z.enum(["sandbox", "live"]) }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { razorpayConfig, confirmOrder } = await import("@/lib/razorpay.server");
-    const environment = razorpayConfig().environment;
-    const { data: pending, error: pendingError } = await context.supabase.from("razorpay_orders").select("id").eq("user_id", context.userId).eq("environment", environment).eq("status", "pending");
-    if (pendingError) throw pendingError;
-    for (const order of pending ?? []) await confirmOrder(order.id);
+    await reconcilePendingPurchases(context, data.environment);
     const { data: purchase, error } = await context.supabase
       .from("project_purchases")
       .select("project_id")
       .eq("catalog_project_id", data.id)
-      .eq("environment", environment)
+      .eq("environment", data.environment)
       .eq("user_id", context.userId)
       .eq("status", "completed")
       .maybeSingle();
@@ -72,15 +81,11 @@ export const listProjectPurchases = createServerFn({ method: "GET" })
     z.object({ environment: z.enum(["sandbox", "live"]) }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { razorpayConfig, confirmOrder } = await import("@/lib/razorpay.server");
-    const environment = razorpayConfig().environment;
-    const { data: pending, error: pendingError } = await context.supabase.from("razorpay_orders").select("id").eq("user_id", context.userId).eq("environment", environment).eq("status", "pending");
-    if (pendingError) throw pendingError;
-    for (const order of pending ?? []) await confirmOrder(order.id);
+    await reconcilePendingPurchases(context, data.environment);
     const { data: purchases, error } = await context.supabase
       .from("project_purchases")
       .select("catalog_project_id,project_id")
-      .eq("environment", environment)
+      .eq("environment", data.environment)
       .eq("user_id", context.userId)
       .eq("status", "completed");
     if (error) throw new Error("We couldn't load your purchased projects.");

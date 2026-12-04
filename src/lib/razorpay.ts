@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { getPaymentConfig, startPlanCheckout, startProjectCheckout, verifyPlanPayment, verifyProjectPayment } from "@/lib/razorpay.functions";
+import { getPaymentEnvironment, startPlanCheckout, startProjectCheckout, verifyPlanPayment, verifyProjectPayment } from "@/lib/razorpay.functions";
 
 type CheckoutInstance = { open: () => void; on: (name: string, handler: (response: { error?: { description?: string } }) => void) => void };
 type RazorpayWindow = Window & { Razorpay?: new (options: Record<string, unknown>) => CheckoutInstance };
@@ -18,8 +18,8 @@ async function loadCheckout() {
   await loading;
 }
 export function usePaymentEnvironment() {
-  const getConfig = useServerFn(getPaymentConfig);
-  const { data } = useQuery({ queryKey: ["payment-config"], queryFn: () => getConfig(), staleTime: 60000 });
+  const getEnvironment = useServerFn(getPaymentEnvironment);
+  const { data } = useQuery({ queryKey: ["payment-environment"], queryFn: () => getEnvironment(), staleTime: 60000 });
   return data?.environment ?? "sandbox";
 }
 export function useRazorpayCheckout() {

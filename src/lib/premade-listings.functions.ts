@@ -56,13 +56,11 @@ const listingInput = z.object({
 /** Public homepage: live listings the admin chose to feature. No sign-in needed. */
 export const listHomepageListings = createServerFn({ method: "GET" })
   .inputValidator((i: unknown) => z.object({ environment: env }).parse(i))
-  .handler(async () => {
-    const { razorpayConfig } = await import("@/lib/razorpay.server");
-    const environment = razorpayConfig().environment;
+  .handler(async ({ data }) => {
     const { createPublishableReadClient } = await import("@/lib/premade.functions");
     const { data: rows, error } = await createPublishableReadClient()
       .from("premade_listings").select(COLUMNS)
-      .eq("environment", environment).eq("is_live", true).eq("show_on_homepage", true)
+      .eq("environment", data.environment).eq("is_live", true).eq("show_on_homepage", true)
       .order("created_at", { ascending: false }).limit(6);
     if (error) return [];
     return (rows ?? []).map(toListing);
@@ -73,11 +71,9 @@ export const listLiveListings = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ environment: env }).parse(i))
   .handler(async ({ data, context }) => {
-    const { razorpayConfig } = await import("@/lib/razorpay.server");
-    const environment = razorpayConfig().environment;
     const { data: rows, error } = await context.supabase
       .from("premade_listings").select(COLUMNS)
-      .eq("environment", environment).eq("is_live", true)
+      .eq("environment", data.environment).eq("is_live", true)
       .order("created_at", { ascending: false });
     if (error) throw new Error("Projects could not be loaded.");
     return (rows ?? []).map(toListing);
@@ -87,8 +83,6 @@ export const getLiveListing = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ id: z.string().min(1) }).parse(i))
   .handler(async ({ data, context }) => {
-    const { razorpayConfig } = await import("@/lib/razorpay.server");
-    const environment = razorpayConfig().environment;
     if (!z.string().uuid().safeParse(data.id).success) return null;
     const { data: row } = await context.supabase
       .from("premade_listings").select(COLUMNS).eq("id", data.id).eq("is_live", true).maybeSingle();
@@ -99,23 +93,19 @@ export const listAdminListings = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ environment: env }).parse(i))
   .handler(async ({ data, context }) => {
-    const { razorpayConfig } = await import("@/lib/razorpay.server");
-    const environment = razorpayConfig().environment;
     await assertAdmin(context);
     const { data: rows, error } = await context.supabase
       .from("premade_listings").select(COLUMNS)
-      .eq("environment", environment).order("created_at", { ascending: false });
+      .eq("environment", data.environment).order("created_at", { ascending: false });
     if (error) throw new Error("Listings could not be loaded.");
     return (rows ?? []).map(toListing);
   });
 
-/** Create or edit a listing; keeps a matching one-time checkout price in INR. */
+/** Create or edit a listing; checkout still verifies its live price and availability. */
 export const saveListing = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => listingInput.parse(i))
   .handler(async ({ data, context }) => {
-    const { razorpayConfig } = await import("@/lib/razorpay.server");
-    const environment = razorpayConfig().environment;
     await assertAdmin(context);
     const fields = {
       title: data.title,
@@ -135,7 +125,7 @@ export const saveListing = createServerFn({ method: "POST" })
 
     const query = existing
       ? context.supabase.from("premade_listings").update({ ...fields, provider_price_id: null }).eq("id", existing.id)
-      : context.supabase.from("premade_listings").insert({ ...fields, provider_price_id: null, environment });
+      : context.supabase.from("premade_listings").insert({ ...fields, provider_price_id: null, environment: data.environment });
     const { data: saved, error } = await query.select(COLUMNS).single();
     if (error || !saved) throw new Error("The listing could not be saved.");
     return toListing(saved);
@@ -152,8 +142,6 @@ export const setListingFlags = createServerFn({ method: "POST" })
     }).parse(i),
   )
   .handler(async ({ data, context }) => {
-    const { razorpayConfig } = await import("@/lib/razorpay.server");
-    const environment = razorpayConfig().environment;
     await assertAdmin(context);
     const patch: { is_live?: boolean; is_available?: boolean; show_on_homepage?: boolean } = {};
     if (data.isLive !== undefined) patch.is_live = data.isLive;
@@ -169,8 +157,6 @@ export const deleteListing = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
-    const { razorpayConfig } = await import("@/lib/razorpay.server");
-    const environment = razorpayConfig().environment;
     await assertAdmin(context);
     const { error } = await context.supabase.from("premade_listings").delete().eq("id", data.id);
     if (error) throw new Error("The listing could not be deleted.");

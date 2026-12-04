@@ -1,7 +1,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 const { db, from, rpc } = vi.hoisted(() => { const from = vi.fn(), rpc = vi.fn(); return { from, rpc, db: { from, rpc } }; });
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: db }));
-import { confirmOrder, syncSubscription } from "./razorpay.server";
+import { confirmOrder, configuredRazorpayEnvironment, paymentEnvironment, razorpayConfig, syncSubscription } from "./razorpay.server";
 const stored = { id: "app-order", user_id: "owner", provider_order_id: "order_test", status: "pending", amount_minor: 19900, currency: "INR", environment: "sandbox", project_id: null, listing_snapshot: { title: "Project", description: "Description", domain: "software" } };
 function query(row: unknown) {
   const q = { select: vi.fn(), eq: vi.fn(), maybeSingle: vi.fn() };
@@ -14,6 +14,18 @@ beforeEach(() => {
   from.mockReturnValue(query(stored)); rpc.mockResolvedValue({ data: "workspace", error: null });
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+
+describe("read-only payment environment", () => {
+  it("selects stored live records without credentials while keeping checkout closed", () => {
+    vi.stubEnv("RAZORPAY_CONNECTION_KEY_ID", "rzp_live_test");
+    vi.stubEnv("RAZORPAY_CONNECTION_KEY", "");
+    vi.stubEnv("LOVABLE_API_KEY", "");
+    expect(paymentEnvironment()).toBe("live");
+    expect(configuredRazorpayEnvironment()).toBeNull();
+    expect(() => razorpayConfig()).toThrow("Payments are not set up yet.");
+  });
+});
+
 describe("provider-confirmed payment fulfillment", () => {
   it("never fulfills an attempted unpaid order", async () => {
     const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ id: "order_test", status: "attempted", amount: 19900, amount_paid: 0, currency: "INR" })).mockResolvedValueOnce(Response.json({ items: [] }));

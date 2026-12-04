@@ -27,3 +27,6 @@
 - [x] Add public Terms, Refund, and Privacy pages for Sizcon Studios.
 - [x] Let administrators set each purchasable project's regular price and discount.
 - [x] Refresh login and sign-up with the selected pine-and-coral interactive canvas, preserving account actions.
+
+- [x] Scaffold and brand all six authentication email templates with managed delivery.
+- [ ] Activate branded auth email delivery (blocked: sender domain DNS needs attention; publish the email routes after correction).

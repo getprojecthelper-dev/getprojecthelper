@@ -7,6 +7,7 @@ export const DOMAINS = [
   { value: "software", label: "Software Development" },
   { value: "project_management", label: "Project Management" },
   { value: "data_science", label: "Data Science" },
+  { value: "cybersecurity", label: "Cybersecurity" },
   { value: "it", label: "IT (Systems, Networks & Support)" },
 ] as const;
 
@@ -136,7 +137,7 @@ export const TEMPLATES: ProjectTemplate[] = [
   {
     value: "cybersecurity",
     label: "Cybersecurity",
-    description: "Scoped assessment with threat model, controlled testing and mitigation.",
+    description: "Defensive security projects with clear authorization, safe testing and mitigation.",
     workflow: [
       "Scope",
       "Assets",
@@ -712,3 +713,4 @@ export function computeReview(s: ProjectSignals): ReviewArea[] {
 
   return base;
 }
+

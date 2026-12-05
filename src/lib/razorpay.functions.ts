@@ -77,7 +77,9 @@ export const startPlanCheckout = createServerFn({ method: "POST" }).middleware([
     if (existing?.provider_subscription_id) return { keyId: config.keyId, subscriptionId: existing.provider_subscription_id };
     const created = z.object({ id: z.string() }).parse(await razorpay("subscriptions", { method: "POST", body: { plan_id: planId, total_count: 120, customer_notify: 1, notes: { userId: context.userId } } }));
     const plan = getPlan(data.plan);
-    const { error: saveError } = await db.from("subscriptions").insert({ user_id: context.userId, payment_provider: "razorpay", provider_subscription_id: created.id, provider_plan_id: planId, plan: data.plan, status: "created", amount_cents: plan.inrPrice * 100, currency: "INR", environment: config.environment });
+    const currency = plan.currency ?? "INR";
+    const amount = Math.round(((currency === "USD" ? plan.usdPrice : plan.inrPrice) ?? plan.inrPrice) * 100);
+    const { error: saveError } = await db.from("subscriptions").insert({ user_id: context.userId, payment_provider: "razorpay", provider_subscription_id: created.id, provider_plan_id: planId, plan: data.plan, status: "created", amount_cents: amount, currency, environment: config.environment });
     if (saveError) throw saveError;
     return { keyId: config.keyId, subscriptionId: created.id };
     } finally {

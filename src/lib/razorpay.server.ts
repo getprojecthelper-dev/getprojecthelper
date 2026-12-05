@@ -63,15 +63,49 @@ export async function syncSubscription(id: string, deadline?: number) {
 export async function getOrCreatePlan(tier: "starter" | "student" | "professional") {
   const db = await adminDb();
   const plan = getPlan(tier);
-  const amount = moneySchema.parse(plan.inrPrice * 100);
+  const currency = plan.currency ?? "INR";
+  const price = currency === "USD" ? plan.usdPrice : plan.inrPrice;
+  const amount = Math.round((price ?? plan.inrPrice) * 100);
+  const minimum = currency === "USD" ? 10 : 100;
+  if (!Number.isSafeInteger(amount) || amount < minimum || amount > 10_000_000)
+    throw new Error("This subscription price is not supported.");
   const environment = razorpayConfig().environment;
-  const { data: stored, error } = await db.from("razorpay_plans").select("id").eq("tier", tier).eq("environment", environment).eq("amount_minor", amount).maybeSingle();
+  const { data: stored, error } = await db
+    .from("razorpay_plans")
+    .select("id")
+    .eq("tier", tier)
+    .eq("environment", environment)
+    .eq("amount_minor", amount)
+    .eq("currency", currency)
+    .maybeSingle();
   if (error) throw error;
   if (stored) return stored.id;
-  const created = z.object({ id: z.string() }).parse(await razorpay("plans", { method: "POST", body: { period: "monthly", interval: 1, item: { name: `Project Helper ${plan.name}`, amount, currency: "INR" } } }));
-  const { error: saveError } = await db.from("razorpay_plans").insert({ id: created.id, tier, environment, amount_minor: amount });
+  const created = z.object({ id: z.string() }).parse(
+    await razorpay("plans", {
+      method: "POST",
+      body: {
+        period: "monthly",
+        interval: 1,
+        item: { name: `Project Helper ${plan.name}`, amount, currency },
+      },
+    }),
+  );
+  const { error: saveError } = await db.from("razorpay_plans").insert({
+    id: created.id,
+    tier,
+    environment,
+    amount_minor: amount,
+    currency,
+  });
   if (saveError && saveError.code !== "23505") throw saveError;
-  const { data: saved, error: readError } = await db.from("razorpay_plans").select("id").eq("tier", tier).eq("environment", environment).eq("amount_minor", amount).single();
+  const { data: saved, error: readError } = await db
+    .from("razorpay_plans")
+    .select("id")
+    .eq("tier", tier)
+    .eq("environment", environment)
+    .eq("amount_minor", amount)
+    .eq("currency", currency)
+    .single();
   if (readError || !saved) throw readError ?? new Error("Plan could not be saved.");
   return saved.id;
 }

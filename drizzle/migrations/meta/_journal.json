@@ -113,6 +113,13 @@
       "when": 1796378905478,
       "tag": "0015_razorpay_checkout_consistency",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796511600000,
+      "tag": "0016_razorpay_plan_currencies",
+      "breakpoints": true
     }
   ]
 }

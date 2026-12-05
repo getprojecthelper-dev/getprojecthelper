@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, type ErrorComponentProps } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, Gift, Sparkles, Zap } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Gift, Zap } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -55,6 +55,7 @@ function CreditsPage() {
   const redeem = useServerFn(redeemCode);
   const qc = useQueryClient();
   const [code, setCode] = useState("");
+  const [showAllTransactions, setShowAllTransactions] = useState(false);
 
   const { data, isPending, isError, error, refetch } = useQuery({
     queryKey: ["credits"],
@@ -87,32 +88,36 @@ function CreditsPage() {
       </div>
     );
 
+  const visibleTransactions = showAllTransactions
+    ? data.transactions
+    : data.transactions.slice(0, 5);
+
   return (
-    <div className="mx-auto max-w-4xl space-y-8 p-5 sm:p-8">
+    <main className="credits-page mx-auto max-w-6xl space-y-8 px-5 py-8 sm:px-8 sm:py-10">
       <PageHeader
         title="AI credits"
         description="Credits pay for every AI run — planning, writing sections, and fixing errors. Unused reserved credits always come back to you."
       />
 
-      <section className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border border-border bg-card p-5">
+      <section className="credits-summary grid gap-4 sm:grid-cols-3" aria-label="Credit summary">
+        <div className="credits-stat-card credits-stat-card--balance rounded-xl border border-border bg-card p-5">
           <p className="text-xs uppercase tracking-wide text-muted-foreground">Balance</p>
           <p className="mt-2 flex items-center gap-2 font-display text-3xl">
             <Zap className="h-6 w-6 text-primary" />
             {formatCredits(data.balance)}
           </p>
         </div>
-        <div className="rounded-xl border border-border bg-card p-5">
+        <div className="credits-stat-card rounded-xl border border-border bg-card p-5">
           <p className="text-xs uppercase tracking-wide text-muted-foreground">Total received</p>
           <p className="mt-2 font-display text-3xl">{formatCredits(data.lifetimeGranted)}</p>
         </div>
-        <div className="rounded-xl border border-border bg-card p-5">
+        <div className="credits-stat-card rounded-xl border border-border bg-card p-5">
           <p className="text-xs uppercase tracking-wide text-muted-foreground">Total used</p>
           <p className="mt-2 font-display text-3xl">{formatCredits(data.lifetimeSpent)}</p>
         </div>
       </section>
 
-      <section className="rounded-xl border border-border bg-card p-5">
+      <section className="credits-redeem rounded-xl border border-border bg-card p-5 sm:p-6">
         <h2 className="flex items-center gap-2 font-display text-lg">
           <Gift className="h-4 w-4 text-primary" />
           Redeem a code
@@ -121,7 +126,7 @@ function CreditsPage() {
           Got a referral or campus code? Enter it to top up your balance.
         </p>
         <form
-          className="mt-4 flex flex-col gap-2 sm:flex-row"
+          className="credits-redeem__form mt-4 flex flex-col gap-2 sm:flex-row"
           onSubmit={(event) => {
             event.preventDefault();
             if (code.trim()) redeemMutation.mutate(code.trim());
@@ -143,19 +148,19 @@ function CreditsPage() {
       <section>
         <h2 className="font-display text-lg">Plans</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Every new account starts with {STARTER_CREDITS} free credits. Pick a monthly plan for more
-          credits and projects. New subscriptions are billed in INR.
+          Every new account starts with {STARTER_CREDITS} free credits. Compare monthly plans for
+          more credits and room to manage projects.
         </p>
-        <PlanCards className="mt-5" />
+        <PlanCards className="credits-plan-list mt-5" />
       </section>
 
-      <section>
+      <section id="transactions" className="credits-activity scroll-mt-24">
         <h2 className="font-display text-lg">Recent activity</h2>
         {data.transactions.length === 0 ? (
           <p className="mt-2 text-sm text-muted-foreground">No credit activity yet.</p>
         ) : (
-          <ul className="mt-4 divide-y divide-border rounded-xl border border-border bg-card">
-            {data.transactions.map((tx) => (
+          <ul id="credit-transaction-list" className="mt-4 divide-y divide-border rounded-xl border border-border bg-card">
+            {visibleTransactions.map((tx) => (
               <li key={tx.id} className="flex items-center justify-between gap-4 px-5 py-3 text-sm">
                 <div className="min-w-0">
                   <p className="truncate font-medium">
@@ -185,12 +190,33 @@ function CreditsPage() {
             ))}
           </ul>
         )}
+        {data.transactions.length > 5 && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="mt-3 gap-2 text-muted-foreground hover:text-foreground"
+            aria-expanded={showAllTransactions}
+            aria-controls="credit-transaction-list"
+            onClick={() => setShowAllTransactions((current) => !current)}
+          >
+            {showAllTransactions ? (
+              <>
+                Show less <ChevronUp className="h-4 w-4" />
+              </>
+            ) : (
+              <>
+                View all {data.transactions.length} entries <ChevronDown className="h-4 w-4" />
+              </>
+            )}
+          </Button>
+        )}
       </section>
 
       <p className="flex items-center gap-2 text-xs text-muted-foreground">
         <Check className="h-3.5 w-3.5" />
         Reserved credits that an AI run does not use are returned automatically.
       </p>
-    </div>
+    </main>
   );
 }

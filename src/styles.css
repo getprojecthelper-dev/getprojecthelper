@@ -8474,3 +8474,222 @@ body:has(.workspace-canvas--build) {
     justify-content: flex-end;
   }
 }
+
+/* Credits page: a calm, readable billing surface inside the dark workspace. */
+.workspace-canvas--credits {
+  --background: #f5f7fb;
+  --foreground: #182238;
+  --card: #ffffff;
+  --card-foreground: #182238;
+  --popover: #ffffff;
+  --popover-foreground: #182238;
+  --primary: #1769e8;
+  --primary-foreground: #ffffff;
+  --secondary: #edf2f8;
+  --secondary-foreground: #26364f;
+  --muted: #eef2f7;
+  --muted-foreground: #637087;
+  --accent: #e8f1ff;
+  --accent-foreground: #1458bb;
+  --border: #dce3ed;
+  --input: #cbd5e1;
+  --ring: #1769e8;
+  background:
+    radial-gradient(ellipse at 12% 0%, rgb(219 234 254 / 0.72), transparent 34rem),
+    radial-gradient(ellipse at 92% 18%, rgb(237 233 254 / 0.48), transparent 32rem),
+    #f5f7fb;
+  color: #182238;
+}
+
+.workspace-canvas--credits .workspace-topbar {
+  border-color: #e2e8f0;
+  background: rgb(255 255 255 / 0.94);
+  color: #182238;
+}
+
+.workspace-canvas--credits .credits-page {
+  width: 100%;
+}
+
+.credits-page > div:first-child h1 {
+  color: #182238;
+  font-size: clamp(1.7rem, 3vw, 2.25rem);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+}
+
+.credits-page > div:first-child p {
+  color: #5d6b80;
+  font-size: 0.95rem;
+  line-height: 1.65;
+}
+
+.credits-stat-card {
+  border-color: #e0e6ef;
+  background: rgb(255 255 255 / 0.88);
+  box-shadow: 0 8px 24px -22px rgb(20 41 74 / 0.42);
+}
+
+.credits-stat-card--balance {
+  border-color: #c7d9f7;
+  background: linear-gradient(140deg, #fff 20%, #edf4ff 100%);
+}
+
+.credits-stat-card > p:first-child {
+  color: #68778e;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+}
+
+.credits-stat-card > p:last-child {
+  color: #172844;
+  font-size: clamp(1.7rem, 3vw, 2rem);
+  font-weight: 650;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+}
+
+.credits-stat-card--balance > p:last-child svg {
+  color: #1769e8;
+}
+
+.credits-redeem,
+.credits-activity > ul {
+  border-color: #e0e6ef;
+  background: rgb(255 255 255 / 0.9);
+  box-shadow: 0 10px 28px -25px rgb(20 41 74 / 0.4);
+}
+
+.credits-redeem h2,
+.credits-page > section > h2 {
+  color: #1b2b45;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.credits-redeem > p,
+.credits-page > section > p {
+  color: #64748b;
+  line-height: 1.6;
+}
+
+.credits-redeem__form > input {
+  min-height: 2.75rem;
+  border-color: #d5deea;
+  background: #fff;
+  color: #182238;
+}
+
+.credits-redeem__form > input::placeholder {
+  color: #8390a3;
+}
+
+.credits-page .pricing-plan-card {
+  min-height: 100%;
+  border-color: #dfe6ef;
+  border-radius: 1.1rem;
+  background: #fff;
+  color: #182238;
+  box-shadow: 0 10px 28px -24px rgb(25 47 78 / 0.45);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.credits-page .pricing-plan-card:hover {
+  transform: translateY(-2px);
+  border-color: #b8ccef;
+  box-shadow: 0 16px 34px -25px rgb(25 66 132 / 0.36);
+}
+
+.credits-page .pricing-plan-card--featured {
+  border-color: #3168b8;
+  background: linear-gradient(155deg, #17335d, #234879);
+  color: #fff;
+  box-shadow: 0 16px 34px -24px rgb(25 66 132 / 0.55);
+}
+
+.credits-page .pricing-plan-name,
+.credits-page .pricing-plan-price {
+  color: #172844;
+}
+
+.credits-page .pricing-plan-tagline,
+.credits-page .pricing-plan-period,
+.credits-page .pricing-plan-feature {
+  color: #596a83;
+}
+
+.credits-page .pricing-plan-feature svg {
+  color: #1769e8;
+}
+
+.credits-page .pricing-plan-card--featured .pricing-plan-name,
+.credits-page .pricing-plan-card--featured .pricing-plan-price,
+.credits-page .pricing-plan-card--featured .pricing-plan-feature {
+  color: #f8fbff;
+}
+
+.credits-page .pricing-plan-card--featured .pricing-plan-tagline,
+.credits-page .pricing-plan-card--featured .pricing-plan-period {
+  color: #d3e1f4;
+}
+
+.credits-page .pricing-plan-card--featured .pricing-plan-feature svg {
+  color: #8de0ad;
+}
+
+.credits-page .pricing-plan-badge {
+  border-color: #d8e6fc;
+  background: #fff;
+  color: #21436d;
+}
+
+.credits-page .credits-plan-list > div {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+  align-items: stretch;
+  gap: 1rem;
+}
+
+.credits-page .pricing-plan-card .pricing-plan-action[data-variant="outline"] {
+  border-color: #cbd8e9;
+  background: #fff;
+  color: #24538e;
+}
+
+.credits-page .pricing-plan-card .pricing-plan-action[data-variant="outline"]:hover {
+  background: #edf4ff;
+}
+
+.credits-page .pricing-plan-card--featured .pricing-plan-action {
+  border-color: #fff;
+  background: #fff;
+  color: #17365f;
+}
+
+.credits-page .credits-activity > ul {
+  overflow: hidden;
+}
+
+.credits-page .credits-activity > ul > li {
+  border-color: #e8edf4;
+}
+
+.credits-page .credits-activity > ul > li:hover {
+  background: #f8faff;
+}
+
+.credits-page > p:last-child {
+  color: #617188;
+}
+
+@media (max-width: 640px) {
+  .credits-page {
+    padding-top: 1.5rem;
+    padding-bottom: 2rem;
+  }
+
+  .credits-page .pricing-plan-card {
+    padding: 1.25rem;
+  }
+}

@@ -49,7 +49,7 @@ export function PlanCards({ className }: { className?: string }) {
         setTimeout(() => queryClient.invalidateQueries({ queryKey: ["my-plan"] }), 2500);
       }
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Something went wrong.");
+      toast.error(errorText(e));
     } finally {
       setBusy(null);
     }
@@ -62,7 +62,7 @@ export function PlanCards({ className }: { className?: string }) {
       toast.success("Your plan stays active until the end of this paid month.");
       setTimeout(() => queryClient.invalidateQueries({ queryKey: ["my-plan"] }), 2500);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Something went wrong.");
+      toast.error(errorText(e));
     } finally {
       setBusy(null);
     }
@@ -170,4 +170,9 @@ export function PlanCards({ className }: { className?: string }) {
       </p>
     </div>
   );
+}
+
+function errorText(e: unknown) {
+  const message = e && typeof e === "object" && "message" in e ? String((e as { message: unknown }).message) : "";
+  return message || "Something went wrong.";
 }

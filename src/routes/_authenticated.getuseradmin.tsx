@@ -4,7 +4,7 @@ import {
   useNavigate,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowLeft,
@@ -30,7 +30,7 @@ import { PageHeader } from "@/components/page-header";
 import { EmptyState, ErrorState, LoadingState } from "@/components/state-views";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { getAdminStats, getAdminUserDetails } from "@/lib/admin.functions";
+import { adminRemoveSubscription, getAdminStats, getAdminUserDetails } from "@/lib/admin.functions";
 import { listSupportRequests } from "@/lib/support.functions";
 import { cn } from "@/lib/utils";
 
@@ -44,19 +44,19 @@ const SECTIONS = [
 ] as const;
 type SectionId = (typeof SECTIONS)[number]["id"];
 
-export const Route = createFileRoute("/_authenticated/admin")({
+export const Route = createFileRoute("/_authenticated/getuseradmin")({
   validateSearch: (search: Record<string, unknown>): { tab: SectionId } => ({
     tab: SECTIONS.some((x) => x.id === search["tab"]) ? (search["tab"] as SectionId) : "users",
   }),
   head: () => ({
     meta: [
-      { title: "Adport — Project Helper" },
+      { title: "getuseradmin — Project Helper" },
       {
         name: "description",
         content:
           "Registered users, AI credit consumption and subscription revenue for Project Helper.",
       },
-      { property: "og:title", content: "Adport — Project Helper" },
+      { property: "og:title", content: "getuseradmin — Project Helper" },
       { property: "og:description", content: "Users, AI credits and subscriptions at a glance." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -95,6 +95,13 @@ function AdminDashboard() {
   const fetchStats = useServerFn(getAdminStats);
   const fetchUserDetails = useServerFn(getAdminUserDetails);
   const fetchSupportRequests = useServerFn(listSupportRequests);
+  const removeSubscription = useServerFn(adminRemoveSubscription);
+  const queryClient = useQueryClient();
+  const removePlan = useMutation({
+    mutationFn: (userId: string) => removeSubscription({ data: { userId } }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-stats"] }),
+    onError: (e) => window.alert(e instanceof Error ? e.message : "The plan could not be removed."),
+  });
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const { data, isPending, isError, error, refetch } = useQuery({
     queryKey: ["admin-stats"],
@@ -139,7 +146,7 @@ function AdminDashboard() {
   return (
     <div className="mx-auto max-w-7xl space-y-8 px-5 py-8">
       <PageHeader
-        title="Adport"
+        title="getuseradmin"
         description="Platform-wide view of registered students, AI credit consumption and subscriptions."
         actions={
           <Button asChild variant="outline" size="sm">
@@ -159,7 +166,7 @@ function AdminDashboard() {
             {SECTIONS.map((sec) => (
               <Link
                 key={sec.id}
-                to="/admin"
+                to="/getuseradmin"
                 search={{ tab: sec.id }}
                 className={cn(
                   "flex items-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm transition",
@@ -289,6 +296,20 @@ function AdminDashboard() {
                           </td>
                           <td className="py-2 pr-4 capitalize text-muted-foreground">
                             {u.plan ?? "Free"}
+                            {u.plan && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="ml-2 h-6 px-2 text-xs normal-case"
+                                disabled={removePlan.isPending}
+                                onClick={() => {
+                                  if (window.confirm(`Remove the ${u.plan} plan from ${u.name ?? u.email}? Billing stops now and they move to Free.`))
+                                    removePlan.mutate(u.id);
+                                }}
+                              >
+                                Remove plan
+                              </Button>
+                            )}
                           </td>
                           <td className="py-2 text-right font-mono tabular-nums">
                             {u.credits.toLocaleString()}

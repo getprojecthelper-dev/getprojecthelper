@@ -24,3 +24,4 @@
 - Turnstile is redeemed inside each auth/support handler with exact action and request-host checks and a timeout; reset each widget after attempts so tokens cannot be replayed. Keep both keys in platform secrets and return only the public site key.
 
 - Auth emails use the managed SDK handler with all six action types and shared email-safe styles; keep verification and delivery inside the SDK to preserve managed retry semantics.
+- The admin console lives at /getuseradmin (no /admin redirect, by owner request); admin plan removal cancels at Razorpay immediately before marking rows canceled so billing and sync can't revive it.

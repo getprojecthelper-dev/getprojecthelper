@@ -19,9 +19,9 @@ import { Route as RefundPolicyRouteImport } from './routes/refund-policy'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
-import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated.admin'
 import { Route as AuthenticatedCreditsRouteImport } from './routes/_authenticated.credits'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated.dashboard'
+import { Route as AuthenticatedGetuseradminRouteImport } from './routes/_authenticated.getuseradmin'
 import { Route as AuthenticatedNewProjectRouteImport } from './routes/_authenticated.new-project'
 import { Route as AuthenticatedPremadeRouteImport } from './routes/_authenticated.premade'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated.settings'
@@ -102,11 +102,6 @@ const TermsRoute = TermsRouteImport.update({
   path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
 const AuthenticatedCreditsRoute = AuthenticatedCreditsRouteImport.update({
   id: '/credits',
   path: '/credits',
@@ -117,6 +112,12 @@ const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedGetuseradminRoute =
+  AuthenticatedGetuseradminRouteImport.update({
+    id: '/getuseradmin',
+    path: '/getuseradmin',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedNewProjectRoute = AuthenticatedNewProjectRouteImport.update({
   id: '/new-project',
   path: '/new-project',
@@ -301,9 +302,9 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
-  '/admin': typeof AuthenticatedAdminRoute
   '/credits': typeof AuthenticatedCreditsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/getuseradmin': typeof AuthenticatedGetuseradminRoute
   '/new-project': typeof AuthenticatedNewProjectRoute
   '/premade': typeof AuthenticatedPremadeRouteWithChildren
   '/settings': typeof AuthenticatedSettingsRoute
@@ -345,9 +346,9 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
-  '/admin': typeof AuthenticatedAdminRoute
   '/credits': typeof AuthenticatedCreditsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/getuseradmin': typeof AuthenticatedGetuseradminRoute
   '/new-project': typeof AuthenticatedNewProjectRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/welcome': typeof AuthenticatedWelcomeRoute
@@ -388,9 +389,9 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
-  '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/credits': typeof AuthenticatedCreditsRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
+  '/_authenticated/getuseradmin': typeof AuthenticatedGetuseradminRoute
   '/_authenticated/new-project': typeof AuthenticatedNewProjectRoute
   '/_authenticated/premade': typeof AuthenticatedPremadeRouteWithChildren
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
@@ -434,9 +435,9 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/sitemap.xml'
     | '/terms'
-    | '/admin'
     | '/credits'
     | '/dashboard'
+    | '/getuseradmin'
     | '/new-project'
     | '/premade'
     | '/settings'
@@ -478,9 +479,9 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/sitemap.xml'
     | '/terms'
-    | '/admin'
     | '/credits'
     | '/dashboard'
+    | '/getuseradmin'
     | '/new-project'
     | '/settings'
     | '/welcome'
@@ -520,9 +521,9 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/sitemap.xml'
     | '/terms'
-    | '/_authenticated/admin'
     | '/_authenticated/credits'
     | '/_authenticated/dashboard'
+    | '/_authenticated/getuseradmin'
     | '/_authenticated/new-project'
     | '/_authenticated/premade'
     | '/_authenticated/settings'
@@ -645,13 +646,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/admin': {
-      id: '/_authenticated/admin'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof AuthenticatedAdminRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
     '/_authenticated/credits': {
       id: '/_authenticated/credits'
       path: '/credits'
@@ -664,6 +658,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof AuthenticatedDashboardRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/getuseradmin': {
+      id: '/_authenticated/getuseradmin'
+      path: '/getuseradmin'
+      fullPath: '/getuseradmin'
+      preLoaderRoute: typeof AuthenticatedGetuseradminRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/new-project': {
@@ -968,9 +969,9 @@ const AuthenticatedProjectsProjectIdRouteWithChildren =
   )
 
 interface AuthenticatedRouteChildren {
-  AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedCreditsRoute: typeof AuthenticatedCreditsRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
+  AuthenticatedGetuseradminRoute: typeof AuthenticatedGetuseradminRoute
   AuthenticatedNewProjectRoute: typeof AuthenticatedNewProjectRoute
   AuthenticatedPremadeRoute: typeof AuthenticatedPremadeRouteWithChildren
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
@@ -980,9 +981,9 @@ interface AuthenticatedRouteChildren {
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
-  AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedCreditsRoute: AuthenticatedCreditsRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
+  AuthenticatedGetuseradminRoute: AuthenticatedGetuseradminRoute,
   AuthenticatedNewProjectRoute: AuthenticatedNewProjectRoute,
   AuthenticatedPremadeRoute: AuthenticatedPremadeRouteWithChildren,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,

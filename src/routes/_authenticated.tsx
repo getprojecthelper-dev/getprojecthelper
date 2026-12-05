@@ -42,7 +42,7 @@ function AuthenticatedLayout() {
   }
 
   // The admin console keeps its own standalone chrome.
-  if (pathname.startsWith("/admin")) {
+  if (pathname.startsWith("/getuseradmin")) {
     return (
       <>
         <Outlet />

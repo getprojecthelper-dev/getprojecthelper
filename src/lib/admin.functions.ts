@@ -527,3 +527,36 @@ export const getModelUsage = createServerFn({ method: "GET" })
     const { groupUsage } = await import("@/lib/model-cost");
     return { forbidden: false, ...groupUsage(rows ?? []) };
   });
+
+/** Admin-only: end every live plan a user has, cancelling it at Razorpay first so billing stops. */
+export const adminRemoveSubscription = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ userId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { configuredRazorpayEnvironment, razorpay } = await import("@/lib/razorpay.server");
+    const ended = ["canceled", "cancelled", "completed", "expired"];
+    const { data: rows, error } = await supabaseAdmin
+      .from("subscriptions")
+      .select("id, status, environment, payment_provider, provider_subscription_id")
+      .eq("user_id", data.userId);
+    if (error) throw new Error("Subscriptions could not be loaded.");
+    const live = (rows ?? []).filter((s) => !ended.includes(s.status));
+    if (live.length === 0) throw new Error("This user has no plan to remove.");
+    for (const s of live) {
+      if (s.payment_provider === "razorpay" && s.provider_subscription_id && configuredRazorpayEnvironment() === s.environment) {
+        try {
+          await razorpay(`subscriptions/${s.provider_subscription_id}/cancel`, { method: "POST", body: { cancel_at_cycle_end: 0 } });
+        } catch {
+          throw new Error("Razorpay could not cancel this plan, so it was not removed. Try again.");
+        }
+      }
+      const { error: saveError } = await supabaseAdmin
+        .from("subscriptions")
+        .update({ status: "canceled", cancel_at_period_end: false, current_period_end: new Date().toISOString() })
+        .eq("id", s.id);
+      if (saveError) throw new Error("The plan could not be removed.");
+    }
+    return { removed: live.length };
+  });

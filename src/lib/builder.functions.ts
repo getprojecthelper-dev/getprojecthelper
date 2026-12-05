@@ -130,6 +130,10 @@ export const suggestProjects = createServerFn({ method: "POST" })
     const stackRule = buildsCode
       ? "Tech stack: 5-8 concrete tools/libraries."
       : "This domain involves NO programming. Never propose apps, websites, dashboards to code, ML models, or any software to be built, and never list programming languages, frameworks or libraries. Propose real-world projects that are planned, coordinated and delivered by a manager (events, construction/site works, product launches, process improvement, migrations, campaigns, community or campus initiatives). The `tech_stack` field must instead list 5-8 methods, artefacts and standard PM tools (e.g. WBS, Gantt schedule, RACI matrix, risk register, earned value, stakeholder plan, MS Project, Trello).";
+    const domainRule =
+      data.domain === "cybersecurity"
+        ? " CYBERSECURITY SAFETY: Propose defensive or educational projects only, with explicit authorization and local lab, mock or synthetic data targets. Safe examples include secure-configuration checks, log analysis, dependency auditing and phishing-awareness training with synthetic examples. Never propose credential harvesting, malware, stealth, persistence, evasion, exfiltration, destructive testing, denial-of-service or attacks on public or third-party systems. State the authorized scope in each description."
+        : "";
     const jobRule = data.jobDescription
       ? " The student pasted a job description: every project must be a portfolio piece that proves the exact skills, tools and responsibilities that job asks for. In the description, say plainly which requirement from the job each project demonstrates."
       : "";
@@ -139,7 +143,7 @@ export const suggestProjects = createServerFn({ method: "POST" })
     const result = await generateJson<{ projects: SuggestedProject[] }>({
       usage: { userId: context.userId, feature: "suggest_projects" },
       name: "project_suggestions",
-      instructions: `You are a senior project mentor for students. Propose realistic, portfolio-worthy projects that match the student's idea (if given) and domain. Keep descriptions to 2-3 sentences. ${stackRule}${jobRule}${skillsRule} The difficulty field must be exactly one of: Easy, Intermediate, Hard.
+      instructions: `You are a senior project mentor for students. Propose realistic, portfolio-worthy projects that match the student's idea (if given) and domain. Keep descriptions to 2-3 sentences. ${stackRule}${domainRule}${jobRule}${skillsRule} The difficulty field must be exactly one of: Easy, Intermediate, Hard.
 
 Also rate each project's MARKET POTENTIAL as a hiring-manager would, judging it against what companies are actually hiring for and paying for right now, and against current professional standards in that field:
 - market_score: integer 0-100. Be discriminating — the four projects must have clearly different scores, and at least one should stand out as the strongest. Reserve 85+ for projects that map directly to in-demand roles and modern practice; give 40-60 to generic or dated ideas.
@@ -184,37 +188,21 @@ export const findResearchPapers = createServerFn({ method: "POST" })
       })
       .parse(input),
   )
-  .handler(async ({ data, context }) => {
-    const result = await generateJson<{ papers: ResearchPaper[] }>({
-      usage: { userId: context.userId, feature: "find_papers" },
-      name: "research_papers",
-      instructions:
-        "You find real, well-known academic papers from arXiv, IEEE, ACM, Springer, ScienceDirect, PubMed and similar venues. Only list papers you are confident exist, with their canonical landing page URL. If the paper is open access (arXiv, PMC, open-access journals), set downloadable true and give the direct PDF URL; otherwise set downloadable false and pdf_url null. Never invent URLs.",
-      input: `Project: ${data.title}\nDescription: ${data.description}\nDomain: ${data.domain}\n\nReturn 8-12 relevant papers, newest and most-cited first, each with a 2-sentence takeaway written for a student and how it helps this project.`,
-
-      schema: obj({
-        papers: {
-          type: "array",
-          items: obj({
-            title: str,
-            authors: str,
-            year: str,
-            venue: str,
-            url: str,
-            pdf_url: nullableStr,
-            downloadable: { type: "boolean" },
-            summary: str,
-            relevance: str,
-          }),
-        },
-      }),
-    });
+  .handler(async ({ data }) => {
     const { verifyPapers } = await import("@/lib/paper-verify.server");
-    return await verifyPapers(result.papers, {
-      title: data.title,
-      description: data.description,
-      domain: data.domain,
-    });
+    try {
+      // Search the scholarly index directly so this step does not depend on
+      // an AI response or fail when the AI gateway is temporarily unavailable.
+      return await verifyPapers([], {
+        title: data.title,
+        description: data.description,
+        domain: data.domain,
+      });
+    } catch (error) {
+      console.error("Research paper lookup failed", error);
+      // This step is optional; let the student continue and add references later.
+      return [];
+    }
   });
 
 /* ------------------------------------------------------------------ */
@@ -827,3 +815,4 @@ export const fixSectionError = createServerFn({ method: "POST" })
     if (playbook.buildsCode) await syncProjectWorkspace(supabase, section.project_id);
     return fixed;
   });
+

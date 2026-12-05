@@ -134,7 +134,7 @@ function NewProject() {
   const navigate = useNavigate();
   const suggest = withMeter("suggest_projects", useServerFn(suggestProjects));
   const datasetSearch = withMeter("find_datasets", useServerFn(findDatasets));
-  const paperSearch = withMeter("find_papers", useServerFn(findResearchPapers));
+  const paperSearch = useServerFn(findResearchPapers);
   const create = withMeter("create_project", useServerFn(createGuidedProject));
 
   const [step, setStep] = useState(0);
@@ -503,7 +503,9 @@ function NewProject() {
                 </Select>
                 <p className="workspace-builder__domain-note">
                   <span className={needsDataset ? "is-data" : "is-build"} aria-hidden="true" />
-                  {needsDataset
+                  {domain === "cybersecurity"
+                    ? "Build defensively; test only systems you own or are authorized to assess."
+                    : needsDataset
                     ? "Includes a dataset selection step."
                     : "Goes straight to implementation."}
                 </p>
@@ -1049,3 +1051,4 @@ function Row({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+

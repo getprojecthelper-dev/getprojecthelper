@@ -1,7 +1,6 @@
 /**
- * Verifies AI-suggested research papers against OpenAlex so we never hand the
- * student a dead link, and scores them for topical relevance so only papers
- * that actually relate to the project idea are shown.
+ * Finds research papers directly from OpenAlex, then scores them for topical
+ * relevance so only real records related to the project idea are shown.
  */
 
 export interface VerifiablePaper {
@@ -84,8 +83,8 @@ async function openAlex(query: string, perPage: number): Promise<OpenAlexWork[]>
       headers: { Accept: "application/json", "User-Agent": "ProjectHelper/1.0" },
     });
     if (!response.ok) return [];
-    const body = (await response.json()) as { results?: OpenAlexWork[] };
-    return body.results ?? [];
+    const body = (await response.json()) as { results?: unknown };
+    return Array.isArray(body.results) ? (body.results as OpenAlexWork[]) : [];
   } catch {
     return [];
   }
@@ -97,12 +96,26 @@ async function lookup(title: string): Promise<OpenAlexWork | null> {
 }
 
 function workText(work: OpenAlexWork): string {
-  const abstract = work.abstract_inverted_index
-    ? Object.keys(work.abstract_inverted_index).slice(0, 220).join(" ")
-    : "";
+  const abstract = abstractText(work);
   const concepts = (work.concepts ?? []).map((c) => c?.display_name ?? "").join(" ");
   const kw = (work.keywords ?? []).map((k) => k?.display_name ?? "").join(" ");
   return `${work.display_name ?? work.title ?? ""} ${concepts} ${kw} ${abstract}`;
+}
+
+function abstractText(work: OpenAlexWork): string {
+  const index = work.abstract_inverted_index;
+  if (!index) return "";
+
+  return Object.entries(index)
+    .flatMap(([word, positions]) =>
+      positions
+        .filter((position) => Number.isSafeInteger(position) && position >= 0 && position < 400)
+        .map((position) => ({ position, word })),
+    )
+    .sort((a, b) => a.position - b.position)
+    .slice(0, 280)
+    .map(({ word }) => word)
+    .join(" ");
 }
 
 /** 0-1 share of the project's distinctive keywords that the paper mentions. */
@@ -136,6 +149,8 @@ function toPaper(work: OpenAlexWork, base: Partial<VerifiablePaper>): Verifiable
 
   const title = work.display_name ?? work.title ?? base.title ?? "";
   if (!title) return null;
+  const abstract = abstractText(work);
+  const summary = abstract.match(/[^.!?]+[.!?]?/g)?.slice(0, 2).join(" ").trim();
 
   return {
     title,
@@ -147,8 +162,11 @@ function toPaper(work: OpenAlexWork, base: Partial<VerifiablePaper>): Verifiable
     downloadable: Boolean(pdf),
     summary:
       base.summary ||
-      "Peer-reviewed work matched to your project topic from the OpenAlex research index.",
-    relevance: base.relevance || "Covers methods and results directly related to your project idea.",
+      summary ||
+      "A scholarly work matched to your project topic in the OpenAlex research index.",
+    relevance:
+      base.relevance ||
+      `Matched against the project topic and ${work.publication_year ?? "available"} research metadata.`,
   };
 }
 
@@ -205,3 +223,4 @@ export async function verifyPapers(
   }
   return out;
 }
+

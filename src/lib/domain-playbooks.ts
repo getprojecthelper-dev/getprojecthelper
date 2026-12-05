@@ -50,6 +50,25 @@ const codePlaybook = (deliverables: string[]): DomainPlaybook => ({
   deliverables,
 });
 
+const cybersecurityBase = codePlaybook([
+  "Authorization and scope",
+  "Asset inventory",
+  "Threat model",
+  "Security controls",
+  "Safe validation",
+  "Findings and risk ratings",
+  "Mitigation and retesting",
+  "Final security report",
+]);
+
+const CYBERSECURITY: DomainPlaybook = {
+  ...cybersecurityBase,
+  planInstructions:
+    `${CODE_PLAN} This is a DEFENSIVE CYBERSECURITY project. Start by documenting written authorization, scope, rules of engagement and a safe test environment. Focus on threat modelling, secure configuration or coding, detection, risk assessment, mitigation and validation. Keep all testing to systems the student owns, has explicit permission to assess, or an isolated training lab. Never plan attacks against public or third-party targets. Do not generate credential theft, malware, stealth, persistence, evasion, data exfiltration, destructive actions or denial-of-service work.`,
+  sectionTask:
+    `${cybersecurityBase.sectionTask} SECURITY BOUNDARIES: Keep code defensive and limited to the project’s authorized scope. Use local mock data, owned systems or intentionally vulnerable training labs for validation. Never include credential harvesting, malware, stealth, persistence, evasion, exfiltration, destructive commands, denial-of-service or instructions to attack real third-party systems. Prefer secure defaults, least privilege, input validation, logging, patching and clear remediation.`,
+};
+
 const nonCodePlaybook = (
   o: Omit<DomainPlaybook, "buildsCode" | "unitNoun" | "unitNounPlural"> &
     Partial<Pick<DomainPlaybook, "unitNoun" | "unitNounPlural">>,
@@ -167,7 +186,7 @@ const PLAYBOOKS: Record<string, DomainPlaybook> = {
   data_science: codePlaybook(["Dataset", "EDA", "Model", "Evaluation"]),
   ml_ai: codePlaybook(["Dataset", "Training", "Evaluation", "Serving"]),
   analytics: codePlaybook(["Data", "Cleaning", "Analysis", "Dashboard"]),
-  cybersecurity: codePlaybook(["Scope", "Threat model", "Testing", "Mitigation"]),
+  cybersecurity: CYBERSECURITY,
   cloud: codePlaybook(["Architecture", "Provisioning", "Deployment", "Reliability"]),
   iot: codePlaybook(["Hardware", "Firmware", "Connectivity", "Dashboard"]),
   engineering: codePlaybook(["Design", "Simulation", "Build", "Validation"]),
@@ -225,3 +244,4 @@ export const PM_ARTIFACT_PLAN: FixedSection[] = [
   { title: "Final Project Report", question: "What was delivered and how did it perform?", objective: "Write the closure report: outcomes vs objectives, schedule and budget performance, sign-off.", kind: "step" },
   { title: "Lessons Learned", question: "What would you do differently next time?", objective: "Capture what went well, what did not, root causes and recommendations for future projects.", kind: "step" },
 ];
+

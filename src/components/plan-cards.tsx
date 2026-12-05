@@ -74,7 +74,16 @@ export function PlanCards({ className }: { className?: string }) {
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         {PLANS.filter((plan) => plan.isPublic !== false || current.id === plan.id).map((plan) => {
           const isCurrent = Boolean(user) && current.id === plan.id;
-          const price = plan.priceId ? new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(plan.inrPrice) : "Free";
+          const currency = plan.currency ?? "INR";
+          const priceAmount = currency === "USD" ? plan.usdPrice : plan.inrPrice;
+          const price = plan.priceId
+            ? new Intl.NumberFormat(currency === "USD" ? "en-US" : "en-IN", {
+                style: "currency",
+                currency,
+                minimumFractionDigits: currency === "USD" ? 2 : 0,
+                maximumFractionDigits: currency === "USD" ? 2 : 0,
+              }).format(priceAmount ?? plan.inrPrice)
+            : "Free";
           return (
             <div
               key={plan.id}

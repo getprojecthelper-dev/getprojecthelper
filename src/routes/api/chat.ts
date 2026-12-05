@@ -56,7 +56,7 @@ export const Route = createFileRoute("/api/chat")({
           threadId?: string;
         };
         // Only accept plain user/assistant text turns; drop caller-supplied system/tool roles.
-        const messages: UIMessage[] | undefined = Array.isArray(body.messages)
+        let messages: UIMessage[] | undefined = Array.isArray(body.messages)
           ? body.messages
               .filter(
                 (m): m is UIMessage =>
@@ -95,6 +95,28 @@ export const Route = createFileRoute("/api/chat")({
           .eq("project_id", projectId)
           .maybeSingle();
         if (!thread) return new Response("Conversation not found", { status: 404 });
+
+        // Earlier turns come from saved history, never the request, so callers can't forge assistant replies.
+        const newest = messages[messages.length - 1];
+        if (newest?.role !== "user") {
+          return new Response("The last message must be from the student", { status: 400 });
+        }
+        const { data: history } = await auth.supabase
+          .from("ai_messages")
+          .select("id,role,content")
+          .eq("mentor_thread_id", threadId)
+          .eq("user_id", auth.userId)
+          .in("role", ["user", "assistant"])
+          .order("created_at", { ascending: false })
+          .limit(39);
+        messages = [
+          ...(history ?? []).reverse().map((m) => ({
+            id: m.id,
+            role: m.role as "user" | "assistant",
+            parts: [{ type: "text" as const, text: m.content.slice(0, 20000) }],
+          })),
+          newest,
+        ];
 
         const apiKey = process.env["OPENAI_API_KEY"];
         if (!apiKey) return new Response("AI is not configured.", { status: 500 });

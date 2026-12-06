@@ -56,7 +56,7 @@ export const verifyProjectPayment = createServerFn({ method: "POST" }).middlewar
 export const startPlanCheckout = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ plan: z.enum(["starter", "student", "professional"]) }).parse(i))
   .handler(async ({ data, context }) => {
-    const { razorpayConfig, razorpay, getOrCreatePlan, adminDb, syncSubscription } = await import("@/lib/razorpay.server");
+    const { razorpayConfig, razorpay, getOrCreatePlan, replaceMissingRazorpayPlan, isInvalidRazorpayId, adminDb, syncSubscription } = await import("@/lib/razorpay.server");
     const config = razorpayConfig();
     const db = await adminDb();
     const leaseUntil = new Date(Date.now() + 60000).toISOString();
@@ -75,7 +75,15 @@ export const startPlanCheckout = createServerFn({ method: "POST" }).middleware([
     const planId = await getOrCreatePlan(data.plan);
     const existing = refreshed?.find(s => s.payment_provider === "razorpay" && s.provider_plan_id === planId && ["created", "authenticated"].includes(s.status));
     if (existing?.provider_subscription_id) return { keyId: config.keyId, subscriptionId: existing.provider_subscription_id };
-    const created = z.object({ id: z.string() }).parse(await razorpay("subscriptions", { method: "POST", body: { plan_id: planId, total_count: 120, customer_notify: 1, notes: { userId: context.userId } } }));
+    const createSubscription = (providerPlanId: string) => razorpay("subscriptions", { method: "POST", body: { plan_id: providerPlanId, total_count: 120, customer_notify: 1, notes: { userId: context.userId } } });
+    let created: { id: string };
+    try {
+      created = z.object({ id: z.string() }).parse(await createSubscription(planId));
+    } catch (error) {
+      if (!isInvalidRazorpayId(error)) throw error;
+      planId = await replaceMissingRazorpayPlan(data.plan, planId);
+      created = z.object({ id: z.string() }).parse(await createSubscription(planId));
+    }
     const plan = getPlan(data.plan);
     const currency = plan.currency ?? "INR";
     const amount = Math.round(((currency === "USD" ? plan.usdPrice : plan.inrPrice) ?? plan.inrPrice) * 100);

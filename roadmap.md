@@ -1,5 +1,6 @@
 # Roadmap
 
+- [x] Identify the Razorpay backend request path, measure its outbound IPv4 from the backend, and assess IP-whitelist suitability without changing payment configuration.
 - [x] Replace disconnected Paddle checkout with connected Razorpay orders and monthly subscriptions, including verified fulfillment and credit resets.
 - [x] Verify signed-in Razorpay checkout opens at ₹399/month; document webhook setup and live-mode requirements.
 - [ ] Complete a human test payment and verify activation/cancellation (requires the user’s Razorpay checkout verification step); publish and configure test/live webhooks in Razorpay.

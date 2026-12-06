@@ -1,0 +1,1 @@
+COMMENT ON TABLE public.razorpay_plans IS 'Razorpay subscription plans per tier, environment and currency (INR or USD).';

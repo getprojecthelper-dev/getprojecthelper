@@ -120,6 +120,13 @@
       "when": 1796511600000,
       "tag": "0016_razorpay_plan_currencies",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796568794139,
+      "tag": "0017_apply_plan_currency_rules",
+      "breakpoints": true
     }
   ]
 }

@@ -60,6 +60,40 @@ export async function syncSubscription(id: string, deadline?: number) {
   if (saveError) throw saveError;
   return sub;
 }
+
+/** Razorpay plan IDs are scoped to the connected account and mode. Repair a cached
+ * ID only when Razorpay explicitly says that identifier does not exist. */
+export function isInvalidRazorpayId(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error);
+  return /^Razorpay \[(?:400|404)\]:/i.test(message)
+    && /(?:id provided is invalid|id does not exist|could not be found|not found)/i.test(message);
+}
+
+export async function replaceMissingRazorpayPlan(tier: "starter" | "student" | "professional", staleId: string) {
+  const db = await adminDb();
+  const plan = getPlan(tier);
+  const currency = plan.currency ?? "INR";
+  const price = currency === "USD" ? plan.usdPrice : plan.inrPrice;
+  const amount = Math.round((price ?? plan.inrPrice) * 100);
+  const environment = razorpayConfig().environment;
+  const created = z.object({ id: z.string() }).parse(await razorpay("plans", {
+    method: "POST",
+    body: { period: "monthly", interval: 1, item: { name: `Project Helper ${plan.name}`, amount, currency } },
+  }));
+  const { data: replaced, error: replaceError } = await db.from("razorpay_plans")
+    .update({ id: created.id })
+    .eq("tier", tier).eq("environment", environment).eq("amount_minor", amount).eq("currency", currency).eq("id", staleId)
+    .select("id").maybeSingle();
+  if (replaceError) throw replaceError;
+  if (replaced) return replaced.id;
+
+  // Another checkout may have repaired the same mapping concurrently. Use its winner.
+  const { data: current, error: readError } = await db.from("razorpay_plans").select("id")
+    .eq("tier", tier).eq("environment", environment).eq("amount_minor", amount).eq("currency", currency).maybeSingle();
+  if (readError || !current) throw readError ?? new Error("Razorpay plan could not be saved.");
+  return current.id;
+}
+
 export async function getOrCreatePlan(tier: "starter" | "student" | "professional") {
   const db = await adminDb();
   const plan = getPlan(tier);

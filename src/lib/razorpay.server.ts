@@ -100,7 +100,7 @@ export async function getOrCreatePlan(tier: "starter" | "student" | "professiona
   const currency = plan.currency ?? "INR";
   const price = currency === "USD" ? plan.usdPrice : plan.inrPrice;
   const amount = Math.round((price ?? plan.inrPrice) * 100);
-  const minimum = currency === "USD" ? 10 : 100;
+  const minimum = 100;
   if (!Number.isSafeInteger(amount) || amount < minimum || amount > 10_000_000)
     throw new Error("This subscription price is not supported.");
   const environment = razorpayConfig().environment;

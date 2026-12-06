@@ -38,7 +38,7 @@ export const PLANS: Plan[] = [
     id: "starter",
     name: "Starter",
     inrPrice: 199,
-    usdPrice: 0.12,
+    usdPrice: 1,
     currency: "USD",
     priceId: "starter_monthly",
     tagline: "Plan your first complete project",

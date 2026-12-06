@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
+import { useCurrency } from "@/hooks/use-currency";
 import { usePaymentEnvironment, useRazorpayCheckout } from "@/lib/razorpay";
 import { cancelPlan, changePlan, getMyPlan } from "@/lib/plans.functions";
 import { PLANS, getPlan } from "@/lib/plans";
@@ -15,11 +16,20 @@ import { cn } from "@/lib/utils";
 
 const RANK = { free: 0, starter: 1, student: 2, professional: 3 } as const;
 
+const countryName = (code: string) => {
+  try {
+    return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+};
+
 export function PlanCards({ className }: { className?: string }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const environment = usePaymentEnvironment();
   const { openPlanCheckout } = useRazorpayCheckout();
+  const { detectedCountry } = useCurrency();
   const fetchPlan = useServerFn(getMyPlan);
   const doChange = useServerFn(changePlan);
   const doCancel = useServerFn(cancelPlan);
@@ -166,7 +176,10 @@ export function PlanCards({ className }: { className?: string }) {
         })}
       </div>
       <p className="pricing-currency-disclaimer">
-        All plans are billed in INR. Monthly subscriptions renew automatically until canceled.
+        {detectedCountry
+          ? `Location detected: ${countryName(detectedCountry)}. `
+          : ""}
+        Subscription prices are billed in the currency shown on each plan. Monthly subscriptions renew automatically until canceled.
       </p>
     </div>
   );

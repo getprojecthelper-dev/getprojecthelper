@@ -6,6 +6,7 @@ import { currencyForCountry, type CurrencyCode } from "@/lib/pricing";
 export interface VisitorRegion {
   country: string | null;
   currency: CurrencyCode;
+  source: "edge" | "unknown";
 }
 
 /** Edge/CDN headers that carry the visitor's country, in order of trust. */
@@ -17,10 +18,7 @@ const COUNTRY_HEADERS = [
   "x-country-code",
 ];
 
-/**
- * Country of the current visitor, read from the CDN geo header. Used to pick
- * the right currency before the page paints; the client can still override.
- */
+/** Resolve the visitor's country from trusted platform geo headers. */
 export const getVisitorRegion = createServerFn({ method: "GET" }).handler(
   async (): Promise<VisitorRegion> => {
     let country: string | null = null;
@@ -36,6 +34,10 @@ export const getVisitorRegion = createServerFn({ method: "GET" }).handler(
     } catch {
       // No request context (prerender) — fall back to the default currency.
     }
-    return { country, currency: currencyForCountry(country) };
+    return {
+      country,
+      currency: currencyForCountry(country),
+      source: country ? "edge" : "unknown",
+    };
   },
 );

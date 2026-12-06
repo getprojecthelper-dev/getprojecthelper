@@ -72,7 +72,7 @@ export const startPlanCheckout = createServerFn({ method: "POST" }).middleware([
     const { data: refreshed, error: readError } = await context.supabase.from("subscriptions").select("*").eq("user_id", context.userId).eq("environment", config.environment).order("created_at", { ascending: false });
     if (readError) throw readError;
     if (refreshed?.some(s => s.payment_provider === "razorpay" && subscriptionHasAccess(s.status, s.current_period_end) && !s.cancel_at_period_end)) throw new Error("Use Change plan or cancel your current plan before subscribing again.");
-    const planId = await getOrCreatePlan(data.plan);
+    let planId = await getOrCreatePlan(data.plan);
     const existing = refreshed?.find(s => s.payment_provider === "razorpay" && s.provider_plan_id === planId && ["created", "authenticated"].includes(s.status));
     if (existing?.provider_subscription_id) return { keyId: config.keyId, subscriptionId: existing.provider_subscription_id };
     const createSubscription = (providerPlanId: string) => razorpay("subscriptions", { method: "POST", body: { plan_id: providerPlanId, total_count: 120, customer_notify: 1, notes: { userId: context.userId } } });

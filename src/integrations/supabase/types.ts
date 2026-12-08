@@ -906,12 +906,6 @@ export type Database = {
         }
         Relationships: []
       }
-      subscription_plan_prices: {
-        Row: { plan_id: string; inr_price_minor: number; usd_price_minor: number; updated_at: string }
-        Insert: { plan_id: string; inr_price_minor: number; usd_price_minor: number; updated_at?: string }
-        Update: { plan_id?: string; inr_price_minor?: number; usd_price_minor?: number; updated_at?: string }
-        Relationships: []
-      }
       razorpay_plans: {
         Row: {
           amount_minor: number

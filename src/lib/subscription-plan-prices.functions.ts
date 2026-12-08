@@ -14,9 +14,10 @@ export type SubscriptionPlanPrice = { planId: PlanId; name: string; inrPrice: nu
 export const listSubscriptionPlanPrices = createServerFn({ method: "GET" }).handler(async () => {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin.from("subscription_plan_prices").select("plan_id,inr_price_minor,usd_price_minor");
-  if (error) throw new Error("Subscription prices could not be loaded.");
+  const tableMissing = error?.code === "42P01" || error?.code === "PGRST205";
+  if (error && !tableMissing) throw new Error("Subscription prices could not be loaded.");
   return PLANS.filter((p) => p.priceId).map((plan) => {
-    const row = data.find((item) => item.plan_id === plan.id);
+    const row = data?.find((item) => item.plan_id === plan.id);
     return { planId: plan.id, name: plan.name, inrPrice: row ? row.inr_price_minor / 100 : plan.inrPrice, usdPrice: row ? row.usd_price_minor / 100 : plan.usdPrice };
   });
 });
@@ -35,6 +36,6 @@ export const saveSubscriptionPlanPrice = createServerFn({ method: "POST" })
       usd_price_minor: Math.round(data.usdPrice * 100),
       updated_at: new Date().toISOString(),
     }, { onConflict: "plan_id" });
-    if (error) throw new Error("Subscription prices could not be saved.");
+    if (error) throw new Error(error.code === "42P01" || error.code === "PGRST205" ? "Apply the subscription pricing database migration before saving prices." : "Subscription prices could not be saved.");
     return { ok: true };
   });

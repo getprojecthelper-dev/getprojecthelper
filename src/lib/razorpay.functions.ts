@@ -90,8 +90,10 @@ export const startPlanCheckout = createServerFn({ method: "POST" }).middleware([
       planId = await replaceMissingRazorpayPlan(data.plan, planId, currency);
       created = z.object({ id: z.string() }).parse(await createSubscription(planId));
     }
+    const { data: savedPrice, error: priceError } = await db.from("subscription_plan_prices").select("inr_price_minor,usd_price_minor").eq("plan_id", data.plan).maybeSingle();
+    if (priceError) throw priceError;
     const plan = getPlan(data.plan);
-    const amount = Math.round(((currency === "USD" ? plan.usdPrice : plan.inrPrice) ?? plan.inrPrice) * 100);
+    const amount = savedPrice ? (currency === "INR" ? savedPrice.inr_price_minor : savedPrice.usd_price_minor) : Math.round(((currency === "USD" ? plan.usdPrice : plan.inrPrice) ?? plan.inrPrice) * 100);
     const { error: saveError } = await db.from("subscriptions").insert({ user_id: context.userId, payment_provider: "razorpay", provider_subscription_id: created.id, provider_plan_id: planId, plan: data.plan, status: "created", amount_cents: amount, currency, environment: config.environment });
     if (saveError) throw saveError;
     return { keyId: config.keyId, subscriptionId: created.id };

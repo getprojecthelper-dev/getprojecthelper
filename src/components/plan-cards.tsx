@@ -41,6 +41,9 @@ export function PlanCards({ className }: { className?: string }) {
     enabled: Boolean(user),
   });
   const current = getPlan(mine?.plan);
+  const checkoutCurrency = mine?.currency === "INR" || mine?.currency === "USD"
+    ? mine.currency
+    : detectedCountry === "IN" ? "INR" : "USD";
 
   const choose = async (planId: (typeof PLANS)[number]["id"]) => {
     const plan = getPlan(planId);
@@ -84,8 +87,10 @@ export function PlanCards({ className }: { className?: string }) {
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         {PLANS.filter((plan) => plan.isPublic !== false || current.id === plan.id).map((plan) => {
           const isCurrent = Boolean(user) && current.id === plan.id;
-          const currency = plan.currency ?? "INR";
-          const priceAmount = currency === "USD" ? plan.usdPrice : plan.inrPrice;
+          const currency = checkoutCurrency;
+          const priceAmount = isCurrent && mine?.amount != null
+            ? mine.amount / 100
+            : currency === "USD" ? plan.usdPrice : plan.inrPrice;
           const price = plan.priceId
             ? new Intl.NumberFormat(currency === "USD" ? "en-US" : "en-IN", {
                 style: "currency",
@@ -179,7 +184,11 @@ export function PlanCards({ className }: { className?: string }) {
         {detectedCountry
           ? `Location detected: ${countryName(detectedCountry)}. `
           : ""}
-        Subscription prices are billed in the currency shown on each plan. Monthly subscriptions renew automatically until canceled.
+        {mine?.currency
+          ? `Prices are shown in ${mine.currency} to match your current subscription.`
+          : detectedCountry === "IN"
+            ? "New subscriptions are billed in INR for India."
+            : "New subscriptions are billed in USD outside India."} Monthly subscriptions renew automatically until canceled.
       </p>
     </div>
   );

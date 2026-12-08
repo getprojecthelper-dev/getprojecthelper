@@ -181,6 +181,24 @@ export const formatMoney = (amount: number, currency: CurrencyCode, fractionDigi
   }).format(amount);
 };
 
+/** Read country only from trusted edge/CDN geolocation headers. */
+export const visitorCountryFromHeaders = (headers: Headers): string | null => {
+  const countryHeaders = [
+    "cf-ipcountry",
+    "x-vercel-ip-country",
+    "x-nf-client-connection-country",
+    "x-geo-country",
+    "x-country-code",
+  ];
+  for (const name of countryHeaders) {
+    const value = headers.get(name)?.trim().toUpperCase();
+    if (value && /^[A-Z]{2}$/.test(value) && !["XX", "T1"].includes(value)) {
+      return value;
+    }
+  }
+  return null;
+};
+
 /** Currency for an ISO country code, e.g. "IN" -> INR. */
 export const currencyForCountry = (country?: string | null): CurrencyCode => {
   if (!country) return DEFAULT_CURRENCY;

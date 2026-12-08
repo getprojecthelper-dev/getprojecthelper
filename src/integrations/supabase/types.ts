@@ -1375,6 +1375,28 @@ export type Database = {
           },
         ]
       }
+      subscription_plan_prices: {
+        Row: {
+          inr_price_minor: number
+          plan_id: string
+          updated_at: string
+          usd_price_minor: number
+        }
+        ComputedFields: never
+        Insert: {
+          inr_price_minor: number
+          plan_id: string
+          updated_at?: string
+          usd_price_minor: number
+        }
+        Update: {
+          inr_price_minor?: number
+          plan_id?: string
+          updated_at?: string
+          usd_price_minor?: number
+        }
+        Relationships: []
+      }
       subscriptions: {
         Row: {
           amount_cents: number

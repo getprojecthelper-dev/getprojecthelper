@@ -69,11 +69,20 @@ export function isInvalidRazorpayId(error: unknown) {
     && /(?:id provided is invalid|id does not exist|could not be found|not found)/i.test(message);
 }
 
+async function subscriptionPriceMinor(tier: "starter" | "student" | "professional", currency: "INR" | "USD") {
+  const db = await adminDb();
+  const { data, error } = await db.from("subscription_plan_prices").select("inr_price_minor,usd_price_minor").eq("plan_id", tier).maybeSingle();
+  if (error) throw error;
+  const fallback = getPlan(tier);
+  const amount = data ? (currency === "INR" ? data.inr_price_minor : data.usd_price_minor) : Math.round(((currency === "USD" ? fallback.usdPrice : fallback.inrPrice) ?? fallback.inrPrice) * 100);
+  if (!Number.isSafeInteger(amount) || amount < 100 || amount > 10_000_000) throw new Error("This subscription price is not supported.");
+  return amount;
+}
+
 export async function replaceMissingRazorpayPlan(tier: "starter" | "student" | "professional", staleId: string, currency: "INR" | "USD") {
   const db = await adminDb();
   const plan = getPlan(tier);
-  const price = currency === "USD" ? plan.usdPrice : plan.inrPrice;
-  const amount = Math.round((price ?? plan.inrPrice) * 100);
+  const amount = await subscriptionPriceMinor(tier, currency);
   const environment = razorpayConfig().environment;
   const created = z.object({ id: z.string() }).parse(await razorpay("plans", {
     method: "POST",
@@ -96,8 +105,7 @@ export async function replaceMissingRazorpayPlan(tier: "starter" | "student" | "
 export async function getOrCreatePlan(tier: "starter" | "student" | "professional", currency: "INR" | "USD") {
   const db = await adminDb();
   const plan = getPlan(tier);
-  const price = currency === "USD" ? plan.usdPrice : plan.inrPrice;
-  const amount = Math.round((price ?? plan.inrPrice) * 100);
+  const amount = await subscriptionPriceMinor(tier, currency);
   const minimum = 100;
   if (!Number.isSafeInteger(amount) || amount < minimum || amount > 10_000_000)
     throw new Error("This subscription price is not supported.");

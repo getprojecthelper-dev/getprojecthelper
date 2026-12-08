@@ -27,7 +27,9 @@ export const startProjectCheckout = createServerFn({ method: "POST" }).middlewar
     if (error) throw error;
     let claimed = false;
     if (!order) {
-      const result = await db.from("razorpay_orders").insert({ user_id: context.userId, listing_id: listing.id, environment: config.environment, amount_minor: amount, listing_snapshot: { title: listing.title, description: `${listing.description}\n\nTech stack: ${listing.tech_stack}`, domain: listing.domain } }).select("*").single();
+      const result = await db.from("razorpay_orders").insert({ user_id: context.userId, listing_id: listing.id, environment: config.environment, amount_minor: amount, listing_snapshot: { title: listing.title, description: `${listing.description}
+
+Tech stack: ${listing.tech_stack}`, domain: listing.domain } }).select("*").single();
       if (result.error) throw new Error("Checkout is being prepared. Please try again shortly.");
       order = result.data; claimed = true;
     }

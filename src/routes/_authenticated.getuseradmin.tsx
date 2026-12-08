@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   Sparkles,
   Users,
+  Banknote,
 } from "lucide-react";
 import { useState } from "react";
 
@@ -25,6 +26,7 @@ import { AdminModelUsage } from "@/components/admin-model-usage";
 import { AdminReferralCodes } from "@/components/admin-referral-codes";
 import { AdminProjectPricing } from "@/components/admin-project-pricing";
 import { AdminSiteAvailability } from "@/components/admin-site-availability";
+import { AdminSubscriptionPlans } from "@/components/admin-subscription-plans";
 import { MeterBar, MetricCard } from "@/components/metrics";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState, ErrorState, LoadingState } from "@/components/state-views";
@@ -40,6 +42,7 @@ const SECTIONS = [
   { id: "building", label: "Building", icon: Hammer },
   { id: "tokens", label: "Token Tracker", icon: Gauge },
   { id: "premade", label: "Premade Project Listing", icon: Package },
+  { id: "pricing", label: "Subscription Pricing", icon: Banknote },
   { id: "requests", label: "Support requests", icon: ClipboardList },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]["id"];
@@ -530,6 +533,7 @@ function AdminDashboard() {
           )}
           {tab === "tokens" && <AdminModelUsage />}
           {tab === "premade" && <AdminProjectPricing />}
+          {tab === "pricing" && <AdminSubscriptionPlans />}
           {tab === "requests" && (
             <section className="panel p-5">
               <div className="flex flex-wrap items-baseline justify-between gap-3">

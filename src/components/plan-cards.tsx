@@ -10,6 +10,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useCurrency } from "@/hooks/use-currency";
 import { usePaymentEnvironment, useRazorpayCheckout } from "@/lib/razorpay";
 import { cancelPlan, changePlan, getMyPlan } from "@/lib/plans.functions";
+import { listSubscriptionPlanPrices } from "@/lib/subscription-plan-prices.functions";
 import { PLANS, getPlan } from "@/lib/plans";
 
 import { cn } from "@/lib/utils";
@@ -33,6 +34,7 @@ export function PlanCards({ className }: { className?: string }) {
   const fetchPlan = useServerFn(getMyPlan);
   const doChange = useServerFn(changePlan);
   const doCancel = useServerFn(cancelPlan);
+  const fetchPrices = useServerFn(listSubscriptionPlanPrices);
   const [busy, setBusy] = useState<string | null>(null);
 
   const { data: mine } = useQuery({
@@ -40,6 +42,7 @@ export function PlanCards({ className }: { className?: string }) {
     queryFn: () => fetchPlan({ data: { environment } }),
     enabled: Boolean(user),
   });
+  const { data: configuredPrices } = useQuery({ queryKey: ["subscription-plan-prices"], queryFn: () => fetchPrices() });
   const current = getPlan(mine?.plan);
   const checkoutCurrency = mine?.currency === "INR" || mine?.currency === "USD"
     ? mine.currency
@@ -90,7 +93,9 @@ export function PlanCards({ className }: { className?: string }) {
           const currency = checkoutCurrency;
           const priceAmount = isCurrent && mine?.amount != null
             ? mine.amount / 100
-            : currency === "USD" ? plan.usdPrice : plan.inrPrice;
+            : currency === "USD"
+              ? configuredPrices?.find((item) => item.planId === plan.id)?.usdPrice ?? plan.usdPrice
+              : configuredPrices?.find((item) => item.planId === plan.id)?.inrPrice ?? plan.inrPrice;
           const price = plan.priceId
             ? new Intl.NumberFormat(currency === "USD" ? "en-US" : "en-IN", {
                 style: "currency",

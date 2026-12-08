@@ -5,8 +5,8 @@ export interface Plan {
   id: PlanId;
   name: string;
   inrPrice: number;
-  /** Optional USD checkout amount; when set, this plan bills in USD. */
-  usdPrice?: number;
+  /** International monthly price in USD. */
+  usdPrice: number;
   currency?: "INR" | "USD";
   priceId: string | null;
   tagline: string;
@@ -23,6 +23,7 @@ export const PLANS: Plan[] = [
     id: "free",
     name: "Free",
     inrPrice: 0,
+    usdPrice: 0,
     priceId: null,
     tagline: "Explore your first project idea",
     credits: 100,

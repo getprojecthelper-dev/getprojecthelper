@@ -1,3 +1,4 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { getTemplate } from "@/lib/project-domain";
 import { getPlan } from "@/lib/plans";
@@ -39,6 +40,23 @@ export async function razorpay(path: string, init: { method?: string; body?: unk
   }
   return response.json();
 }
+
+function signatureMatches(message: string, signature: string) {
+  const secret = process.env["RAZORPAY_CONNECTION_KEY"];
+  if (!secret || !/^[a-f0-9]{64}$/i.test(signature)) return false;
+  const expected = createHmac("sha256", secret).update(message, "utf8").digest();
+  const actual = Buffer.from(signature, "hex");
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+
+/** Verify checkout callbacks with the server-stored provider ID and server-only API secret. */
+export function verifyOrderPaymentSignature(orderId: string, paymentId: string, signature: string) {
+  return signatureMatches(`${orderId}|${paymentId}`, signature);
+}
+export function verifySubscriptionPaymentSignature(subscriptionId: string, paymentId: string, signature: string) {
+  return signatureMatches(`${paymentId}|${subscriptionId}`, signature);
+}
+
 export async function adminDb() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
@@ -151,7 +169,7 @@ export async function getOrCreatePlan(tier: "starter" | "student" | "professiona
 }
 const snapshotSchema = z.object({ title: z.string(), description: z.string(), domain: z.enum(["software", "data_science", "project_management"]) });
 const paymentsSchema = z.object({ items: z.array(z.object({ id: z.string(), order_id: z.string(), status: z.string(), amount: z.number(), currency: z.string() })) });
-export async function confirmOrder(id: string, deadline?: number) {
+export async function confirmOrder(id: string, deadline?: number, expectedPaymentId?: string) {
   const db = await adminDb();
   const { data: stored, error } = await db.from("razorpay_orders").select("*").eq("id", id).maybeSingle();
   if (error) throw error;
@@ -172,10 +190,48 @@ export async function confirmOrder(id: string, deadline?: number) {
       if (captured.status === "captured" && captured.amount === stored.amount_minor && captured.currency === stored.currency && captured.id === authorized.id) paymentId = captured.id;
     }
   }
-  if (!paymentId) return { paid: false, projectId: null };
+  if (!paymentId || (expectedPaymentId && paymentId !== expectedPaymentId)) return { paid: false, projectId: null };
   const snapshot = snapshotSchema.parse(stored.listing_snapshot);
   const template = getTemplate(snapshot.domain);
   const { data: projectId, error: fulfilError } = await db.rpc("fulfill_razorpay_order", { _id: id, _payment_id: paymentId, _template: template.value, _tasks: template.starterTasks.map(t => ({ title: t.title, stage: t.stage })), _docs: template.documentSections.map((title, position) => ({ title, position })) });
   if (fulfilError) throw fulfilError;
   return { paid: true, projectId };
+}
+
+const oneTimePlanOrderSchema = z.object({
+  id: z.string().uuid(), user_id: z.string().uuid(), plan_id: z.enum(["starter", "student", "professional"]),
+  environment: z.enum(["sandbox", "live"]), amount_minor: z.number().int().positive(),
+  currency: z.enum(["INR", "USD"]), provider_order_id: z.string().nullable(), provider_payment_id: z.string().nullable(),
+  status: z.enum(["pending", "paid"]), subscription_id: z.string().uuid().nullable(),
+});
+export async function confirmOneTimePlanOrder(id: string, deadline?: number) {
+  const db = await adminDb();
+  const { data: raw, error } = await db.from("razorpay_plan_orders").select("*").eq("id", id).maybeSingle();
+  if (error) throw error;
+  if (!raw) return { paid: false };
+  const stored = oneTimePlanOrderSchema.parse(raw);
+  if (stored.status === "paid") return { paid: true, subscriptionId: stored.subscription_id };
+  if (!stored.provider_order_id || stored.environment !== razorpayConfig().environment) return { paid: false };
+  const options = deadline ? { deadline } : {};
+  const order = paidOrderSchema.parse(await razorpay(`orders/${stored.provider_order_id}`, options));
+  if (order.id !== stored.provider_order_id || order.amount !== stored.amount_minor || order.currency !== stored.currency) throw new Error("Payment amount could not be verified.");
+  let paymentId: string | undefined;
+  if (isFullyPaid(order, stored.amount_minor, stored.currency)) {
+    const payments = paymentsSchema.parse(await razorpay(`orders/${order.id}/payments`, options));
+    paymentId = payments.items.find(p => p.order_id === order.id && p.status === "captured" && p.amount === stored.amount_minor && p.currency === stored.currency)?.id;
+  } else if (order.status === "attempted") {
+    const payments = paymentsSchema.parse(await razorpay(`orders/${order.id}/payments`, options));
+    const authorized = payments.items.find(p => p.order_id === order.id && p.status === "authorized" && p.amount === stored.amount_minor && p.currency === stored.currency);
+    if (authorized) {
+      const captured = z.object({ id: z.string(), status: z.string(), amount: z.number(), currency: z.string() }).parse(await razorpay(`payments/${authorized.id}/capture`, { method: "POST", ...options, body: { amount: stored.amount_minor, currency: stored.currency } }));
+      if (captured.status === "captured" && captured.amount === stored.amount_minor && captured.currency === stored.currency && captured.id === authorized.id) paymentId = captured.id;
+    }
+  }
+  if (!paymentId) return { paid: false };
+  const allowance = getPlan(stored.plan_id).credits;
+  const { data: subscriptionId, error: fulfilError } = await db.rpc("fulfill_razorpay_plan_order", {
+    _id: stored.id, _payment_id: paymentId, _credits: allowance,
+  });
+  if (fulfilError) throw fulfilError;
+  return { paid: true, subscriptionId };
 }

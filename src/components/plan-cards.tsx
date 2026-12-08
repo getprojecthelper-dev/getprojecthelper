@@ -29,7 +29,7 @@ export function PlanCards({ className }: { className?: string }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const environment = usePaymentEnvironment();
-  const { openPlanCheckout } = useRazorpayCheckout();
+  const { openPlanCheckout, openOneTimePlanCheckout } = useRazorpayCheckout();
   const { detectedCountry } = useCurrency();
   const fetchPlan = useServerFn(getMyPlan);
   const doChange = useServerFn(changePlan);
@@ -47,6 +47,19 @@ export function PlanCards({ className }: { className?: string }) {
   const checkoutCurrency = mine?.currency === "INR" || mine?.currency === "USD"
     ? mine.currency
     : detectedCountry === "IN" ? "INR" : "USD";
+
+  const chooseOneTime = async (planId: (typeof PLANS)[number]["id"]) => {
+    const plan = getPlan(planId);
+    if (!user || !plan.priceId || current.id !== "free") return;
+    setBusy(`${planId}-once`);
+    try {
+      await openOneTimePlanCheckout({ plan: plan.id, ...(user.email ? { customerEmail: user.email } : {}) });
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const choose = async (planId: (typeof PLANS)[number]["id"]) => {
     const plan = getPlan(planId);
@@ -147,7 +160,7 @@ export function PlanCards({ className }: { className?: string }) {
                     <Button className="pricing-plan-action w-full" variant="secondary" disabled>
                       Current plan
                     </Button>
-                    {plan.priceId && !mine?.cancelAtPeriodEnd && (
+                    {plan.priceId && mine?.provider !== "razorpay_one_time" && !mine?.cancelAtPeriodEnd && (
                       <Button
                         className="pricing-plan-action pricing-plan-action--quiet w-full"
                         variant="ghost"
@@ -168,7 +181,7 @@ export function PlanCards({ className }: { className?: string }) {
                   <Button
                     className="pricing-plan-action w-full"
                     variant={plan.badge ? "default" : "outline"}
-                    disabled={busy !== null}
+                    disabled={busy !== null || mine?.provider === "razorpay_one_time"}
                     onClick={() => choose(plan.id)}
                   >
                     {busy === plan.id
@@ -180,6 +193,19 @@ export function PlanCards({ className }: { className?: string }) {
                           : `Switch to ${plan.name}`}
                   </Button>
                 ) : null}
+                {user && plan.priceId && current.id === "free" && (
+                  <Button
+                    className="pricing-plan-action pricing-plan-action--quiet w-full"
+                    variant="ghost"
+                    disabled={busy !== null}
+                    onClick={() => chooseOneTime(plan.id)}
+                  >
+                    {busy === `${plan.id}-once` ? "Opening…" : "Pay once for 1 month"}
+                  </Button>
+                )}
+                {mine?.provider === "razorpay_one_time" && !isCurrent && plan.priceId && (
+                  <p className="text-center text-xs text-muted-foreground">Available after your current month ends.</p>
+                )}
               </div>
             </div>
           );
@@ -193,7 +219,7 @@ export function PlanCards({ className }: { className?: string }) {
           ? `Prices are shown in ${mine.currency} to match your current subscription.`
           : detectedCountry === "IN"
             ? "New subscriptions are billed in INR for India."
-            : "New subscriptions are billed in USD outside India."} Monthly subscriptions renew automatically until canceled.
+            : "New subscriptions are billed in USD outside India."} Monthly subscriptions renew automatically until canceled. One-time access expires after one month and requires manual renewal.
       </p>
     </div>
   );

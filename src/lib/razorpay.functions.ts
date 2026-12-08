@@ -50,13 +50,53 @@ Tech stack: ${listing.tech_stack}`, domain: listing.domain } }).select("*").sing
     return { orderId: order.id, providerOrderId: order.provider_order_id, amount: order.amount_minor, currency: order.currency, keyId: config.keyId };
   });
 export const verifyProjectPayment = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ orderId: z.string().uuid() }).parse(i))
+  .inputValidator((i: unknown) => z.object({ orderId: z.string().uuid(), paymentId: z.string().min(1).max(100), signature: z.string().regex(/^[a-f0-9]{64}$/i) }).parse(i))
   .handler(async ({ data, context }) => {
-    const { data: owned, error } = await context.supabase.from("razorpay_orders").select("id").eq("id", data.orderId).eq("user_id", context.userId).maybeSingle();
-    if (error || !owned) throw new Error("Order not found.");
-    const { confirmOrder } = await import("@/lib/razorpay.server");
-    return confirmOrder(owned.id);
+    const { data: owned, error } = await context.supabase.from("razorpay_orders").select("id,provider_order_id").eq("id", data.orderId).eq("user_id", context.userId).maybeSingle();
+    if (error || !owned?.provider_order_id) throw new Error("Order not found.");
+    const { confirmOrder, verifyOrderPaymentSignature } = await import("@/lib/razorpay.server");
+    if (!verifyOrderPaymentSignature(owned.provider_order_id, data.paymentId, data.signature)) throw new Error("Payment signature could not be verified.");
+    return confirmOrder(owned.id, undefined, data.paymentId);
   });
+
+export const startOneTimePlanCheckout = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ plan: z.enum(["starter", "student", "professional"]) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { razorpayConfig, razorpay, adminDb } = await import("@/lib/razorpay.server");
+    const config = razorpayConfig();
+    const country = visitorCountryFromHeaders(getRequest().headers);
+    const currency = country === "IN" ? "INR" : "USD";
+    const db = await adminDb();
+    const { data: current, error: currentError } = await context.supabase.from("subscriptions").select("status,current_period_end,cancel_at_period_end").eq("user_id", context.userId).eq("environment", config.environment);
+    if (currentError) throw currentError;
+    if (current?.some(s => subscriptionHasAccess(s.status, s.current_period_end))) throw new Error("Your current plan is active. Wait for it to end before buying another month.");
+    const { data: configuredPrice, error: priceError } = await db.from("subscription_plan_prices").select("inr_price_minor,usd_price_minor").eq("plan_id", data.plan).single();
+    if (priceError || !configuredPrice) throw priceError ?? new Error("This plan is not available.");
+    const amount = currency === "INR" ? configuredPrice.inr_price_minor : configuredPrice.usd_price_minor;
+    if (!Number.isSafeInteger(amount) || amount < 100 || amount > 10_000_000) throw new Error("This plan price is not supported.");
+    const { data: orderRow, error: insertError } = await db.from("razorpay_plan_orders").insert({
+      user_id: context.userId, plan_id: data.plan, environment: config.environment, amount_minor: amount, currency,
+    }).select("id").single();
+    if (insertError || !orderRow) throw insertError ?? new Error("Checkout could not be prepared.");
+    const created = z.object({ id: z.string(), amount: z.number(), currency: z.string() }).parse(await razorpay("orders", {
+      method: "POST", body: { amount, currency, receipt: orderRow.id, notes: { purpose: "monthly_plan_access", orderId: orderRow.id, userId: context.userId } },
+    }));
+    if (created.amount !== amount || created.currency !== currency) throw new Error("Checkout amount could not be verified.");
+    const { error: saveError } = await db.from("razorpay_plan_orders").update({ provider_order_id: created.id }).eq("id", orderRow.id);
+    if (saveError) throw saveError;
+    return { orderId: orderRow.id, providerOrderId: created.id, amount, currency, keyId: config.keyId };
+  });
+export const verifyOneTimePlanPayment = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ orderId: z.string().uuid(), paymentId: z.string().min(1).max(100), signature: z.string().regex(/^[a-f0-9]{64}$/i) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { data: owned, error } = await context.supabase.from("razorpay_plan_orders").select("id,provider_order_id").eq("id", data.orderId).eq("user_id", context.userId).maybeSingle();
+    if (error || !owned?.provider_order_id) throw new Error("Order not found.");
+    const { confirmOneTimePlanOrder, verifyOrderPaymentSignature } = await import("@/lib/razorpay.server");
+    if (!verifyOrderPaymentSignature(owned.provider_order_id, data.paymentId, data.signature)) throw new Error("Payment signature could not be verified.");
+    const result = await confirmOneTimePlanOrder(owned.id);
+    return { active: result.paid, subscriptionId: result.subscriptionId };
+  });
+
 export const startPlanCheckout = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ plan: z.enum(["starter", "student", "professional"]) }).parse(i))
   .handler(async ({ data, context }) => {
@@ -77,7 +117,7 @@ export const startPlanCheckout = createServerFn({ method: "POST" }).middleware([
     }
     const { data: refreshed, error: readError } = await context.supabase.from("subscriptions").select("*").eq("user_id", context.userId).eq("environment", config.environment).order("created_at", { ascending: false });
     if (readError) throw readError;
-    if (refreshed?.some(s => s.payment_provider === "razorpay" && subscriptionHasAccess(s.status, s.current_period_end) && !s.cancel_at_period_end)) throw new Error("Use Change plan or cancel your current plan before subscribing again.");
+    if (refreshed?.some(s => ["razorpay","razorpay_one_time"].includes(s.payment_provider) && subscriptionHasAccess(s.status, s.current_period_end) && !s.cancel_at_period_end)) throw new Error("Use Change plan or cancel your current plan before subscribing again.");
     let planId = await getOrCreatePlan(data.plan, currency);
     const existing = refreshed?.find(s => s.payment_provider === "razorpay" && s.provider_plan_id === planId && ["created", "authenticated"].includes(s.status));
     if (existing?.provider_subscription_id) return { keyId: config.keyId, subscriptionId: existing.provider_subscription_id };
@@ -103,11 +143,12 @@ export const startPlanCheckout = createServerFn({ method: "POST" }).middleware([
     }
   });
 export const verifyPlanPayment = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ subscriptionId: z.string().min(1).max(100) }).parse(i))
+  .inputValidator((i: unknown) => z.object({ subscriptionId: z.string().min(1).max(100), paymentId: z.string().min(1).max(100), signature: z.string().regex(/^[a-f0-9]{64}$/i) }).parse(i))
   .handler(async ({ data, context }) => {
-    const { data: owned, error } = await context.supabase.from("subscriptions").select("id").eq("provider_subscription_id", data.subscriptionId).eq("payment_provider", "razorpay").eq("user_id", context.userId).maybeSingle();
+    const { data: owned, error } = await context.supabase.from("subscriptions").select("id,provider_subscription_id").eq("provider_subscription_id", data.subscriptionId).eq("payment_provider", "razorpay").eq("user_id", context.userId).maybeSingle();
     if (error || !owned) throw new Error("Subscription not found.");
-    const { syncSubscription } = await import("@/lib/razorpay.server");
+    const { syncSubscription, verifySubscriptionPaymentSignature } = await import("@/lib/razorpay.server");
+    if (!verifySubscriptionPaymentSignature(owned.provider_subscription_id!, data.paymentId, data.signature)) throw new Error("Payment signature could not be verified.");
     const sub = await syncSubscription(data.subscriptionId);
     return { active: Boolean(sub && ["active", "pending"].includes(sub.status) && sub.paid_count > 0) };
   });

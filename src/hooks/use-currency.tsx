@@ -25,7 +25,7 @@ export function useCurrency() {
   const region = useQuery({
     queryKey: ["visitor-region"],
     queryFn: () => getVisitorRegion(),
-    staleTime: 1000 * 60 * 60,
+    staleTime: 0,
   });
 
   useEffect(() => {

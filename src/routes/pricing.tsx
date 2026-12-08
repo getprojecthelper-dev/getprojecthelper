@@ -83,7 +83,7 @@ function PricingPage() {
             and AI pauses when you reach your plan limit.
           </p>
           <p className="pricing-region-note mt-3 text-sm">
-            Starter is billed in USD; Student and Max are billed in INR.
+            Prices are shown in INR for India and USD for visitors in other countries.
           </p>
         </div>
 

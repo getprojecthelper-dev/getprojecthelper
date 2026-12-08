@@ -20,7 +20,7 @@ export const getMyPlan = createServerFn({ method: "GET" }).middleware([requireSu
     const { data: subscriptions, error: readError } = await context.supabase.from("subscriptions").select("*").eq("user_id", context.userId).eq("environment", environment).order("created_at", { ascending: false });
     if (readError) throw readError;
     const sub = subscriptions?.filter(s => subscriptionHasAccess(s.status, s.current_period_end)).sort((a, b) => getPlan(b.plan).projectLimit - getPlan(a.plan).projectLimit)[0];
-    return { plan: getPlan(sub?.plan ?? "free").id, status: sub?.status ?? null, periodEnd: sub?.current_period_end ?? null, cancelAtPeriodEnd: Boolean(sub?.cancel_at_period_end), provider: sub?.payment_provider ?? null };
+    return { plan: getPlan(sub?.plan ?? "free").id, status: sub?.status ?? null, periodEnd: sub?.current_period_end ?? null, cancelAtPeriodEnd: Boolean(sub?.cancel_at_period_end), provider: sub?.payment_provider ?? null, currency: sub?.currency ?? null, amount: sub?.amount_cents ?? null };
   });
 export const changePlan = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => input.extend({ plan: z.enum(["starter", "student", "professional"]) }).parse(i))
@@ -30,7 +30,7 @@ export const changePlan = createServerFn({ method: "POST" }).middleware([require
     if (error) throw error;
     const sub = rows?.[0];
     if (!sub?.provider_subscription_id) throw new Error("Your previous-provider subscription cannot be changed here. Contact support to cancel it before starting a new plan.");
-    const planId = await getOrCreatePlan(data.plan);
+    const planId = await getOrCreatePlan(data.plan, sub.currency === "INR" ? "INR" : "USD");
     try {
       await razorpay(`subscriptions/${sub.provider_subscription_id}`, { method: "PATCH", body: { plan_id: planId, schedule_change_at: "now" } });
     } catch (error) {

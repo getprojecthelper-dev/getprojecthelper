@@ -69,10 +69,9 @@ export function isInvalidRazorpayId(error: unknown) {
     && /(?:id provided is invalid|id does not exist|could not be found|not found)/i.test(message);
 }
 
-export async function replaceMissingRazorpayPlan(tier: "starter" | "student" | "professional", staleId: string) {
+export async function replaceMissingRazorpayPlan(tier: "starter" | "student" | "professional", staleId: string, currency: "INR" | "USD") {
   const db = await adminDb();
   const plan = getPlan(tier);
-  const currency = plan.currency ?? "INR";
   const price = currency === "USD" ? plan.usdPrice : plan.inrPrice;
   const amount = Math.round((price ?? plan.inrPrice) * 100);
   const environment = razorpayConfig().environment;
@@ -94,10 +93,9 @@ export async function replaceMissingRazorpayPlan(tier: "starter" | "student" | "
   return current.id;
 }
 
-export async function getOrCreatePlan(tier: "starter" | "student" | "professional") {
+export async function getOrCreatePlan(tier: "starter" | "student" | "professional", currency: "INR" | "USD") {
   const db = await adminDb();
   const plan = getPlan(tier);
-  const currency = plan.currency ?? "INR";
   const price = currency === "USD" ? plan.usdPrice : plan.inrPrice;
   const amount = Math.round((price ?? plan.inrPrice) * 100);
   const minimum = 100;

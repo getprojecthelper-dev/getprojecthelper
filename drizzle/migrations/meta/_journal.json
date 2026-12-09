@@ -148,6 +148,13 @@
       "when": 1796773500000,
       "tag": "0020_razorpay_plan_orders",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796838101712,
+      "tag": "0021_razorpay_plan_orders",
+      "breakpoints": true
     }
   ]
 }

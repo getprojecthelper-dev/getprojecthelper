@@ -34,7 +34,7 @@ export function useRazorpayCheckout() {
   const refresh = async () => {
     await Promise.all(["my-plan", "credits", "project-purchases", "project-purchase"].map(key => qc.invalidateQueries({ queryKey: [key] })));
   };
-  const open = async (options: Record<string, unknown>, verify: (response?: CheckoutResult) => Promise<boolean>, destination: string) => {
+  const open = async (options: Record<string, unknown>, verify: (response: CheckoutResult) => Promise<boolean>, destination: string) => {
     await loadCheckout();
     const Checkout = (window as RazorpayWindow).Razorpay;
     if (!Checkout) throw new Error("Checkout could not be loaded.");

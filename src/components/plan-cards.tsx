@@ -50,7 +50,7 @@ export function PlanCards({ className }: { className?: string }) {
 
   const chooseOneTime = async (planId: (typeof PLANS)[number]["id"]) => {
     const plan = getPlan(planId);
-    if (!user || !plan.priceId || current.id !== "free") return;
+    if (!user || !plan.priceId || plan.id === "free" || current.id !== "free") return;
     setBusy(`${planId}-once`);
     try {
       await openOneTimePlanCheckout({ plan: plan.id, ...(user.email ? { customerEmail: user.email } : {}) });

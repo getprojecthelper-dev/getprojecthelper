@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { checkoutContact } from "@/lib/checkout-contact";
 import { getPaymentEnvironment, startOneTimePlanCheckout, startPlanCheckout, startProjectCheckout, verifyOneTimePlanPayment, verifyPlanPayment, verifyProjectPayment } from "@/lib/razorpay.functions";
 
 type CheckoutResult = { razorpay_payment_id: string; razorpay_order_id?: string; razorpay_subscription_id?: string; razorpay_signature: string };
@@ -58,15 +59,15 @@ export function useRazorpayCheckout() {
     openProjectCheckout: async (options: { catalogProjectId: string; customerEmail?: string }) => {
       const order = await startProject({ data: { listingId: options.catalogProjectId } });
       if (!order.providerOrderId) throw new Error("Checkout is not ready yet.");
-      await open({ key: order.keyId, order_id: order.providerOrderId, amount: order.amount, currency: order.currency, ...(options.customerEmail ? { prefill: { email: options.customerEmail } } : {}) }, async response => response.razorpay_order_id === order.providerOrderId && (await confirmProject({ data: { orderId: order.orderId, paymentId: response.razorpay_payment_id, signature: response.razorpay_signature } })).paid, `/checkout/success?project=${encodeURIComponent(options.catalogProjectId)}`);
+      await open({ key: order.keyId, order_id: order.providerOrderId, amount: order.amount, currency: order.currency, ...checkoutContact(options.customerEmail) }, async response => response.razorpay_order_id === order.providerOrderId && (await confirmProject({ data: { orderId: order.orderId, paymentId: response.razorpay_payment_id, signature: response.razorpay_signature } })).paid, `/checkout/success?project=${encodeURIComponent(options.catalogProjectId)}`);
     },
     openPlanCheckout: async (options: { plan: "starter" | "student" | "professional"; customerEmail?: string }) => {
       const sub = await startPlan({ data: { plan: options.plan } });
-      await open({ key: sub.keyId, subscription_id: sub.subscriptionId, ...(options.customerEmail ? { prefill: { email: options.customerEmail } } : {}) }, async response => response.razorpay_subscription_id === sub.subscriptionId && (await confirmPlan({ data: { subscriptionId: sub.subscriptionId, paymentId: response.razorpay_payment_id, signature: response.razorpay_signature } })).active, "/welcome?plan=success");
+      await open({ key: sub.keyId, subscription_id: sub.subscriptionId, ...checkoutContact(options.customerEmail) }, async response => response.razorpay_subscription_id === sub.subscriptionId && (await confirmPlan({ data: { subscriptionId: sub.subscriptionId, paymentId: response.razorpay_payment_id, signature: response.razorpay_signature } })).active, "/welcome?plan=success");
     },
     openOneTimePlanCheckout: async (options: { plan: "starter" | "student" | "professional"; customerEmail?: string }) => {
       const order = await startOneTime({ data: { plan: options.plan } });
-      await open({ key: order.keyId, order_id: order.providerOrderId, amount: order.amount, currency: order.currency, ...(options.customerEmail ? { prefill: { email: options.customerEmail } } : {}) },
+      await open({ key: order.keyId, order_id: order.providerOrderId, amount: order.amount, currency: order.currency, ...checkoutContact(options.customerEmail) },
         async response => response.razorpay_order_id === order.providerOrderId && (await confirmOneTime({ data: { orderId: order.orderId, paymentId: response.razorpay_payment_id, signature: response.razorpay_signature } })).active,
         "/welcome?plan=success");
     },

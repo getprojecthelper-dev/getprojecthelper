@@ -25,3 +25,5 @@
 
 - Auth emails use the managed SDK handler with all six action types and shared email-safe styles; keep verification and delivery inside the SDK to preserve managed retry semantics.
 - The admin console lives at /getuseradmin (no /admin redirect, by owner request); admin plan removal cancels at Razorpay immediately before marking rows canceled so billing and sync can't revive it.
+
+- All Razorpay checkout paths use the shared contact options with only the current account email, an explicitly blank editable phone, and card saving disabled; browser-remembered provider details are not app account data.

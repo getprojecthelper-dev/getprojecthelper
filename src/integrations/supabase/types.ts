@@ -906,62 +906,6 @@ export type Database = {
         }
         Relationships: []
       }
-      razorpay_plan_orders: {
-        Row: {
-          amount_minor: number
-          checkout_started_at: string
-          created_at: string
-          currency: string
-          environment: string
-          id: string
-          paid_at: string | null
-          plan_id: string
-          provider_order_id: string | null
-          provider_payment_id: string | null
-          status: string
-          subscription_id: string | null
-          user_id: string
-        }
-        Insert: {
-          amount_minor: number
-          checkout_started_at?: string
-          created_at?: string
-          currency?: string
-          environment: string
-          id?: string
-          paid_at?: string | null
-          plan_id: string
-          provider_order_id?: string | null
-          provider_payment_id?: string | null
-          status?: string
-          subscription_id?: string | null
-          user_id: string
-        }
-        Update: {
-          amount_minor?: number
-          checkout_started_at?: string
-          created_at?: string
-          currency?: string
-          environment?: string
-          id?: string
-          paid_at?: string | null
-          plan_id?: string
-          provider_order_id?: string | null
-          provider_payment_id?: string | null
-          status?: string
-          subscription_id?: string | null
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "razorpay_plan_orders_subscription_id_fkey"
-            columns: ["subscription_id"]
-            isOneToOne: false
-            referencedRelation: "subscriptions"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       razorpay_plans: {
         Row: {
           amount_minor: number
@@ -1781,10 +1725,6 @@ export type Database = {
           _tasks: Json
           _template: string
         }
-        Returns: string
-      }
-      fulfill_razorpay_plan_order: {
-        Args: { _credits: number; _id: string; _payment_id: string }
         Returns: string
       }
       has_role: {

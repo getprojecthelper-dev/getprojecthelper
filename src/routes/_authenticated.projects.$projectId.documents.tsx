@@ -8,6 +8,7 @@ import {
   ArrowRight,
   BookOpenText,
   Check,
+  ChevronDown,
   ClipboardList,
   Copy,
   Download,
@@ -22,7 +23,7 @@ import {
   Users,
   Wand2,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { CodeBlock } from "@/components/code-block";
@@ -43,6 +44,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { PaperSheet } from "@/components/paper-sheet";
 import { useProjects } from "@/lib/db";
 import { DOC_TYPES, type DocFormat, type DocType } from "@/lib/doc-templates";
@@ -731,9 +738,19 @@ function DocumentViewer({
   const [latex, setLatex] = useState(initial.latex ?? "");
   const [dirty, setDirty] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [downloadOpen, setDownloadOpen] = useState(false);
+  const [exportingFormat, setExportingFormat] = useState<"pdf" | "word" | "text" | "latex" | null>(null);
+  const closeDownloadTimer = useRef<number | null>(null);
   const [askOpen, setAskOpen] = useState(false);
   const [instructions, setInstructions] = useState("");
   const [focusSection, setFocusSection] = useState("");
+
+  useEffect(
+    () => () => {
+      if (closeDownloadTimer.current !== null) window.clearTimeout(closeDownloadTimer.current);
+    },
+    [],
+  );
 
   const parsedAnalysis = (() => {
     const raw = doc.meta?.["analysis"];
@@ -792,14 +809,112 @@ function DocumentViewer({
       toast.error(e instanceof Error ? e.message : "The check couldn't be completed."),
   });
 
-  const download = (content: string, extension: string, mime: string) => {
-    const blob = new Blob([content], { type: mime });
+  const fileNameBase =
+    title.trim().replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "project-paper";
+
+  const downloadBlob = (blob: Blob, extension: string) => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${title.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.${extension}`;
+    a.download = `${fileNameBase}.${extension}`;
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const fullText = [
+    title,
+    ...doc.authors.map((author) => [author.name, author.affiliation, author.email, author.role].filter(Boolean).join(" | ")),
+    "",
+    ...sections.flatMap((section) => [section.heading, section.body, ""]),
+  ].join("\n");
+
+  const exportAs = async (format: "pdf" | "word" | "text" | "latex") => {
+    setExportingFormat(format);
+    try {
+      if (format === "text") {
+        downloadBlob(new Blob([fullText], { type: "text/plain;charset=utf-8" }), "txt");
+        return;
+      }
+
+      if (format === "latex") {
+        if (!latex) return;
+        downloadBlob(new Blob([latex], { type: "application/x-tex;charset=utf-8" }), "tex");
+        return;
+      }
+
+      if (format === "pdf") {
+        const pdfMake = (await import("pdfmake/build/pdfmake")).default as any;
+        const vfs = await import("pdfmake/build/vfs_fonts");
+        pdfMake.vfs = (vfs as any).pdfMake?.vfs ?? (vfs as any).default?.vfs ?? vfs;
+        const content: any[] = [{ text: title, style: "title" }];
+        for (const author of doc.authors) {
+          const byline = [author.name, author.affiliation, author.email, author.role].filter(Boolean).join(" · ");
+          if (byline) content.push({ text: byline, style: "byline" });
+        }
+        for (const section of sections) {
+          content.push({ text: section.heading, style: "sectionHeading", margin: [0, 14, 0, 5] });
+          content.push({ text: section.body, style: "body" });
+        }
+        const pdf = pdfMake.createPdf({
+          pageSize: "A4",
+          pageMargins: [58, 60, 58, 60],
+          content,
+          styles: {
+            title: { fontSize: 20, bold: true, alignment: "center", margin: [0, 0, 0, 14] },
+            byline: { fontSize: 9, alignment: "center", color: "#5b6472", margin: [0, 0, 0, 4] },
+            sectionHeading: { fontSize: 12, bold: true, color: "#182238" },
+            body: { fontSize: 10, lineHeight: 1.35 },
+          },
+          defaultStyle: { font: "Roboto" },
+        });
+        pdf.download(`${fileNameBase}.pdf`);
+        return;
+      }
+
+      const { default: JSZip } = await import("jszip");
+      const zip = new JSZip();
+      const xmlText = (value: string) =>
+        value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      const paragraph = (value: string, style?: "title" | "heading") => {
+        if (!value) return "<w:p/>";
+        const size = style === "title" ? "<w:sz w:val=\"34\"/>" : style === "heading" ? "<w:sz w:val=\"26\"/>" : "";
+        const bold = style ? "<w:b/>" : "";
+        return `<w:p><w:r><w:rPr>${bold}${size}</w:rPr><w:t xml:space="preserve">${xmlText(value)}</w:t></w:r></w:p>`;
+      };
+      const body = [
+        paragraph(title, "title"),
+        ...doc.authors.map((author) => paragraph([author.name, author.affiliation, author.email, author.role].filter(Boolean).join(" | "))),
+        ...sections.flatMap((section) => [
+          paragraph(section.heading, "heading"),
+          ...section.body.split(/\r?\n/).map((line) => paragraph(line)),
+        ]),
+        "<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1134\" w:right=\"1134\" w:bottom=\"1134\" w:left=\"1134\"/></w:sectPr>",
+      ].join("");
+      zip.file("[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`);
+      zip.file("_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`);
+      zip.file("word/document.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}</w:body></w:document>`);
+      const blob = await zip.generateAsync({
+        type: "blob",
+        mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      });
+      downloadBlob(blob, "docx");
+    } catch (error) {
+      toast.error(error instanceof Error ? `Couldn't create that file: ${error.message}` : "Couldn't create that file. Please try again.");
+    } finally {
+      setExportingFormat(null);
+    }
+  };
+
+  const openDownloadMenu = () => {
+    if (closeDownloadTimer.current !== null) window.clearTimeout(closeDownloadTimer.current);
+    setDownloadOpen(true);
+  };
+
+  const scheduleDownloadMenuClose = () => {
+    if (closeDownloadTimer.current !== null) window.clearTimeout(closeDownloadTimer.current);
+    closeDownloadTimer.current = window.setTimeout(() => setDownloadOpen(false), 180);
   };
 
   const copyLatex = async () => {
@@ -812,7 +927,6 @@ function DocumentViewer({
     }
   };
 
-  const plain = sections.map((s) => `${s.heading}\n\n${s.body}`).join("\n\n");
   const keywords = doc.meta?.["keywords"];
 
   const setSection = (index: number, patch: Partial<DocSection>) =>
@@ -845,20 +959,39 @@ function DocumentViewer({
               <Button size="sm" variant="outline" onClick={() => setAskOpen(true)}>
                 <Wand2 className="mr-1 h-3.5 w-3.5" /> Ask AI to edit
               </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => download(plain, "txt", "text/plain")}
-              >
-                <Download className="mr-1 h-3.5 w-3.5" /> Text
-              </Button>
-              <Button
-                size="sm"
-                disabled={!latex}
-                onClick={() => download(latex, "tex", "application/x-tex")}
-              >
-                <Download className="mr-1 h-3.5 w-3.5" /> .tex
-              </Button>
+              <div onMouseEnter={openDownloadMenu} onMouseLeave={scheduleDownloadMenuClose}>
+                <DropdownMenu open={downloadOpen} onOpenChange={setDownloadOpen}>
+                  <DropdownMenuTrigger asChild>
+                    <Button size="sm" variant="default" aria-label="Download document">
+                      <Download className="mr-1 h-3.5 w-3.5" />
+                      Download
+                      <ChevronDown className="ml-1 h-3.5 w-3.5" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" sideOffset={8} onMouseEnter={openDownloadMenu} onMouseLeave={scheduleDownloadMenuClose}>
+                    <DropdownMenuItem disabled={exportingFormat !== null} onSelect={() => void exportAs("pdf")}>
+                      <FileText className="h-4 w-4 text-destructive" />
+                      PDF (.pdf)
+                      {exportingFormat === "pdf" && <Loader2 className="ml-auto h-3.5 w-3.5 animate-spin" />}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem disabled={exportingFormat !== null} onSelect={() => void exportAs("word")}>
+                      <FileText className="h-4 w-4 text-primary" />
+                      Word (.docx)
+                      {exportingFormat === "word" && <Loader2 className="ml-auto h-3.5 w-3.5 animate-spin" />}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem disabled={exportingFormat !== null} onSelect={() => void exportAs("text")}>
+                      <FileText className="h-4 w-4 text-muted-foreground" />
+                      Plain text (.txt)
+                      {exportingFormat === "text" && <Loader2 className="ml-auto h-3.5 w-3.5 animate-spin" />}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem disabled={!latex || exportingFormat !== null} onSelect={() => void exportAs("latex")}>
+                      <Download className="h-4 w-4" />
+                      LaTeX source (.tex)
+                      {exportingFormat === "latex" && <Loader2 className="ml-auto h-3.5 w-3.5 animate-spin" />}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
             </div>
           </div>
 

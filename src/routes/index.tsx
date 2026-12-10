@@ -229,7 +229,7 @@ function Landing() {
             </g>
           </svg>
           <div className="relative z-10 mx-auto grid max-w-[90rem] items-center gap-10 lg:grid-cols-[.95fr_1.05fr] lg:gap-16 xl:gap-20">
-            <div className="landing-scroll-reveal text-center lg:text-left">
+            <div className="text-center lg:text-left">
               <p className="mb-4 text-xs font-semibold uppercase tracking-[0.18em] text-[#0866e8]">
                 Your next big idea starts here
               </p>
@@ -246,7 +246,7 @@ function Landing() {
                 </span>
               </p>
             </div>
-            <div className="landing-scroll-reveal landing-scroll-reveal--delay">
+            <div>
               <HomepageIdeaPlanner signedIn={Boolean(session)} />
               <Link
                 to={products}

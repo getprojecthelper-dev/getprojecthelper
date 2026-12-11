@@ -49,9 +49,11 @@ export default {
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
+      if (response.status >= 500) recordServerFailure(ctx);
       return await normalizeCatastrophicSsrResponse(response);
     } catch (error) {
       console.error(error);
+      recordServerFailure(ctx);
       return new Response(renderErrorPage(), {
         status: 500,
         headers: { "content-type": "text/html; charset=utf-8" },
@@ -59,3 +61,10 @@ export default {
     }
   },
 };
+
+function recordServerFailure(ctx: unknown) {
+  const task = import("./lib/website-health.server").then(({ recordHealthEvent }) => recordHealthEvent("server_error", "provider")).catch(() => {});
+  const execution = ctx as { waitUntil?: (p: Promise<unknown>) => void } | null;
+  if (typeof execution?.waitUntil === "function") execution.waitUntil(task);
+  else void task;
+}

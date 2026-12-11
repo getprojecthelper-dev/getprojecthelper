@@ -3785,7 +3785,14 @@
 }
 
 /* Project dashboard: carry the landing page's typography and blue detail into work. */
+.workspace-canvas--dashboard {
+  --landing-paper: #f3f6fb;
+  background: var(--landing-paper);
+  color: #111111;
+}
+
 .workspace-dashboard {
+  background: transparent;
   color: #111111;
 }
 

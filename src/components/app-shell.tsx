@@ -22,10 +22,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isProjectOverview = /^\/projects\/[^/]+\/?$/.test(pathname);
   const isDocumentation = /\/documents$/.test(pathname);
   const isCredits = pathname === "/credits";
+  const isDashboard = pathname === "/dashboard" || pathname === "/dashboard/";
   const backAction = backTarget ? "history" : isWorkspaceHome ? "landing" : "workspace";
   return (
     <div
-      className={`workspace-canvas min-h-screen w-full ${pathname.endsWith("/build") ? "workspace-canvas--build" : ""} ${isProjectOverview ? "workspace-canvas--overview" : ""} ${isDocumentation ? "workspace-canvas--documents" : ""} ${isCredits ? "workspace-canvas--credits" : ""}`}
+      className={`workspace-canvas min-h-screen w-full ${pathname.endsWith("/build") ? "workspace-canvas--build" : ""} ${isProjectOverview ? "workspace-canvas--overview" : ""} ${isDocumentation ? "workspace-canvas--documents" : ""} ${isCredits ? "workspace-canvas--credits" : ""} ${isDashboard ? "workspace-canvas--dashboard" : ""}`}
     >
       <header className="workspace-topbar sticky top-0 z-30 border-b backdrop-blur">
         <div className="workspace-topbar__inner mx-auto flex h-[4.5rem] w-full max-w-[96rem] items-center justify-between gap-3 px-4 sm:px-7 lg:px-10">

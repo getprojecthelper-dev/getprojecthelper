@@ -155,6 +155,13 @@
       "when": 1796838101712,
       "tag": "0021_razorpay_plan_orders",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797033600000,
+      "tag": "0022_website_health",
+      "breakpoints": true
     }
   ]
 }

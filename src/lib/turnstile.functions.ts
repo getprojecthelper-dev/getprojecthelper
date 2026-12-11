@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader, getRequestUrl } from "@tanstack/react-start/server";
 import { z } from "zod";
+import { classifyAuthFailure, type HealthOutcome } from "./website-health";
 
 // The site key is public; it's served from the server so it lives with the secret.
 export const getTurnstileSiteKey = createServerFn({ method: "GET" }).handler(async () => ({
@@ -26,6 +27,8 @@ export const submitVerifiedAuth = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data }) => {
+    let outcome: HealthOutcome = "accepted";
+    try {
     const { verifyTurnstileToken, turnstileHostname } = await import("./turnstile.server");
     const requestUrl = getRequestUrl();
     const hostname = turnstileHostname(requestUrl.href);
@@ -114,4 +117,11 @@ export const submitVerifiedAuth = createServerFn({ method: "POST" })
         ? { access_token: session.access_token, refresh_token: session.refresh_token }
         : null,
     };
+    } catch (error) {
+      outcome = classifyAuthFailure(error);
+      throw error;
+    } finally {
+      // Record only bounded aggregate outcomes, never addresses, credentials or codes.
+      void import("./website-health.server").then(({ recordHealthEvent }) => recordHealthEvent(data.kind, outcome)).catch(() => {});
+    }
   });

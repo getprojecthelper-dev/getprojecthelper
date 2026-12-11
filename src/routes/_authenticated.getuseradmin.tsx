@@ -7,6 +7,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
+  Activity,
   ArrowLeft,
   Coins,
   CreditCard,
@@ -22,6 +23,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
+import { AdminWebsiteHealth } from "@/components/admin-website-health";
 import { AdminModelUsage } from "@/components/admin-model-usage";
 import { AdminReferralCodes } from "@/components/admin-referral-codes";
 import { AdminProjectPricing } from "@/components/admin-project-pricing";
@@ -38,6 +40,7 @@ import { cn } from "@/lib/utils";
 
 const SECTIONS = [
   { id: "users", label: "User Info", icon: Users },
+  { id: "health", label: "Website Health", icon: Activity },
   { id: "credits", label: "Credits", icon: Coins },
   { id: "building", label: "Building", icon: Hammer },
   { id: "tokens", label: "Token Tracker", icon: Gauge },
@@ -185,6 +188,7 @@ function AdminDashboard() {
           </nav>
         </aside>
         <div className="min-w-0 flex-1 space-y-6">
+          {tab === "health" && <AdminWebsiteHealth />}
           {tab === "users" && (
             <>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

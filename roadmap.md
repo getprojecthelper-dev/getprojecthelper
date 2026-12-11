@@ -30,4 +30,6 @@
 - [x] Refresh login and sign-up with the selected pine-and-coral interactive canvas, preserving account actions.
 
 - [x] Scaffold and brand all six authentication email templates with managed delivery.
-- [ ] Activate branded auth email delivery (blocked: sender domain DNS needs attention; publish the email routes after correction).
+- [x] Activate the branded sender domain for authentication email delivery.
+- [x] Require a valid signup email OTP before creating a browser session; add the code email, verification/resend UI, and regression tests.
+- [ ] Verify signup OTP delivery and acceptance with a real inbox after publishing (requires a user-controlled email recipient).

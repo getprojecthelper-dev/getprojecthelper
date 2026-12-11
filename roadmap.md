@@ -34,4 +34,4 @@
 - [x] Require a valid signup email OTP before creating a browser session; add the code email, verification/resend UI, and regression tests.
 - [ ] Verify signup OTP delivery and acceptance with a real inbox after publishing (requires a user-controlled email recipient).
 - [x] Fix Gmail test-email bounces by aligning the visible sender with the verified mail domain and publishing the correction.
-- [ ] Send a fresh test email and confirm Gmail accepts it after the sender correction (requires the user to send the test).
+- [x] Sent a fresh corrected-sender test to shantanududhankar670@gmail.com at 17:30 UTC on December 11; accepted with no subsequent bounce, unlike the earlier tests. Inbox placement is not recorded by delivery events.

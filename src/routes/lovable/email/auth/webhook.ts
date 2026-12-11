@@ -12,7 +12,8 @@ import { ReauthenticationEmail } from "@/lib/email-templates/reauthentication";
 const SITE_NAME = "Project Helper";
 const SENDER_DOMAIN = "notify.getprojecthelper.com";
 const ROOT_DOMAIN = "getprojecthelper.com";
-const FROM_DOMAIN = "getprojecthelper.com";
+// Match the verified sender so SPF/DKIM align with the visible From address.
+const FROM_DOMAIN = SENDER_DOMAIN;
 const SITE_URL = `https://${ROOT_DOMAIN}`;
 
 // The SDK handler owns verification, dispatch, and retry semantics; this file

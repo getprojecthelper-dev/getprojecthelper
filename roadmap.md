@@ -33,3 +33,5 @@
 - [x] Activate the branded sender domain for authentication email delivery.
 - [x] Require a valid signup email OTP before creating a browser session; add the code email, verification/resend UI, and regression tests.
 - [ ] Verify signup OTP delivery and acceptance with a real inbox after publishing (requires a user-controlled email recipient).
+- [x] Fix Gmail test-email bounces by aligning the visible sender with the verified mail domain and publishing the correction.
+- [ ] Send a fresh test email and confirm Gmail accepts it after the sender correction (requires the user to send the test).

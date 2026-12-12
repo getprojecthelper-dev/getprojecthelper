@@ -19,6 +19,7 @@ export interface JsonRequest {
   name: string;
   schema: Record<string, unknown>;
   maxOutputTokens?: number;
+  signal?: AbortSignal;
   usage?: UsageMeta;
 }
 
@@ -61,6 +62,7 @@ export async function generateJson<T>(req: JsonRequest): Promise<T> {
 
   const res = await fetch(GATEWAY_URL, {
     method: "POST",
+    ...(req.signal ? { signal: req.signal } : {}),
 
     headers: {
       "Content-Type": "application/json",

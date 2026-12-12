@@ -14,6 +14,12 @@ export type Database = {
   }
   public: {
     Tables: {
+      website_health_email_logs: {
+        Row: { id: number; created_at: string; source: string; action: string; status: string; detail: string }
+        Insert: { id?: number; created_at?: string; source: string; action: string; status: string; detail: string }
+        Update: { id?: number; created_at?: string; source?: string; action?: string; status?: string; detail?: string }
+        Relationships: []
+      }
       website_health_events: {
         Row: { hour: string; event: string; outcome: string; count: number }
         Insert: { hour: string; event: string; outcome: string; count?: number }

@@ -1,6 +1,7 @@
 import * as React from 'react'
+import { BrandHeader } from "./brand-header";
 import { authEmailStyles } from './auth-styles'
-const { main, container, h1, text, footer, brand, button, link } = authEmailStyles
+const { main, container, h1, text, footer, button, link } = authEmailStyles
 
 import {
   Body,
@@ -33,7 +34,7 @@ export const InviteEmail = ({
     <Preview>You've been invited to join {siteName}</Preview>
     <Body style={main}>
       <Container style={container}>
-        <Text style={brand}>{siteName}</Text>
+        <BrandHeader />
         <Heading style={h1}>You've been invited</Heading>
         <Text style={text}>
           You've been invited to join{' '}

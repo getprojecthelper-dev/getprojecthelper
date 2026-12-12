@@ -1,6 +1,7 @@
 import * as React from 'react'
+import { BrandHeader } from "./brand-header";
 import { authEmailStyles } from './auth-styles'
-const { main, container, h1, text, footer, brand, button, link } = authEmailStyles
+const { main, container, h1, text, footer, button, link } = authEmailStyles
 
 import {
   Body,
@@ -40,7 +41,7 @@ export const EmailChangeEmail = ({
     <Preview>Confirm your email change for {siteName}</Preview>
     <Body style={main}>
       <Container style={container}>
-        <Text style={brand}>{siteName}</Text>
+        <BrandHeader />
         <Heading style={h1}>Confirm your email change</Heading>
         <Text style={text}>
           You requested to change your email address for {siteName} from{' '}

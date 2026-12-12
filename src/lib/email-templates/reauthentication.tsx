@@ -1,6 +1,7 @@
 import * as React from 'react'
+import { BrandHeader } from "./brand-header";
 import { authEmailStyles } from './auth-styles'
-const { main, container, h1, text, footer, brand, codeStyle } = authEmailStyles
+const { main, container, h1, text, footer, codeStyle } = authEmailStyles
 
 import {
   Body,
@@ -22,13 +23,12 @@ export const ReauthenticationEmail = ({ token }: ReauthenticationEmailProps) => 
     <Preview>Your verification code</Preview>
     <Body style={main}>
       <Container style={container}>
-        <Text style={brand}>Get Project Helper</Text>
-        <Heading style={h1}>Confirm reauthentication</Heading>
-        <Text style={text}>Use the code below to confirm your identity:</Text>
+        <BrandHeader />
+        <Heading style={h1}>Confirm it’s you</Heading>
+        <Text style={text}>A verification code was requested to confirm your identity for an account action. Enter it on the Get Project helper screen where you started.</Text>
         <Text style={codeStyle}>{token}</Text>
         <Text style={footer}>
-          This code will expire shortly. If you didn't request this, you can
-          safely ignore this email.
+          This code expires 10 minutes after it was sent and can be used once. If you didn’t request it, you can ignore this email. Enter the code only on Get Project helper and never share it with anyone.
         </Text>
       </Container>
     </Body>

@@ -1,6 +1,7 @@
 import * as React from 'react'
+import { BrandHeader } from "./brand-header";
 import { authEmailStyles } from './auth-styles'
-const { main, container, h1, text, footer, brand, button } = authEmailStyles
+const { main, container, h1, text, footer, button } = authEmailStyles
 
 import {
   Body,
@@ -30,7 +31,7 @@ export const RecoveryEmail = ({
     <Preview>Reset your password for {siteName}</Preview>
     <Body style={main}>
       <Container style={container}>
-        <Text style={brand}>{siteName}</Text>
+        <BrandHeader />
         <Heading style={h1}>Reset your password</Heading>
         <Text style={text}>
           We received a request to reset your password for {siteName}. Choose a

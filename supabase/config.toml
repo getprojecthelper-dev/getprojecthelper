@@ -1,1 +1,12 @@
 project_id = "bqsycectsfvywkckprts"
+
+[auth.email]
+otp_expiry = 600
+
+[auth.email.template.confirmation]
+subject = "Verify your email | GetProjectHelper"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.reauthentication]
+subject = "Confirm your identity | GetProjectHelper"
+content_path = "./supabase/templates/reauthentication.html"

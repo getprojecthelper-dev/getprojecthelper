@@ -4,12 +4,12 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertAdmin } from "@/lib/admin-codes";
 
-export const getWebsiteHealth = createServerFn({ method: "GET" })
+export const getWebsiteHealth = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertAdmin(context);
-    const { websiteHealth } = await import("./website-health.server");
-    return websiteHealth(context.supabase);
+    const { reviewedWebsiteHealth } = await import("./website-health-review.server");
+    return reviewedWebsiteHealth(context.supabase);
   });
 
 export const runWebsiteHealthTest = createServerFn({ method: "POST" })
@@ -24,5 +24,18 @@ export const runWebsiteHealthTest = createServerFn({ method: "POST" })
     const { testAuth } = await import("./website-health.server");
     const { turnstileHostname } = await import("./turnstile.server");
     const url = getRequestUrl();
-    return testAuth(data, { origin: url.origin, hostname: turnstileHostname(url.href), ip: getRequestHeader("cf-connecting-ip") ?? null });
+    const result = await testAuth(data, { origin: url.origin, hostname: turnstileHostname(url.href), ip: getRequestHeader("cf-connecting-ip") ?? null });
+    if (data.action !== "login") {
+      const { recordHealthEmailLog } = await import("./website-health-email.server");
+      await recordHealthEmailLog("test", data.action, result.status, result.detail);
+    }
+    return result;
+  });
+
+export const getWebsiteHealthEmailLogs = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const { readHealthEmailLogs } = await import("./website-health-email.server");
+    return readHealthEmailLogs();
   });

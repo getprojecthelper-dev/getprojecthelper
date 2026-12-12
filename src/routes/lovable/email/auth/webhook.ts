@@ -21,7 +21,7 @@ const SITE_URL = `https://${ROOT_DOMAIN}`;
 export const Route = createFileRoute("/lovable/email/auth/webhook")({
   server: {
     handlers: {
-      POST: ({ request }) => {
+      POST: async ({ request }) => {
         const handler = createAuthEmailHandler({
           apiKey: process.env["LOVABLE_API_KEY"]!,
           from: { name: SITE_NAME, address: `noreply@${FROM_DOMAIN}` },
@@ -81,7 +81,24 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
             },
           },
         });
-        return handler(request);
+        try {
+          const response = await handler(request);
+          // SDK handles signature validation. Log only accepted or provider/server error responses, not payloads.
+          if (response.status !== 401 && response.status !== 403) {
+            try {
+              const { recordHealthEmailLog } = await import("@/lib/website-health-email.server");
+              await recordHealthEmailLog("webhook", "auth_email", response.ok ? "accepted" : "rejected",
+                "Auth email handler returned HTTP " + response.status + (response.ok ? "; inbox delivery is unverified." : "; inspect provider logs."));
+            } catch { /* keep the original response */ }
+          }
+          return response;
+        } catch (error) {
+          try {
+            const { recordHealthEmailLog } = await import("@/lib/website-health-email.server");
+            await recordHealthEmailLog("webhook", "auth_email", "rejected", "Auth email handler threw an error; inspect provider logs.");
+          } catch { /* keep the original error */ }
+          throw error;
+        }
       },
     },
   },

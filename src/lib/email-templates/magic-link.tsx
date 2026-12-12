@@ -5,6 +5,7 @@ const { main, container, h1, text, footer, brand, button } = authEmailStyles
 import {
   Body,
   Button,
+  Section,
   Container,
   Head,
   Heading,
@@ -35,9 +36,11 @@ export const MagicLinkEmail = ({
           Click the button below to log in to {siteName}. This link will expire
           shortly.
         </Text>
-        <Button className="dm-btn" style={button} href={confirmationUrl}>
+        <Section style={{ textAlign: "center", margin: "8px 0 4px" }}>
+          <Button className="dm-btn" style={button} href={confirmationUrl}>
           Log In
         </Button>
+        </Section>
         <Text style={footer}>
           If you didn't request this link, you can safely ignore this email.
         </Text>

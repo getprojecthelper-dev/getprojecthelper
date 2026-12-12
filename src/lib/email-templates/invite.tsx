@@ -5,6 +5,7 @@ const { main, container, h1, text, footer, brand, button, link } = authEmailStyl
 import {
   Body,
   Button,
+  Section,
   Container,
   Head,
   Heading,
@@ -42,9 +43,11 @@ export const InviteEmail = ({
           . Click the button below to accept the invitation and create your
           account.
         </Text>
-        <Button className="dm-btn" style={button} href={confirmationUrl}>
+        <Section style={{ textAlign: "center", margin: "8px 0 4px" }}>
+          <Button className="dm-btn" style={button} href={confirmationUrl}>
           Accept Invitation
         </Button>
+        </Section>
         <Text style={footer}>
           If you weren't expecting this invitation, you can safely ignore this
           email.

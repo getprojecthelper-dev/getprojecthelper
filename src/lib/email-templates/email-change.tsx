@@ -5,6 +5,7 @@ const { main, container, h1, text, footer, brand, button, link } = authEmailStyl
 import {
   Body,
   Button,
+  Section,
   Container,
   Head,
   Heading,
@@ -55,9 +56,11 @@ export const EmailChangeEmail = ({
         <Text style={text}>
           Click the button below to confirm this change:
         </Text>
-        <Button className="dm-btn" style={button} href={confirmationUrl}>
+        <Section style={{ textAlign: "center", margin: "8px 0 4px" }}>
+          <Button className="dm-btn" style={button} href={confirmationUrl}>
           Confirm Email Change
         </Button>
+        </Section>
         <Text style={footer}>
           If you didn't request this change, please secure your account
           immediately.

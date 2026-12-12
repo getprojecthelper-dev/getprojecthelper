@@ -5,6 +5,7 @@ const { main, container, h1, text, footer, brand, button } = authEmailStyles
 import {
   Body,
   Button,
+  Section,
   Container,
   Head,
   Heading,
@@ -35,9 +36,11 @@ export const RecoveryEmail = ({
           We received a request to reset your password for {siteName}. Choose a
           new password using the secure button below. This link will expire shortly.
         </Text>
-        <Button className="dm-btn" style={button} href={confirmationUrl}>
+        <Section style={{ textAlign: "center", margin: "8px 0 4px" }}>
+          <Button className="dm-btn" style={button} href={confirmationUrl}>
           Reset Password
         </Button>
+        </Section>
         <Text style={footer}>
           If you didn't request a password reset, you can safely ignore this
           email. Your password will not be changed.

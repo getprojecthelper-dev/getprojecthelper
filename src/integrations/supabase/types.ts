@@ -14,18 +14,6 @@ export type Database = {
   }
   public: {
     Tables: {
-      website_health_email_logs: {
-        Row: { id: number; created_at: string; source: string; action: string; status: string; detail: string }
-        Insert: { id?: number; created_at?: string; source: string; action: string; status: string; detail: string }
-        Update: { id?: number; created_at?: string; source?: string; action?: string; status?: string; detail?: string }
-        Relationships: []
-      }
-      website_health_events: {
-        Row: { hour: string; event: string; outcome: string; count: number }
-        Insert: { hour: string; event: string; outcome: string; count?: number }
-        Update: { hour?: string; event?: string; outcome?: string; count?: number }
-        Relationships: []
-      }
       ai_messages: {
         Row: {
           content: string
@@ -1776,7 +1764,6 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      record_website_health_event: { Args: { _event: string; _outcome: string }; Returns: undefined }
       acquire_razorpay_checkout: {
         Args: { _environment: string; _lease_until: string; _user_id: string }
         Returns: boolean

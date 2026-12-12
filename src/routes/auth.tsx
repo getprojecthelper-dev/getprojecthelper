@@ -1,7 +1,7 @@
 import brandMark from "@/assets/mentor-mark.png";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Loader2, MailCheck } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
 
@@ -137,7 +137,7 @@ function AuthPage() {
         setPendingVerification(true);
         setCooldown(60);
         setNotice(
-          `We sent a 6-digit verification code to ${parsed.data.email}. Check your inbox and spam folder, then enter it below to open your workspace.`,
+          `We sent a verification code to ${parsed.data.email}. Check your inbox and spam folder, then enter it below to open your workspace.`,
         );
       }
     } catch (error) {
@@ -467,31 +467,42 @@ function AuthPage() {
                     void verifyEmail();
                   }}
                 >
-                  <div className="space-y-1.5">
-                    <Label htmlFor="signup-otp" className="text-sm font-medium text-auth-pine">
-                      Verification code
-                    </Label>
-                    <Input
-                      id="signup-otp"
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      autoFocus
-                      value={otp}
-                      onChange={(event) =>
-                        setOtp(event.target.value.replace(/\D/g, "").slice(0, 8))
-                      }
-                      placeholder="6-digit code"
-                      disabled={busy}
-                      aria-describedby="verification-email"
-                      className="auth-input h-14 rounded-lg border-auth-line bg-auth-field px-4 text-center font-mono text-2xl font-semibold tracking-[0.45em] text-auth-pine placeholder:text-sm placeholder:font-sans placeholder:tracking-normal placeholder:text-auth-sage/70 focus-visible:ring-auth-coral"
-                    />
-                    <p
-                      id="verification-email"
-                      className="break-words text-sm leading-5 text-auth-sage"
-                    >
-                      Code sent to <strong className="font-semibold text-auth-pine">{email}</strong>
-                    </p>
+                  <div className="space-y-4">
+                    <div className="flex items-start gap-3 rounded-xl border border-auth-line bg-auth-pine/[0.04] p-4">
+                      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-auth-pine/10 text-auth-pine">
+                        <MailCheck aria-hidden="true" className="size-5" />
+                      </span>
+                      <div className="min-w-0">
+                        <h2 className="font-display text-base font-semibold text-auth-pine">
+                          Check your email
+                        </h2>
+                        <p className="mt-1 break-all text-sm text-auth-sage">{email}</p>
+                        <p className="mt-2 text-xs leading-5 text-auth-sage">
+                          Your code expires 10 minutes after it was sent.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="signup-otp" className="text-sm font-medium text-auth-pine">
+                        Verification code
+                      </Label>
+                      <Input
+                        id="signup-otp"
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        autoFocus
+                        value={otp}
+                        onChange={(event) => setOtp(event.target.value.replace(/\D/g, ""))}
+                        placeholder="Enter your code"
+                        disabled={busy}
+                        aria-describedby="verification-email"
+                        className="auth-input h-12 rounded-lg border-auth-line bg-auth-field px-4 text-center font-mono text-xl font-semibold tracking-[0.2em] text-auth-pine placeholder:text-sm placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:text-auth-sage/70 focus-visible:ring-auth-coral"
+                      />
+                      <p id="verification-email" className="text-xs text-auth-sage">
+                        Check your inbox and spam folder.
+                      </p>
+                    </div>
                   </div>
 
                   {notice && (

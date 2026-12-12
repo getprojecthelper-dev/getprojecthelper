@@ -1,6 +1,7 @@
 import * as React from 'react'
+import { BrandHeader } from "./brand-header";
 import { authEmailStyles } from './auth-styles'
-const { main, container, h1, text, footer, brand, button } = authEmailStyles
+const { main, container, h1, text, footer, button } = authEmailStyles
 
 import {
   Body,
@@ -30,7 +31,7 @@ export const MagicLinkEmail = ({
     <Preview>Your login link for {siteName}</Preview>
     <Body style={main}>
       <Container style={container}>
-        <Text style={brand}>{siteName}</Text>
+        <BrandHeader />
         <Heading style={h1}>Your login link</Heading>
         <Text style={text}>
           Click the button below to log in to {siteName}. This link will expire

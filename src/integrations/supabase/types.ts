@@ -1759,6 +1759,56 @@ export type Database = {
           },
         ]
       }
+      website_health_email_logs: {
+        Row: {
+          action: string
+          created_at: string
+          detail: string
+          id: number
+          source: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          created_at?: string
+          detail: string
+          id?: number
+          source: string
+          status: string
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          detail?: string
+          id?: number
+          source?: string
+          status?: string
+        }
+        Relationships: []
+      }
+      website_health_events: {
+        Row: {
+          count: number
+          event: string
+          hour: string
+          outcome: string
+        }
+        ComputedFields: never
+        Insert: {
+          count?: number
+          event: string
+          hour: string
+          outcome: string
+        }
+        Update: {
+          count?: number
+          event?: string
+          hour?: string
+          outcome?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -1804,6 +1854,10 @@ export type Database = {
         Returns: undefined
       }
       plan_project_limit: { Args: { _plan: string }; Returns: number }
+      record_website_health_event: {
+        Args: { _event: string; _outcome: string }
+        Returns: undefined
+      }
       redeem_referral_code: { Args: { _code: string }; Returns: number }
       release_credit_hold: { Args: { _hold_id: string }; Returns: undefined }
       reset_plan_credits: {

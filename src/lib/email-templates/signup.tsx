@@ -19,29 +19,23 @@ export const SignupEmail = ({ siteName, siteUrl, recipient, token }: SignupEmail
     </Preview>
     <Body style={main}>
       <Container style={container}>
-        <Text style={brand}>Project Helper</Text>
-        <Heading style={h1}>Verify your email</Heading>
+        <Text style={brand}>{siteName}</Text>
+        <Heading style={h1}>Your verification code</Heading>
         <Text style={text}>
-          Thanks for signing up for{" "}
+          Welcome to{" "}
           <Link href={siteUrl} style={link}>
             <strong>{siteName}</strong>
           </Link>
-          !
-        </Text>
-        <Text style={text}>
-          Enter this code on the sign-up screen to verify{" "}
-          <Link href={`mailto:${recipient}`} style={link}>
-            {recipient}
-          </Link>
-          :
+          ! Use this code to finish creating your account:
         </Text>
         <Text style={{ ...codeStyle, letterSpacing: "8px", textAlign: "center" }}>{token}</Text>
         <Text style={text}>
-          Your workspace opens only after the correct code is verified. If you didn't create an
-          account, you can safely ignore this email.
+          Return to the sign-up page and enter this code for <strong>{recipient}</strong>. It will
+          expire shortly.
         </Text>
         <Text style={footer}>
-          Never share this code with anyone. Project Helper will never ask for it by email or phone.
+          If you didn’t create an account, you can ignore this email. Never share this code;{" "}
+          {siteName} will never ask for it by email or phone.
         </Text>
       </Container>
     </Body>

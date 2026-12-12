@@ -43,6 +43,7 @@ export function TurnstileWidget({
   const ref = useRef<HTMLDivElement>(null);
   const widgetId = useRef<string | undefined>(undefined);
   const [widgetError, setWidgetError] = useState(false);
+  const [retryAttempt, setRetryAttempt] = useState(0);
   const cb = useRef(onToken);
   cb.current = onToken;
   const { data, isError } = useQuery({
@@ -90,7 +91,7 @@ export function TurnstileWidget({
       if (id !== undefined) window.turnstile?.remove(id);
       widgetId.current = undefined;
     };
-  }, [siteKey, action]);
+  }, [siteKey, action, retryAttempt]);
 
   useEffect(() => {
     cb.current(null);
@@ -102,9 +103,16 @@ export function TurnstileWidget({
     <div>
       <div ref={ref} className="min-h-[65px] w-full" />
       {(isError || data?.siteKey === "" || widgetError) && (
-        <p role="alert" className="mt-2 text-sm text-muted-foreground">
-          Human verification could not load. Please refresh and try again.
-        </p>
+        <div role="alert" className="mt-2 text-sm text-muted-foreground">
+          <p>Human verification could not load. Check your connection and try again.</p>
+          <button
+            type="button"
+            className="mt-1 font-semibold text-foreground underline underline-offset-4"
+            onClick={() => setRetryAttempt((attempt) => attempt + 1)}
+          >
+            Retry verification
+          </button>
+        </div>
       )}
     </div>
   );

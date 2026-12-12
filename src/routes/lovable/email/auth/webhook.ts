@@ -9,7 +9,7 @@ import { EmailChangeEmail } from "@/lib/email-templates/email-change";
 import { ReauthenticationEmail } from "@/lib/email-templates/reauthentication";
 
 // Configuration
-const SITE_NAME = "Project Helper";
+const SITE_NAME = "Get Project Helper";
 const SENDER_DOMAIN = "notify.getprojecthelper.com";
 const ROOT_DOMAIN = "getprojecthelper.com";
 // Match the verified sender so SPF/DKIM align with the visible From address.
@@ -29,7 +29,7 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
           sendUrl: process.env["LOVABLE_SEND_URL"],
           emails: {
             signup: {
-              subject: "Project Helper — Your verification code",
+              subject: "Get Project Helper — Your verification code",
               render: (data) =>
                 React.createElement(SignupEmail, {
                   siteName: SITE_NAME,
@@ -39,7 +39,7 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
                 }),
             },
             invite: {
-              subject: "Project Helper — You’re invited",
+              subject: "Get Project Helper — You’re invited",
               render: (data) =>
                 React.createElement(InviteEmail, {
                   siteName: SITE_NAME,
@@ -48,7 +48,7 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
                 }),
             },
             magiclink: {
-              subject: "Project Helper — Your sign-in link",
+              subject: "Get Project Helper — Your sign-in link",
               render: (data) =>
                 React.createElement(MagicLinkEmail, {
                   siteName: SITE_NAME,
@@ -56,7 +56,7 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
                 }),
             },
             recovery: {
-              subject: "Project Helper — Reset your password",
+              subject: "Get Project Helper — Reset your password",
               render: (data) =>
                 React.createElement(RecoveryEmail, {
                   siteName: SITE_NAME,
@@ -64,7 +64,7 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
                 }),
             },
             email_change: {
-              subject: "Project Helper — Confirm your new email",
+              subject: "Get Project Helper — Confirm your new email",
               render: (data) =>
                 React.createElement(EmailChangeEmail, {
                   siteName: SITE_NAME,
@@ -75,7 +75,7 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
                 }),
             },
             reauthentication: {
-              subject: "Project Helper — Your verification code",
+              subject: "Get Project Helper — Your verification code",
               render: (data) =>
                 React.createElement(ReauthenticationEmail, { token: data.token ?? "" }),
             },

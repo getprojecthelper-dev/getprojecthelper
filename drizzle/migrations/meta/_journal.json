@@ -169,6 +169,13 @@
       "when": 1797033600001,
       "tag": "0023_website_health_email_logs",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797084754002,
+      "tag": "0024_apply_website_health_tracking",
+      "breakpoints": true
     }
   ]
 }

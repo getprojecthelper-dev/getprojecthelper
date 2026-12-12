@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] Refresh login/sign-up branding and OTP guidance; keep human verification mandatory and retryable.
+- [x] Rename all account emails to Get Project Helper and improve the OTP/reset drafts.
+
 - [x] Identify the Razorpay backend request path, measure its outbound IPv4 from the backend, and assess IP-whitelist suitability without changing payment configuration.
 - [x] Replace disconnected Paddle checkout with connected Razorpay orders and monthly subscriptions, including verified fulfillment and credit resets.
 - [x] Verify signed-in Razorpay checkout opens at ₹399/month; document webhook setup and live-mode requirements.

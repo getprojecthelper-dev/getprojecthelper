@@ -18,7 +18,7 @@ const EMAIL_TEMPLATES: Record<string, React.ComponentType<any>> = {
 };
 
 // Configuration
-const SITE_NAME = "Project Helper";
+const SITE_NAME = "Get Project Helper";
 const ROOT_DOMAIN = "getprojecthelper.com";
 
 // Sample data for preview mode ONLY (not used in actual email sending).

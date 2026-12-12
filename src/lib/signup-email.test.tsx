@@ -7,14 +7,14 @@ describe("signup verification email", () => {
   it("shows the OTP needed to verify the account", async () => {
     const html = await render(
       <SignupEmail
-        siteName="Project Helper"
+        siteName="Get Project Helper"
         siteUrl="https://getprojecthelper.com"
         recipient="student@example.test"
         token="123456"
       />,
     );
     expect(html).toContain("123456");
-    expect(html).toContain("Enter this code on the sign-up screen");
+    expect(html).toContain("Return to the sign-up page");
     expect(html).toContain("student@example.test");
   });
 });

@@ -24,10 +24,10 @@ export const Route = createFileRoute("/auth")({
   validateSearch: searchSchema,
   head: () => ({
     meta: [
-      { title: "Sign in — Project Helper" },
-      { name: "description", content: "Log in or create your Project Helper account." },
-      { property: "og:title", content: "Sign in — Project Helper" },
-      { property: "og:description", content: "Log in or create your Project Helper account." },
+      { title: "Sign in — Get Project Helper" },
+      { name: "description", content: "Log in or create your Get Project Helper account." },
+      { property: "og:title", content: "Sign in — Get Project Helper" },
+      { property: "og:description", content: "Log in or create your Get Project Helper account." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "robots", content: "noindex, nofollow" },
@@ -134,7 +134,7 @@ function AuthPage() {
         setPendingVerification(true);
         setCooldown(60);
         setNotice(
-          `We sent a 6-digit verification code to ${parsed.data.email}. Enter it below to open your workspace.`,
+          `We sent a 6-digit verification code to ${parsed.data.email}. Check your inbox and spam folder, then enter it below to open your workspace.`,
         );
       }
     } catch (error) {
@@ -155,7 +155,7 @@ function AuthPage() {
         setPendingVerification(true);
         setOtp("");
         setNotice(
-          "Your email is not verified yet. Resend a code below, then enter it to continue.",
+          "Your email is not verified yet. Check your inbox and spam folder, or resend a code below.",
         );
       } else if (/weak|pwned|known to be/i.test(raw)) {
         setNotice(
@@ -224,7 +224,7 @@ function AuthPage() {
       });
       setOtp("");
       setCooldown(60);
-      setNotice(`We sent a new verification code to ${email.trim()}.`);
+      setNotice(`We sent a new verification code to ${email.trim()}. Check your inbox and spam folder.`);
     } catch (error) {
       const raw = error instanceof Error ? error.message : "We couldn't resend the code.";
       const seconds = Number(/after (\d+) seconds/.exec(raw)?.[1] ?? 0);
@@ -301,7 +301,7 @@ function AuthPage() {
     >
       <section
         className="auth-promise relative hidden min-w-0 overflow-hidden px-10 py-10 text-auth-pine lg:flex lg:flex-col xl:px-[clamp(3rem,8vw,9rem)]"
-        aria-label="Project Helper overview"
+        aria-label="Get Project Helper overview"
       >
         <div className="auth-promise-art" aria-hidden="true">
           <svg viewBox="0 0 1000 800" preserveAspectRatio="none">
@@ -723,7 +723,7 @@ function AuthPage() {
                     Continue with Google
                   </Button>
                   <p className="mt-2 border-t border-auth-line pt-2 text-center text-sm text-auth-sage">
-                    {mode === "signup" ? "Already have an account?" : "New to Project Helper?"}{" "}
+                    {mode === "signup" ? "Already have an account?" : "New to Get Project Helper?"}{" "}
                     <Link
                       to="/auth"
                       search={{ mode: mode === "signup" ? "login" : "signup" }}
@@ -737,7 +737,7 @@ function AuthPage() {
             </div>
           </section>
           <p className="auth-login-note mt-2 text-center text-xs leading-5 text-auth-mist">
-            By continuing, you agree to use Project Helper responsibly.
+            By continuing, you agree to use Get Project Helper responsibly.
           </p>
         </div>
       </section>

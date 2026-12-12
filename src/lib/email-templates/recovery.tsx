@@ -29,11 +29,11 @@ export const RecoveryEmail = ({
     <Preview>Reset your password for {siteName}</Preview>
     <Body style={main}>
       <Container style={container}>
-        <Text style={brand}>Project Helper</Text>
+        <Text style={brand}>{siteName}</Text>
         <Heading style={h1}>Reset your password</Heading>
         <Text style={text}>
-          We received a request to reset your password for {siteName}. Click
-          the button below to choose a new password.
+          We received a request to reset your password for {siteName}. Choose a
+          new password using the secure button below. This link will expire shortly.
         </Text>
         <Button className="dm-btn" style={button} href={confirmationUrl}>
           Reset Password

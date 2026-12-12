@@ -2572,6 +2572,8 @@
 
 /* Authentication canvas: scoped so the selected pine-and-coral direction does not recolor the workspace. */
 .auth-stage {
+  --foreground: #111114;
+  --muted-foreground: #52525b;
   --auth-pine: #111114;
   --auth-coral: #0866e8;
   --auth-coral-ink: #0757c7;

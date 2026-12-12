@@ -20,6 +20,8 @@ const searchSchema = z.object({
   mode: z.enum(["login", "signup"]).default("login").catch("login"),
 });
 
+const existingAccountNotice = "An account already exists for this email. Please log in.";
+
 export const Route = createFileRoute("/auth")({
   validateSearch: searchSchema,
   head: () => ({
@@ -89,6 +91,7 @@ function AuthPage() {
   useEffect(() => {
     setPendingVerification(false);
     setOtp("");
+    setNotice(null);
     if (mode === "signup") setTermsAccepted(false);
   }, [mode]);
 
@@ -142,7 +145,9 @@ function AuthPage() {
       const status = (error as { status?: number } | null)?.status;
       const seconds = Number(/after (\d+) seconds/.exec(raw)?.[1] ?? 0);
 
-      if (
+      if (kind === "signup" && raw === existingAccountNotice) {
+        setNotice(existingAccountNotice);
+      } else if (
         kind === "signup" &&
         (status === 429 || /only request this after|rate limit/i.test(raw))
       ) {
@@ -669,12 +674,19 @@ function AuthPage() {
                     )}
 
                     {notice && (
-                      <p
-                        role="status"
-                        className="rounded-md bg-auth-pine/5 px-3 py-2 text-sm text-auth-pine"
-                      >
-                        {notice}
-                      </p>
+                      <div className="rounded-md bg-auth-pine/5 px-3 py-2 text-sm text-auth-pine">
+                        <p role="status">{notice}</p>
+                        {mode === "signup" && notice === existingAccountNotice && (
+                          <Link
+                            to="/auth"
+                            search={{ mode: "login" }}
+                            onClick={() => setPassword("")}
+                            className="mt-1 block w-fit font-semibold underline underline-offset-4"
+                          >
+                            Go to login
+                          </Link>
+                        )}
+                      </div>
                     )}
 
                     <TurnstileWidget

@@ -109,11 +109,17 @@ export const submitVerifiedAuth = createServerFn({ method: "POST" })
             },
           })
         : await authClient.auth.signInWithPassword({ email: data.email, password });
-    if (result.error) throw new Error(result.error.message);
-    // An already-registered email gets no new code, so say so instead of showing the code screen.
-    if (data.kind === "signup" && result.data.user?.identities?.length === 0) {
-      throw new Error("An account with this email already exists. Log in instead.");
+    const authError = result.error;
+    if (
+      data.kind === "signup" &&
+      (authError?.code === "user_already_exists" ||
+        authError?.code === "email_exists" ||
+        /^user already registered\.?$/i.test(authError?.message ?? "") ||
+        (!authError && result.data.user?.identities?.length === 0))
+    ) {
+      throw new Error("An account already exists for this email. Please log in.");
     }
+    if (authError) throw new Error(authError.message);
     // Signup never authenticates here, even if account settings are changed later.
     const session = data.kind === "login" ? result.data.session : null;
     return {

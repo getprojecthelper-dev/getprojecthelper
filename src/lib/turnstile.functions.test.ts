@@ -145,6 +145,14 @@ describe("verified account handlers", () => {
     expect(verifyOtp).not.toHaveBeenCalled();
   });
 
+  it("tells an existing account to log in instead of waiting for a code", async () => {
+    verify.mockResolvedValue(undefined);
+    signUp.mockResolvedValue({ data: { user: { identities: [] }, session: null }, error: null });
+    await expect(
+      submit({ data: { ...input, kind: "signup", fullName: "Test Student", termsAccepted: true } }),
+    ).rejects.toThrow("already exists");
+  });
+
   it("authenticates only after the signup OTP is accepted", async () => {
     verify.mockResolvedValue(undefined);
     verifyOtp.mockResolvedValue({

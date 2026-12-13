@@ -2868,6 +2868,16 @@
   top: 50%;
   left: 2%;
 }
+.auth-motion-orbit--orange {
+  width: min(35vw, 23rem);
+  color: #f97316;
+  animation-duration: 47s;
+  animation-direction: reverse;
+}
+.auth-motion-orbit--orange::before {
+  top: 24%;
+  left: 9%;
+}
 .auth-motion-orbit--yellow {
   width: min(43vw, 28rem);
   color: #fbbc04;

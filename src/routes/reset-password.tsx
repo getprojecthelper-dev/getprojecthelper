@@ -11,6 +11,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/password-policy";
+import {
+  clearPasswordRecoveryPending,
+  isPasswordRecoveryPending,
+  markPasswordRecoveryPending,
+} from "@/lib/password-recovery";
 
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
@@ -44,12 +49,16 @@ function ResetPassword() {
       const recoveryHint = hash.get("type") === "recovery" || query.get("type") === "recovery";
       const { data } = await supabase.auth.getSession();
       if (!active) return;
-      setValidRecovery(Boolean(data.session) && recoveryHint);
+      const valid = Boolean(data.session) && (recoveryHint || isPasswordRecoveryPending());
+      setValidRecovery(valid);
+      if (valid) markPasswordRecoveryPending();
+      else if (!data.session) clearPasswordRecoveryPending();
       setChecking(false);
     };
     void checkRecovery();
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active || event !== "PASSWORD_RECOVERY") return;
+      markPasswordRecoveryPending();
       setValidRecovery(Boolean(session));
       setChecking(false);
     });
@@ -82,8 +91,9 @@ function ResetPassword() {
       toast.error(error.message);
       return;
     }
+    clearPasswordRecoveryPending();
     toast.success("Password updated.");
-    void navigate({ to: "/dashboard", replace: true });
+    void navigate({ to: "/welcome", replace: true });
   };
 
   return (
@@ -106,7 +116,7 @@ function ResetPassword() {
         aria-labelledby="reset-heading"
         className="auth-entrance mx-auto my-auto w-full max-w-[400px] py-12 text-auth-pine"
       >
-        {!checking && (
+        {!checking && !validRecovery && (
           <Link to="/auth" search={{ mode: "login" }} replace className="auth-back mb-8">
             <ArrowLeft className="size-4" aria-hidden="true" /> Back to log in
           </Link>

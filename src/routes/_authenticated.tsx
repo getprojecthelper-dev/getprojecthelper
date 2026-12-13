@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { AppShell } from "@/components/app-shell";
 import { CreditMeter } from "@/components/credit-meter";
 import { useAuth } from "@/hooks/use-auth";
+import { isPasswordRecoveryPending } from "@/lib/password-recovery";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -26,14 +27,21 @@ function AuthenticatedLayout() {
   const { session, loading } = useAuth();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const recoveryPending = Boolean(session) && isPasswordRecoveryPending();
   const isLocalPreview =
     typeof window !== "undefined" && ["localhost", "127.0.0.1"].includes(window.location.hostname);
 
   useEffect(() => {
+    if (recoveryPending) {
+      if (pathname !== "/reset-password") {
+        void navigate({ to: "/reset-password", replace: true });
+      }
+      return;
+    }
     if (!isLocalPreview && !loading && !session) void navigate({ to: "/auth", replace: true });
-  }, [isLocalPreview, loading, session, navigate]);
+  }, [isLocalPreview, loading, pathname, recoveryPending, session, navigate]);
 
-  if (!isLocalPreview && (loading || !session)) {
+  if (recoveryPending || (!isLocalPreview && (loading || !session))) {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />

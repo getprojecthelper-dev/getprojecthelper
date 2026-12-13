@@ -16,6 +16,7 @@ import { MaterialIcon } from "@/components/material-icon";
 import { useAuth } from "@/hooks/use-auth";
 import { lovable } from "@/integrations/lovable/index";
 import { supabase } from "@/integrations/supabase/client";
+import { isPasswordRecoveryPending } from "@/lib/password-recovery";
 import { TurnstileWidget } from "@/components/turnstile-widget";
 import { submitVerifiedAuth } from "@/lib/turnstile.functions";
 import { PASSWORD_MAX_LENGTH } from "@/lib/password-policy";
@@ -96,7 +97,12 @@ function AuthPage() {
   useEffect(() => setShowLocalNote(isLocalPreview), [isLocalPreview]);
 
   useEffect(() => {
-    if (!loading && session) void navigate({ to: "/welcome", replace: true });
+    if (!loading && session) {
+      void navigate({
+        to: isPasswordRecoveryPending() ? "/reset-password" : "/welcome",
+        replace: true,
+      });
+    }
   }, [loading, session, navigate]);
 
   useEffect(() => {

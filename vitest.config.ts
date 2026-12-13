@@ -5,6 +5,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: [
+      "src/hooks/use-auth.test.tsx",
       "src/lib/checkout-contact.test.ts",
       "src/lib/plans.test.ts",
       "src/lib/premade.functions.test.ts",

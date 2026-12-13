@@ -47,9 +47,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (event !== "SIGNED_OUT") void queryClient.invalidateQueries();
       }
       if (event === "SIGNED_IN") {
-        // Only reroute logins landing on public pages; deep links stay put.
+        // Leave public pages and deep links accessible while signed in.
         const path = router.state.location.pathname;
-        if (path === "/" || path === "/auth") {
+        if (path === "/auth" && !isPasswordRecoveryPending()) {
           void router.navigate({ to: "/welcome" });
         }
       }
@@ -84,8 +84,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    // Only reroute logins landing on public pages; deep links stay put.
-    if (pathname === "/" || pathname === "/auth") {
+    // The login page is unnecessary with a session; the homepage stays public.
+    if (pathname === "/auth") {
       void router.navigate({ to: "/welcome", replace: true });
     }
   }, [loading, pathname, router, session]);

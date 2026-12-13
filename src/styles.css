@@ -9047,3 +9047,118 @@ body:has(.workspace-canvas--build) {
 .auth-journey__code .tk-punc {
   color: #71717a;
 }
+/* Story preview polish: overall progress, project label, live document page. */
+.auth-journey__overall {
+  height: 2px;
+  background: #f1f1f3;
+}
+.auth-journey__overall span {
+  display: block;
+  height: 100%;
+  background: #0866e8;
+  transform-origin: left;
+  transition: transform 0.12s linear, background-color 0.3s ease;
+}
+.auth-journey__overall.is-ready span {
+  background: #16a34a;
+}
+.auth-journey__project {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.85rem 1.25rem 0;
+  color: #3f3f46;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.auth-journey__project-dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #16a34a;
+  box-shadow: 0 0 0 3px rgb(22 163 74 / 0.15);
+}
+.auth-journey__stage {
+  height: 14.25rem;
+  padding-top: 0.85rem;
+}
+.auth-journey__docs-scene {
+  display: grid;
+  height: 100%;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1fr);
+  gap: 0.9rem;
+}
+.auth-journey__docs-scene .auth-journey__docs {
+  align-content: start;
+}
+.auth-journey__docs-scene .auth-journey__docs li {
+  position: relative;
+  gap: 0.5rem;
+  padding: 0.6rem 0.7rem;
+  font-size: 0.8rem;
+}
+.auth-journey__doc-bar {
+  position: absolute;
+  right: 0.7rem;
+  bottom: 0.35rem;
+  left: 0.7rem;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e4e9f2;
+}
+.auth-journey__doc-bar span {
+  display: block;
+  height: 100%;
+  background: #0866e8;
+  transform-origin: left;
+  transition: transform 0.12s linear;
+}
+.auth-journey__page {
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+  padding: 0.85rem 0.9rem;
+  border: 1px solid #ececef;
+  border-radius: 8px;
+  background: #fcfcfd;
+  box-shadow: 0 10px 24px -20px rgb(15 23 42 / 0.4);
+  animation: auth-journey-in 0.35s cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+.auth-journey__page-title {
+  margin-bottom: 0.2rem;
+  font-family: var(--font-display, inherit);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.auth-journey__page-line {
+  height: 5px;
+  border-radius: 999px;
+  background: #e4e4e7;
+  opacity: 0;
+  transform: scaleX(0.4);
+  transform-origin: left;
+  transition:
+    opacity 0.25s ease,
+    transform 0.35s cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+.auth-journey__page-line.is-head {
+  height: 6px;
+  background: #c7d7f5;
+}
+.auth-journey__page-line.is-shown {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-journey__page,
+  .auth-journey__page-line {
+    animation: none;
+    transition: none;
+  }
+}

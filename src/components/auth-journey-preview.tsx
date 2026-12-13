@@ -46,6 +46,11 @@ function highlightPython(text: string) {
   return out;
 }
 
+const DOC_PAGES = [
+  { title: "README", lines: [60, 95, 88, 0, 45, 92, 80, 70], heads: [0, 4] },
+  { title: "Project report", lines: [55, 96, 90, 84, 0, 40, 94, 76], heads: [0, 5] },
+  { title: "Viva Q&A", lines: [70, 92, 0, 64, 90, 0, 58, 86], heads: [0, 3, 6] },
+];
 const DOCS = ["README.md", "Project report", "Viva questions & answers"];
 
 const SCENES = [
@@ -87,7 +92,11 @@ export function AuthJourneyPreview() {
   const ideaChars = Math.floor(progress(t, 200, 1900) * IDEA.length);
   const stepsShown = Math.floor(progress(t, 2700, 5000) * STEPS.length);
   const codeChars = Math.floor(progress(t, 5300, 9200) * CODE.join("\n").length);
-  const docsDone = Math.floor(progress(t, 9600, 11600) * DOCS.length);
+  const docsRaw = progress(t, 9600, 11600) * DOCS.length;
+  const docsDone = Math.floor(docsRaw);
+  const docProgress = docsRaw - docsDone;
+  const activeDoc = DOC_PAGES[Math.min(docsDone, DOCS.length - 1)]!;
+  const overall = progress(t, 0, WORK_END);
 
   let remaining = codeChars;
 
@@ -109,6 +118,14 @@ export function AuthJourneyPreview() {
         </ol>
         <span className={`auth-journey__clock ${ready ? "is-ready" : ""}`}>{clock}</span>
       </div>
+      <div className={`auth-journey__overall ${ready ? "is-ready" : ""}`}>
+        <span style={{ transform: `scaleX(${overall})` }} />
+      </div>
+      {scene > 0 && (
+        <p className="auth-journey__project">
+          <span className="auth-journey__project-dot" /> {IDEA}
+        </p>
+      )}
 
       <div className="auth-journey__stage" key={scene}>
         {scene === 0 && (
@@ -160,28 +177,40 @@ export function AuthJourneyPreview() {
         )}
 
         {scene === 3 && (
-          <div>
-            <p className="auth-journey__kicker">Writing your documentation</p>
+          <div className="auth-journey__docs-scene">
             <ul className="auth-journey__docs">
               {DOCS.map((doc, i) => (
                 <li
                   key={doc}
                   className={i < docsDone ? "is-done" : i === docsDone ? "is-active" : ""}
                 >
-                  <FileText className="size-3.5" />
-                  <span className="flex-1">{doc}</span>
-                  <span className="auth-journey__doc-state">
-                    {i < docsDone ? (
-                      <Check className="size-3" strokeWidth={3} />
-                    ) : i === docsDone ? (
-                      "Writing…"
-                    ) : (
-                      ""
-                    )}
-                  </span>
+                  <FileText className="size-3.5 shrink-0" />
+                  <span className="min-w-0 flex-1 truncate">{doc}</span>
+                  {i < docsDone ? (
+                    <Check className="size-3 shrink-0 text-[#16a34a]" strokeWidth={3} />
+                  ) : null}
+                  {i === docsDone && (
+                    <span className="auth-journey__doc-bar">
+                      <span style={{ transform: `scaleX(${docProgress})` }} />
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>
+            <div className="auth-journey__page" key={activeDoc.title}>
+              <p className="auth-journey__page-title">{activeDoc.title}</p>
+              {activeDoc.lines.map((width, i) => {
+                const shown =
+                  i / activeDoc.lines.length < (docsDone >= DOCS.length ? 1 : docProgress);
+                return (
+                  <span
+                    key={i}
+                    className={`auth-journey__page-line ${activeDoc.heads.includes(i) ? "is-head" : ""} ${shown ? "is-shown" : ""}`}
+                    style={{ width: `${width}%` }}
+                  />
+                );
+              })}
+            </div>
           </div>
         )}
 

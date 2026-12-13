@@ -2862,12 +2862,13 @@
 .auth-motion-orbit--green {
   width: min(58vw, 38rem);
   color: #34a853;
-  animation-duration: 43s;
+  animation-duration: 29s;
   animation-direction: reverse;
 }
 .auth-motion-orbit--green::before {
   top: 50%;
   left: 2%;
+  animation-delay: -0.8s;
 }
 .auth-motion-orbit--orange {
   width: min(35vw, 23rem);
@@ -2878,6 +2879,7 @@
 .auth-motion-orbit--orange::before {
   top: 24%;
   left: 9%;
+  animation-delay: -1.6s;
 }
 .auth-motion-orbit--yellow {
   width: min(43vw, 28rem);
@@ -2887,6 +2889,7 @@
 .auth-motion-orbit--yellow::before {
   top: 84%;
   left: 75%;
+  animation-delay: -2.4s;
 }
 @keyframes auth-orbit-drift {
   from {

@@ -9027,3 +9027,23 @@ body:has(.workspace-canvas--build) {
     padding: 1.25rem;
   }
 }
+/* Syntax colours for the sign-in code demo (light editor theme). */
+.auth-journey__code .tk-kw {
+  color: #a626a4;
+  font-weight: 500;
+}
+.auth-journey__code .tk-str {
+  color: #50a14f;
+}
+.auth-journey__code .tk-num {
+  color: #c2410c;
+}
+.auth-journey__code .tk-fn {
+  color: #0866e8;
+}
+.auth-journey__code .tk-var {
+  color: #b45309;
+}
+.auth-journey__code .tk-punc {
+  color: #71717a;
+}

@@ -23,6 +23,29 @@ const CODE = [
   "model = RandomForestClassifier().fit(X, y)",
   'df["risk"] = model.predict_proba(X)[:, 1]',
 ];
+/** Minimal Python colouring for the demo; works on partly typed lines too. */
+const PY_TOKEN =
+  /("[^"]*"?|\x27[^\x27]*\x27?)|\b(import|from|as|for|in|if|else|def|return|class)\b|\b(\d+)\b|\b([A-Za-z_]\w*)(?=\()|\b(pd|df|model|X|y)\b|([=[\](),.:])/g;
+const PY_CLASSES = ["tk-str", "tk-kw", "tk-num", "tk-fn", "tk-var", "tk-punc"];
+
+function highlightPython(text: string) {
+  const out: React.ReactNode[] = [];
+  let last = 0;
+  for (const match of text.matchAll(PY_TOKEN)) {
+    const start = match.index ?? 0;
+    if (start > last) out.push(text.slice(last, start));
+    const group = match.slice(1).findIndex((value) => value !== undefined);
+    out.push(
+      <span key={start} className={PY_CLASSES[group]}>
+        {match[0]}
+      </span>,
+    );
+    last = start + match[0].length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+
 const DOCS = ["README.md", "Project report", "Viva questions & answers"];
 
 const SCENES = [
@@ -126,7 +149,7 @@ export function AuthJourneyPreview() {
                 return (
                   <span key={i} className="block">
                     <span className="auth-journey__ln">{i + 1}</span>
-                    {part}
+                    {highlightPython(part)}
                     {typing && <span className="auth-journey__cursor" />}
                     {"\n"}
                   </span>

@@ -385,6 +385,7 @@ function AuthPage() {
         <div className="auth-motion-art" aria-hidden="true">
           <span className="auth-motion-orbit auth-motion-orbit--blue" />
           <span className="auth-motion-orbit auth-motion-orbit--green" />
+          <span className="auth-motion-orbit auth-motion-orbit--orange" />
           <span className="auth-motion-orbit auth-motion-orbit--yellow" />
         </div>
         <div className="relative z-10 w-full min-w-0 max-w-[400px] py-0 auth-entrance">

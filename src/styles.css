@@ -2819,17 +2819,17 @@
 }
 .auth-motion-art::before {
   background:
-    radial-gradient(ellipse at 24% 34%, rgb(66 133 244 / 0.13), transparent 38%),
-    radial-gradient(ellipse at 78% 61%, rgb(52 168 83 / 0.1), transparent 36%),
-    radial-gradient(ellipse at 70% 24%, rgb(251 188 5 / 0.08), transparent 32%);
-  animation: auth-ambient-wash 19s ease-in-out infinite alternate;
+    radial-gradient(ellipse at 24% 34%, rgb(66 133 244 / 0.2), transparent 38%),
+    radial-gradient(ellipse at 78% 61%, rgb(52 168 83 / 0.16), transparent 36%),
+    radial-gradient(ellipse at 70% 24%, rgb(251 188 5 / 0.12), transparent 32%);
+  animation: auth-ambient-wash 14s ease-in-out infinite alternate;
 }
 .auth-motion-art::after {
   inset: 8% 5%;
-  border: 1px solid rgb(66 133 244 / 0.08);
+  border: 1px solid rgb(66 133 244 / 0.16);
   border-radius: 50%;
   transform: rotate(-12deg) scale(1.08, 0.78);
-  animation: auth-ambient-ring 27s ease-in-out infinite alternate;
+  animation: auth-ambient-ring 20s ease-in-out infinite alternate;
 }
 .auth-motion-orbit {
   position: absolute;
@@ -2837,22 +2837,23 @@
   left: 50%;
   width: min(72vw, 47rem);
   aspect-ratio: 1;
-  border: 1px solid currentColor;
+  border: 1.5px solid currentColor;
   border-radius: 50%;
-  opacity: 0.48;
-  animation: auth-orbit-drift 34s linear infinite;
+  opacity: 0.68;
+  animation: auth-orbit-drift 24s linear infinite;
 }
 .auth-motion-orbit::before {
   position: absolute;
   top: 8%;
   left: 50%;
-  width: 9px;
-  height: 9px;
+  width: 12px;
+  height: 12px;
   border: 2px solid #fff;
   border-radius: 50%;
   background: currentColor;
-  box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 12%, transparent);
+  box-shadow: 0 0 16px color-mix(in srgb, currentColor 58%, transparent), 0 0 0 5px color-mix(in srgb, currentColor 18%, transparent);
   content: "";
+  animation: auth-node-glow 3.2s ease-in-out infinite alternate;
 }
 .auth-motion-orbit--blue {
   color: #4285f4;
@@ -2871,7 +2872,7 @@
 .auth-motion-orbit--orange {
   width: min(35vw, 23rem);
   color: #f97316;
-  animation-duration: 47s;
+  animation-duration: 26s;
   animation-direction: reverse;
 }
 .auth-motion-orbit--orange::before {
@@ -2881,7 +2882,7 @@
 .auth-motion-orbit--yellow {
   width: min(43vw, 28rem);
   color: #fbbc04;
-  animation-duration: 51s;
+  animation-duration: 32s;
 }
 .auth-motion-orbit--yellow::before {
   top: 84%;
@@ -2910,6 +2911,11 @@
   to {
     transform: rotate(-7deg) scale(1.12, 0.82);
   }
+}
+
+@keyframes auth-node-glow {
+  from { opacity: 0.72; transform: scale(0.88); }
+  to { opacity: 1; transform: scale(1.08); }
 }
 @media (max-height: 680px) {
   .auth-login-compact .auth-brand-mark,
@@ -2963,7 +2969,11 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .auth-entrance,
-  .auth-form {
+  .auth-form,
+  .auth-motion-art::before,
+  .auth-motion-art::after,
+  .auth-motion-orbit,
+  .auth-motion-orbit::before {
     animation: none;
   }
   .auth-sheet,

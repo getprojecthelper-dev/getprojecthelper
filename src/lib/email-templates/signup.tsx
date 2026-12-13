@@ -1,5 +1,5 @@
-import * as React from "react"import { BrandHeader } from "./brand-header";
-;
+import * as React from "react";
+import { BrandHeader } from "./brand-header";
 import { authEmailStyles } from "./auth-styles";
 const { main, container, h1, text, footer, link, codeStyle } = authEmailStyles;
 

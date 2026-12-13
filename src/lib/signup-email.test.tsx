@@ -14,7 +14,7 @@ describe("signup verification email", () => {
       />,
     );
     expect(html).toContain("123456");
-    expect(html).toContain("Return to the sign-up page");
+    expect(html).toContain("Return to the sign-up screen");
     expect(html).toContain("student@example.test");
   });
 });

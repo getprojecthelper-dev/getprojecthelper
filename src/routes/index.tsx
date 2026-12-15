@@ -1,5 +1,5 @@
 import { HomepageRoadmap } from "@/components/homepage-roadmap";
-import { HomepageIdeaPlanner } from "@/components/homepage-idea-planner";
+import { HomepageLiveBuild } from "@/components/homepage-live-build";
 import { HomepageProjectPreview, type ProjectKind } from "@/components/homepage-project-preview";
 import brandMark from "@/assets/mentor-mark.png";
 import { Link, createFileRoute } from "@tanstack/react-router";
@@ -247,7 +247,7 @@ function Landing() {
               </p>
             </div>
             <div>
-              <HomepageIdeaPlanner signedIn={Boolean(session)} />
+              <HomepageLiveBuild signedIn={Boolean(session)} />
               <Link
                 to={products}
                 search={productSearch}

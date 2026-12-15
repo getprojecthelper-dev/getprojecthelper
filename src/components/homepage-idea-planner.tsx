@@ -1,5 +1,5 @@
 import { ArrowRight } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 
 const suggestions = [
@@ -62,7 +62,19 @@ export function HomepageIdeaPlanner({ signedIn }: { signedIn: boolean }) {
   const [idea, setIdea] = useState("");
   const [plannedIdea, setPlannedIdea] = useState("");
   const [activeStep, setActiveStep] = useState<number | null>(null);
-  const steps = buildSteps(plannedIdea);
+  const [sampleIndex, setSampleIndex] = useState(0);
+  const [interacting, setInteracting] = useState(false);
+  const displayedIdea = plannedIdea || suggestions[sampleIndex] || suggestions[0] || "Project";
+  const steps = buildSteps(displayedIdea);
+
+  useEffect(() => {
+    if (plannedIdea || interacting || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = window.setInterval(() => {
+      setSampleIndex((index) => (index + 1) % suggestions.length);
+      setActiveStep(null);
+    }, 8000);
+    return () => window.clearInterval(timer);
+  }, [plannedIdea, interacting]);
 
   const plan = () => {
     const nextIdea = idea.trim();
@@ -76,13 +88,21 @@ export function HomepageIdeaPlanner({ signedIn }: { signedIn: boolean }) {
       className="homepage-idea-planner mx-auto mt-9 w-full max-w-2xl text-left lg:mt-0"
       aria-label="Preview a sample project roadmap"
     >
-      <div className="homepage-idea-planner__card">
+      <div
+        className="homepage-idea-planner__card"
+        onMouseEnter={() => setInteracting(true)}
+        onMouseLeave={() => setInteracting(false)}
+        onFocus={() => setInteracting(true)}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setInteracting(false);
+        }}
+      >
         <p className="homepage-idea-planner__eyebrow">A SAMPLE PROJECT OUTLINE</p>
         <h2 className="font-display text-2xl font-semibold leading-tight tracking-[-0.035em] sm:text-3xl">
           Preview your next steps.
         </h2>
         <p className="homepage-idea-planner__intro">
-          Add a project idea to see a sample outline. Start a project to create your own workspace.
+          Explore an automatically rotating project outline, or enter your own idea to preview it.
         </p>
 
         <form
@@ -96,30 +116,27 @@ export function HomepageIdeaPlanner({ signedIn }: { signedIn: boolean }) {
             value={idea}
             onChange={(event) => setIdea(event.target.value)}
             aria-label="Your project idea"
-            placeholder="e.g. Expense tracker app"
+            placeholder="e.g. Supply chain risk prediction"
           />
           <button type="submit" disabled={!idea.trim()}>
             Preview
           </button>
         </form>
 
-        <div className="flex flex-wrap gap-2" aria-label="Example project ideas">
-          {suggestions.map((suggestion) => (
-            <button
-              key={suggestion}
-              type="button"
-              className="homepage-idea-planner__chip"
-                    onClick={() => { setIdea(suggestion); setPlannedIdea(suggestion); setActiveStep(null); }}
-            >
-              {suggestion}
-            </button>
-          ))}
-        </div>
-
         {plannedIdea ? (
+          <button
+            type="button"
+            className="homepage-idea-planner__chip"
+            onClick={() => { setPlannedIdea(""); setIdea(""); setActiveStep(null); }}
+          >
+            Resume automatic previews
+          </button>
+        ) : null}
+
+        {displayedIdea ? (
           <>
-            <p className="homepage-idea-planner__preview-label">Sample outline for {plannedIdea}</p>
-            <ol className="mt-3 grid gap-2" aria-live="polite">
+            <p className="homepage-idea-planner__preview-label">Sample outline for {displayedIdea}</p>
+            <ol className="mt-3 grid gap-2">
               {steps.map(([title, detail], index) => (
                 <li key={title}>
                   <button
@@ -138,7 +155,7 @@ export function HomepageIdeaPlanner({ signedIn }: { signedIn: boolean }) {
                   </button>
                   {activeStep === index ? (
                     <p className="homepage-idea-planner__step-extra" id={"roadmap-step-" + index}>
-                      {sampleOutlines[plannedIdea]?.[index] ?? stepExplanations[index]}
+                      {sampleOutlines[displayedIdea]?.[index] ?? stepExplanations[index]}
                     </p>
                   ) : null}
                 </li>
@@ -154,7 +171,7 @@ export function HomepageIdeaPlanner({ signedIn }: { signedIn: boolean }) {
         <div className="mt-4 flex items-center justify-between gap-4 border-t border-[#dfe7f1] pt-3">
           <span className="text-xs text-[#526985]">A starting outline, ready to make your own.</span>
           {signedIn ? (
-            <Link to="/new-project" search={{ idea: idea.trim() }} className="homepage-idea-planner__continue">
+            <Link to="/new-project" search={{ idea: plannedIdea || displayedIdea }} className="homepage-idea-planner__continue">
               Build it <ArrowRight className="size-3.5" />
             </Link>
           ) : (

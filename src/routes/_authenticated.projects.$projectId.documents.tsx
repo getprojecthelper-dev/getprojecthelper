@@ -51,9 +51,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { DocumentEditor } from "@/components/document-editor";
 import { PaperSheet } from "@/components/paper-sheet";
+import { editorHtmlToSections, parseRichHtml, sectionsToEditorHtml } from "@/lib/rich-text";
 import { buildDocx } from "@/lib/doc-docx";
 import { isTwoColumn } from "@/lib/paper-layout";
+import { formatReference, referenceStyle, storedReferences } from "@/lib/references";
 import { useProjects } from "@/lib/db";
 import {
   DEFAULT_PAGES,
@@ -850,6 +853,8 @@ function DocumentViewer({
   const [doc, setDoc] = useState(initial);
   const [title, setTitle] = useState(initial.title);
   const [sections, setSections] = useState<DocSection[]>(initial.sections);
+  // Bumped when the document is replaced from outside the editor (e.g. an AI revision).
+  const [editorVersion, setEditorVersion] = useState(0);
   const [latex, setLatex] = useState(initial.latex ?? "");
   const [dirty, setDirty] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -886,6 +891,7 @@ function DocumentViewer({
     setDoc(next);
     setTitle(next.title);
     setSections(next.sections);
+    setEditorVersion((v) => v + 1);
     setLatex(next.latex ?? "");
     setDirty(false);
     onSaved();
@@ -938,11 +944,15 @@ function DocumentViewer({
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
+  const referenceLines = storedReferences(doc.meta).map((ref) =>
+    formatReference(ref, referenceStyle(doc.format)),
+  );
   const fullText = [
     title,
     ...doc.authors.map((author) => [author.name, author.affiliation, author.email, author.role].filter(Boolean).join(" | ")),
     "",
     ...sections.flatMap((section) => [section.heading, section.body, ""]),
+    ...(referenceLines.length ? ["References", ...referenceLines] : []),
   ].join("\n");
 
   const exportAs = async (format: "pdf" | "word" | "text" | "latex") => {
@@ -970,7 +980,35 @@ function DocumentViewer({
         }
         for (const section of sections) {
           content.push({ text: section.heading, style: "sectionHeading", margin: [0, 14, 0, 5] });
-          content.push({ text: section.body, style: "body" });
+          const rich = section.html ? parseRichHtml(section.html) : [];
+          if (!rich.length) {
+            content.push({ text: section.body, style: "body" });
+            continue;
+          }
+          for (const block of rich) {
+            const runs = block.runs.map((run) => ({
+              text: run.text,
+              bold: run.bold || block.tag === "h3" || block.tag === "h4",
+              italics: run.italic || block.tag === "quote",
+              decoration: run.underline ? "underline" : run.strike ? "lineThrough" : undefined,
+              color: run.color,
+              background: run.highlight,
+              fontSize: run.sizePt,
+            }));
+            const marker = block.tag === "li" ? [{ text: block.ordered ? `${block.index}. ` : "• " }] : [];
+            content.push({
+              text: [...marker, ...runs],
+              style: "body",
+              alignment: block.align,
+              margin: [block.tag === "li" || block.tag === "quote" ? 14 + (block.depth ?? 0) * 12 : 0, block.tag === "h3" ? 8 : 0, 0, 5],
+            });
+          }
+        }
+        if (referenceLines.length) {
+          content.push({ text: "References", style: "sectionHeading", margin: [0, 14, 0, 5] });
+          for (const line of referenceLines) {
+            content.push({ text: line, fontSize: 8.5, margin: [0, 0, 0, 3] });
+          }
         }
         const pdf = pdfMake.createPdf({
           pageSize: paperSize(doc.meta?.["paper_size"]).pdf,
@@ -996,6 +1034,7 @@ function DocumentViewer({
         authors: doc.authors,
         sections,
         keywords,
+        references: referenceLines,
         format: doc.format,
         pageTwips: sheetPaper.twips,
         orientation: sheetOrientation,
@@ -1036,9 +1075,6 @@ function DocumentViewer({
   const keywords = doc.meta?.["keywords"];
   const sheetPaper = paperSize(doc.meta?.["paper_size"]);
   const sheetOrientation = paperOrientation(doc.meta?.["orientation"]);
-
-  const setSection = (index: number, patch: Partial<DocSection>) =>
-    setSections((prev) => prev.map((s, i) => (i === index ? { ...s, ...patch } : s)));
 
   return (
     <Dialog open onOpenChange={(v) => (v ? null : onClose())}>
@@ -1125,6 +1161,7 @@ function DocumentViewer({
                 authors={doc.authors}
                 keywords={keywords}
                 sections={sections}
+                references={referenceLines}
                 paperWidth={sheetOrientation === "landscape" ? sheetPaper.height : sheetPaper.width}
                 paperHeight={
                   sheetOrientation === "landscape" ? sheetPaper.width : sheetPaper.height
@@ -1136,37 +1173,20 @@ function DocumentViewer({
 
           {/* Manual editing */}
           <TabsContent value="edit" className="documents-viewer__tab-panel mt-0 min-h-0 flex-1 space-y-5 overflow-auto px-6 py-5 sm:px-8">
-            <div className="space-y-2">
-              <Label htmlFor="edit-title">Title</Label>
-              <Input
-                id="edit-title"
-                value={title}
-                onChange={(e) => {
-                  setTitle(e.target.value);
-                  setDirty(true);
-                }}
-              />
-            </div>
-            {sections.map((section, i) => (
-              <div key={i} className="space-y-2">
-                <Input
-                  value={section.heading}
-                  onChange={(e) => {
-                    setSection(i, { heading: e.target.value });
-                    setDirty(true);
-                  }}
-                  className="font-medium"
-                />
-                <Textarea
-                  rows={8}
-                  value={section.body}
-                  onChange={(e) => {
-                    setSection(i, { body: e.target.value });
-                    setDirty(true);
-                  }}
-                />
-              </div>
-            ))}
+            <DocumentEditor
+              key={`${doc.id}:${editorVersion}`}
+              title={title}
+              onTitleChange={(value) => {
+                setTitle(value);
+                setDirty(true);
+              }}
+              initialHtml={sectionsToEditorHtml(sections)}
+              onChange={(html) => {
+                const next = editorHtmlToSections(html);
+                if (next.length) setSections(next);
+                setDirty(true);
+              }}
+            />
             <div className="sticky bottom-0 -mx-6 flex justify-end gap-2 border-t border-border/80 bg-background/95 px-6 py-3 backdrop-blur sm:-mx-8 sm:px-8">
               <Button disabled={!dirty || saveEdits.isPending} onClick={() => saveEdits.mutate()}>
                 {saveEdits.isPending ? (

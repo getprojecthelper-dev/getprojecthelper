@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Remove remote-font blocking from homepage first paint; verified the headline paints with both font styles pending, styles activate on completion, and the interactive preview remains usable.
+
 - [x] Refresh login/sign-up branding and OTP guidance; keep human verification mandatory and retryable.
 - [x] Rename all account emails to Get Project Helper and improve the OTP/reset drafts.
 

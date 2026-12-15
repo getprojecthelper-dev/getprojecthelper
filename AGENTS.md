@@ -28,3 +28,4 @@
 
 - All Razorpay checkout paths use the shared contact options with only the current account email, an explicitly blank editable phone, and card saving disabled; browser-remembered provider details are not app account data.
 - AuthProvider redirects signed-in visitors only from /auth, not public pages; password recovery takes precedence so homepage browsing and recovery both remain available.
+- Keep remote font styles out of CSS imports and load them as nonblocking head links, activating only after download; first paint must use the existing system fallbacks without waiting for Google Fonts.

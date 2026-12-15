@@ -81,24 +81,24 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Project Helper — From Idea to Final Submission" },
+      { title: "GetProjectHelper | AI Project Workspace & Builder" },
       {
         name: "description",
         content:
-          "Plan, build, analyse, document and showcase your academic or personal projects in one intelligent workspace.",
+          "Turn an idea or job description into a guided project plan, code workspace and documentation. Explore research tools and ready-made projects.",
       },
-      { property: "og:title", content: "Project Helper — From Idea to Final Submission" },
+      { property: "og:title", content: "GetProjectHelper | AI Project Workspace & Builder" },
       {
         property: "og:description",
         content:
-          "Plan, build, analyse, document and showcase your academic or personal projects in one intelligent workspace.",
+          "Turn an idea or job description into a guided project plan, code workspace and documentation. Explore research tools and ready-made projects.",
       },
       { property: "og:type", content: "website" },
-      { property: "og:site_name", content: "Project Helper" },
-      { name: "twitter:card", content: "summary_large_image" },
+      { property: "og:site_name", content: "GetProjectHelper" },
+      { name: "twitter:card", content: "summary" },
       { name: "google-site-verification", content: "4AeM5-UuNkYo-z5rmQe8tum4__dV7MiX0QwUw_DO14U" },
-      { name: "twitter:title", content: "Project Helper — From Idea to Final Submission" },
-      { name: "twitter:description", content: "Plan, build, analyse, document and showcase your academic or personal projects in one intelligent workspace." },
+      { name: "twitter:title", content: "GetProjectHelper | AI Project Workspace & Builder" },
+      { name: "twitter:description", content: "Turn an idea or job description into a guided project plan, code workspace and documentation. Explore research tools and ready-made projects." },
     ],
     links: [
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
@@ -119,9 +119,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         children: JSON.stringify({
           "@context": "https://schema.org",
           "@type": "Organization",
-          name: "Project Helper",
-          url: "https://getprojecthelper.com",
-          logo: "https://getprojecthelper.com/favicon.png",
+          "@id": "https://www.getprojecthelper.com/#organization",
+          name: "GetProjectHelper",
+          url: "https://www.getprojecthelper.com",
+          logo: "https://www.getprojecthelper.com/favicon.png",
         }),
       },
       {
@@ -129,10 +130,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         children: JSON.stringify({
           "@context": "https://schema.org",
           "@type": "WebSite",
-          name: "Project Helper",
-          url: "https://getprojecthelper.com",
+          "@id": "https://www.getprojecthelper.com/#website",
+          name: "GetProjectHelper",
+          url: "https://www.getprojecthelper.com",
+          publisher: { "@id": "https://www.getprojecthelper.com/#organization" },
+          inLanguage: "en",
           description:
-            "Plan, build, analyse, document and showcase your academic or personal projects in one intelligent workspace.",
+            "Turn an idea or job description into a guided project plan, code workspace and documentation. Explore research tools and ready-made projects.",
         }),
       },
     ],

@@ -1,14 +1,43 @@
-import { ArrowRight, MousePointer2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ArrowRight } from "lucide-react";
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 
-const suggestions = ["Habit tracker app", "Portfolio website", "Weather dashboard"];
-const featuredIdeas = [
-  "Build Churn Prediction Dashboard",
-  "Create a Habit Tracker App",
-  "Design a Portfolio Website",
-  "Launch a Weather Dashboard",
+const suggestions = [
+  "Multi-Echelon Demand Forecasting",
+  "Real-Time Fraud Risk Intelligence",
+  "Renewable Grid Load Forecasting",
+  "Agentic Research Assistant",
 ];
+const sampleOutlines: Record<string, string[]> = {
+  "Multi-Echelon Demand Forecasting": [
+    "Define which products and stores need demand forecasts.",
+    "Prepare historical sales, promotions and stock data.",
+    "Train a forecasting model and build an inventory dashboard.",
+    "Compare forecasts with held-out sales and measure error.",
+    "Document the forecast results and reorder recommendations.",
+  ],
+  "Real-Time Fraud Risk Intelligence": [
+    "Define suspicious transaction patterns and review needs.",
+    "Prepare anonymised transactions and relevant features.",
+    "Build a risk model and a dashboard for reviewing alerts.",
+    "Evaluate precision, recall and false positives on test data.",
+    "Document model limitations and the alert review workflow.",
+  ],
+  "Renewable Grid Load Forecasting": [
+    "Define the energy demand forecasting horizon and users.",
+    "Prepare time-series demand and weather data.",
+    "Build a forecasting model and visualise expected demand.",
+    "Test forecasts against historical periods and a baseline.",
+    "Document accuracy and practical energy planning insights.",
+  ],
+  "Agentic Research Assistant": [
+    "Define the study tasks and supported learning materials.",
+    "Set up document ingestion and a searchable index.",
+    "Build a question-answering interface with source references.",
+    "Test answers against source material and missing information.",
+    "Document setup, example questions and limitations.",
+  ],
+};
 const stepExplanations = [
   "Clarify who the project is for, the problem it solves, and what success looks like.",
   "Choose the tools and organize the files needed to get started.",
@@ -20,112 +49,41 @@ const stepExplanations = [
 function buildSteps(idea: string) {
   const subject = idea.trim() || "your project";
   return [
-    ["Problem statement", `define the need and goals for ${subject}`, "Step 1"],
-    ["Setup files", "create the project structure and dependencies", "Step 2"],
+    ["Problem and scope", "define the need and goals for " + subject, "Step 1"],
+    ["Project setup", "plan folders, files and dependencies", "Step 2"],
     ["Build", "implement the project features", "Step 3"],
-    ["Validate", "test the project and check the results", "Step 4"],
-    ["Document", "record the approach, usage, and outcomes", "Step 5"],
+    ["Validate", "review the project and check key flows", "Step 4"],
+    ["Document", "prepare setup, usage and project outcomes", "Step 5"],
   ];
 }
 
-/** Homepage try-it experience; planning stays local until a visitor starts a project. */
+/** A sample roadmap preview; it does not generate or save a project until the visitor starts one. */
 export function HomepageIdeaPlanner({ signedIn }: { signedIn: boolean }) {
   const [idea, setIdea] = useState("");
-  const [plannedIdea, setPlannedIdea] = useState(featuredIdeas[0]!);
-  const [animationStopped, setAnimationStopped] = useState(false);
-  const [demoPhase, setDemoPhase] = useState<"typing" | "moving" | "hovering" | "clicking" | "idle">("typing");
-  const [demoClick, setDemoClick] = useState(0);
-  const [run, setRun] = useState(0);
+  const [plannedIdea, setPlannedIdea] = useState("");
   const [activeStep, setActiveStep] = useState<number | null>(null);
-  const animationStoppedRef = useRef(false);
   const steps = buildSteps(plannedIdea);
 
-  useEffect(() => {
-    if (animationStopped || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-    const timeoutIds: number[] = [];
-    let titleIndex = 0;
-    let characterIndex = 0;
-    let deleting = false;
-    let pauseTicks = 0;
-    let lastPlannedTitle = "";
-
-    const timer = window.setInterval(() => {
-      const title = featuredIdeas[titleIndex]!;
-      if (pauseTicks > 0) {
-        pauseTicks -= 1;
-        return;
-      }
-
-      if (!deleting) {
-        characterIndex += 1;
-        setIdea(title.slice(0, characterIndex));
-        if (characterIndex >= title.length) {
-          deleting = true;
-          pauseTicks = 32;
-          if (lastPlannedTitle !== title) {
-            lastPlannedTitle = title;
-            setDemoPhase("moving");
-            timeoutIds.push(window.setTimeout(() => {
-              if (animationStoppedRef.current) return;
-              setDemoPhase("hovering");
-              timeoutIds.push(window.setTimeout(() => {
-                if (animationStoppedRef.current) return;
-                setDemoPhase("clicking");
-                setDemoClick((value) => value + 1);
-                timeoutIds.push(window.setTimeout(() => {
-                  if (animationStoppedRef.current) return;
-                  setPlannedIdea(title);
-                  setRun((value) => value + 1);
-                  setDemoPhase("idle");
-                }, 220));
-              }, 520));
-            }, 700));
-          }
-        }
-      } else {
-        characterIndex -= 1;
-        setIdea(title.slice(0, characterIndex));
-        if (characterIndex <= 0) {
-          deleting = false;
-          titleIndex = (titleIndex + 1) % featuredIdeas.length;
-          pauseTicks = 10;
-        }
-      }
-    }, 75);
-
-    return () => {
-      window.clearInterval(timer);
-      timeoutIds.forEach(window.clearTimeout);
-    };
-  }, [animationStopped]);
-
-  const stopDemo = () => {
-    animationStoppedRef.current = true;
-    setAnimationStopped(true);
-    setDemoPhase("idle");
-  };
-
-  useEffect(() => {
-    if (animationStopped && idea.trim()) setPlannedIdea(idea.trim());
-  }, [animationStopped, idea]);
-
   const plan = () => {
-    stopDemo();
-    setPlannedIdea(idea.trim() || "your project");
-    setRun((value) => value + 1);
+    const nextIdea = idea.trim();
+    if (!nextIdea) return;
+    setPlannedIdea(nextIdea);
+    setActiveStep(null);
   };
 
   return (
     <section
       className="homepage-idea-planner mx-auto mt-9 w-full max-w-2xl text-left lg:mt-0"
-      aria-label="Try a project roadmap"
+      aria-label="Preview a sample project roadmap"
     >
-      <div className="homepage-idea-planner__glow" aria-hidden="true" />
       <div className="homepage-idea-planner__card">
-        <h2 className="font-display text-2xl font-semibold leading-tight tracking-[-0.035em] text-white sm:text-3xl">
-          Type an idea. Get a roadmap.
+        <p className="homepage-idea-planner__eyebrow">A SAMPLE PROJECT OUTLINE</p>
+        <h2 className="font-display text-2xl font-semibold leading-tight tracking-[-0.035em] sm:text-3xl">
+          Preview your next steps.
         </h2>
+        <p className="homepage-idea-planner__intro">
+          Add a project idea to see a sample outline. Start a project to create your own workspace.
+        </p>
 
         <form
           className="homepage-idea-planner__field"
@@ -136,23 +94,12 @@ export function HomepageIdeaPlanner({ signedIn }: { signedIn: boolean }) {
         >
           <input
             value={idea}
-            onChange={(event) => {
-              stopDemo();
-              setIdea(event.target.value);
-            }}
-            onFocus={stopDemo}
+            onChange={(event) => setIdea(event.target.value)}
             aria-label="Your project idea"
             placeholder="e.g. Expense tracker app"
-            aria-live="polite"
           />
-          <button type="submit" className={demoPhase === "clicking" ? "is-demo-clicked" : ""}>
-            Plan it
-            {!animationStopped && demoPhase !== "idle" ? (
-              <MousePointer2
-                className={`homepage-idea-planner__cursor is-${demoPhase}`}
-                aria-hidden="true"
-              />
-            ) : null}
+          <button type="submit" disabled={!idea.trim()}>
+            Preview
           </button>
         </form>
 
@@ -162,59 +109,56 @@ export function HomepageIdeaPlanner({ signedIn }: { signedIn: boolean }) {
               key={suggestion}
               type="button"
               className="homepage-idea-planner__chip"
-              aria-label={`Use idea: ${suggestion}`}
-              onClick={() => {
-                stopDemo();
-                setIdea(suggestion);
-                setPlannedIdea(suggestion);
-                setRun((value) => value + 1);
-              }}
+                    onClick={() => { setIdea(suggestion); setPlannedIdea(suggestion); setActiveStep(null); }}
             >
               {suggestion}
             </button>
           ))}
         </div>
 
-        <ol className="mt-4 grid gap-2" aria-live="polite">
-          {steps.map(([title, detail, timing], index) => (
-            <li key={`${run}-${title}`} style={{ animationDelay: `${index * 90}ms` }}>
-              <button
-                type="button"
-                className={`homepage-idea-planner__step${activeStep === index ? " is-active" : ""}`}
-                aria-expanded={activeStep === index}
-                aria-controls={`roadmap-step-${index}`}
-                onClick={() => setActiveStep(activeStep === index ? null : index)}
-              >
-                <span className="homepage-idea-planner__number">{index + 1}</span>
-                <span className="min-w-0 flex-1">
-                  <strong>{title}</strong>
-                  <span>{detail}</span>
-                </span>
-                <span className="shrink-0 text-xs text-[#56708f]">{timing}</span>
-              </button>
-              {activeStep === index ? (
-                <p className="homepage-idea-planner__step-extra" id={`roadmap-step-${index}`}>
-                  {stepExplanations[index]}
-                </p>
-              ) : null}
-            </li>
-          ))}
-        </ol>
+        {plannedIdea ? (
+          <>
+            <p className="homepage-idea-planner__preview-label">Sample outline for {plannedIdea}</p>
+            <ol className="mt-3 grid gap-2" aria-live="polite">
+              {steps.map(([title, detail], index) => (
+                <li key={title}>
+                  <button
+                    type="button"
+                    className={"homepage-idea-planner__step" + (activeStep === index ? " is-active" : "")}
+                    aria-expanded={activeStep === index}
+                    aria-controls={"roadmap-step-" + index}
+                    onClick={() => setActiveStep(activeStep === index ? null : index)}
+                  >
+                    <span className="homepage-idea-planner__number">{index + 1}</span>
+                    <span className="min-w-0 flex-1">
+                      <strong>{title}</strong>
+                      <span>{detail}</span>
+                    </span>
+                    <span className="shrink-0 text-xs text-[#56708f]">Step {index + 1}</span>
+                  </button>
+                  {activeStep === index ? (
+                    <p className="homepage-idea-planner__step-extra" id={"roadmap-step-" + index}>
+                      {sampleOutlines[plannedIdea]?.[index] ?? stepExplanations[index]}
+                    </p>
+                  ) : null}
+                </li>
+              ))}
+            </ol>
+          </>
+        ) : (
+          <div className="homepage-idea-planner__empty" aria-live="polite">
+            Your sample outline will appear here after you enter an idea and select Preview.
+          </div>
+        )}
 
-        <div className="mt-4 flex items-center justify-between gap-4 border-t border-[#c7d8ee]/70 pt-3">
-          <span className="text-xs text-[#526985]">
-            Your personalised project plan is one step away.
-          </span>
+        <div className="mt-4 flex items-center justify-between gap-4 border-t border-[#dfe7f1] pt-3">
+          <span className="text-xs text-[#526985]">A starting outline, ready to make your own.</span>
           {signedIn ? (
-            <Link to="/new-project" className="homepage-idea-planner__continue">
+            <Link to="/new-project" search={{ idea: idea.trim() }} className="homepage-idea-planner__continue">
               Build it <ArrowRight className="size-3.5" />
             </Link>
           ) : (
-            <Link
-              to="/auth"
-              search={{ mode: "signup" }}
-              className="homepage-idea-planner__continue"
-            >
+            <Link to="/auth" search={{ mode: "signup" }} className="homepage-idea-planner__continue">
               Build it <ArrowRight className="size-3.5" />
             </Link>
           )}

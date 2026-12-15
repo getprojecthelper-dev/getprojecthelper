@@ -8,26 +8,27 @@ import { STARTER_CREDITS } from "@/lib/credit-costs";
 export const Route = createFileRoute("/pricing")({
   head: () => ({
     meta: [
-      { title: "Plans & Pricing — Free, Student, Max | GetProjectHelper" },
+      { title: "GetProjectHelper Pricing | Free, Starter, Student & Max" },
       {
         name: "description",
-        content: "Start free, then choose a paid plan with AI credits and active-project limits.",
+        content: "Compare Free, Starter, Student and Max plans for AI credits, project limits, research, documentation and mentor access. Prices are shown in INR in India and USD elsewhere.",
       },
-      { property: "og:title", content: "GetProjectHelper plans: Free, Student, Max" },
+      { property: "og:title", content: "GetProjectHelper Pricing | Free, Starter, Student & Max" },
       {
         property: "og:description",
-        content: "Flexible monthly plans with 100 to 3,000 AI credits.",
+        content: "Compare monthly AI credit allowances, active project limits and included project tools. Prices are shown in INR in India and USD elsewhere.",
       },
       { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://getprojecthelper.com/pricing" },
-      { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "AI Project Builder Pricing | Project Helper" },
+      { property: "og:url", content: "https://www.getprojecthelper.com/pricing" },
+      { property: "og:site_name", content: "GetProjectHelper" },
+      { name: "twitter:card", content: "summary" },
+      { name: "twitter:title", content: "GetProjectHelper Pricing | Free, Starter, Student & Max" },
       {
         name: "twitter:description",
-        content: "Monthly student plans with AI credits and project limits.",
+        content: "Compare monthly AI credits, project limits and tools for every plan.",
       },
     ],
-    links: [{ rel: "canonical", href: "https://getprojecthelper.com/pricing" }],
+    links: [{ rel: "canonical", href: "https://www.getprojecthelper.com/pricing" }],
   }),
   component: PricingPage,
 });

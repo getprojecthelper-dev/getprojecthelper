@@ -4,9 +4,15 @@ import { z } from "zod";
 import { classifyAuthFailure, type HealthOutcome } from "./website-health";
 
 // The site key is public; it's served from the server so it lives with the secret.
-export const getTurnstileSiteKey = createServerFn({ method: "GET" }).handler(async () => ({
-  siteKey: process.env["TURNSTILE_SITE_KEY"] ?? "",
-}));
+export const getTurnstileSiteKey = createServerFn({ method: "GET" }).handler(async () => {
+  const { isLocalTurnstileTestHost, LOCAL_TURNSTILE_TEST_SITE_KEY } = await import("./turnstile.server");
+  const hostname = getRequestUrl().hostname;
+  return {
+    siteKey: isLocalTurnstileTestHost(hostname)
+      ? LOCAL_TURNSTILE_TEST_SITE_KEY
+      : (process.env["TURNSTILE_SITE_KEY"] ?? ""),
+  };
+});
 
 export const submitVerifiedAuth = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
@@ -29,9 +35,15 @@ export const submitVerifiedAuth = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     let outcome: HealthOutcome = "accepted";
     try {
-    const { verifyTurnstileToken, turnstileHostname } = await import("./turnstile.server");
+    const {
+      isLocalTurnstileTestHost,
+      LOCAL_TURNSTILE_TEST_SECRET_KEY,
+      verifyTurnstileToken,
+      turnstileHostname,
+    } = await import("./turnstile.server");
     const requestUrl = getRequestUrl();
     const hostname = turnstileHostname(requestUrl.href);
+    const localTestMode = isLocalTurnstileTestHost(hostname);
     if ((data.kind === "login" || data.kind === "signup") && !data.password) {
       throw new Error("Enter your password.");
     }
@@ -40,7 +52,9 @@ export const submitVerifiedAuth = createServerFn({ method: "POST" })
     }
     if (data.kind === "verify" && !data.otp) throw new Error("Enter the code from your email.");
     await verifyTurnstileToken(data.token, {
-      secret: process.env["TURNSTILE_SECRET_KEY"],
+      secret: localTestMode
+        ? LOCAL_TURNSTILE_TEST_SECRET_KEY
+        : process.env["TURNSTILE_SECRET_KEY"],
       action:
         data.kind === "reset"
           ? "login"
@@ -49,6 +63,7 @@ export const submitVerifiedAuth = createServerFn({ method: "POST" })
             : data.kind,
       hostname,
       ip: getRequestHeader("cf-connecting-ip") ?? null,
+      allowLocalTestResponse: localTestMode,
     });
     const { createClient } = await import("@supabase/supabase-js");
     const url = process.env["SUPABASE_URL"];

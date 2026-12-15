@@ -6,7 +6,16 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 type Tok = [kind: "kw" | "fn" | "str" | "num" | "com" | "tx", text: string];
 
-const IDEAS = [
+type LiveIdea = {
+  label: string;
+  idea: string;
+  repo: string;
+  plan: string[];
+  file?: string;
+  code?: string[];
+};
+
+const IDEAS: LiveIdea[] = [
   {
     label: "Churn predictor",
     idea: "churn predictor with a dashboard",
@@ -47,6 +56,82 @@ const IDEAS = [
       "12 files: parsing, scoring, React results page",
       "README, project report, portfolio write-up",
       "Pushed to github.com/you/resume-screener",
+    ],
+  },
+  {
+    label: "Habit tracker app",
+    idea: "habit tracker app with streaks and a dashboard",
+    repo: "habit-tracker",
+    file: "src/components/HabitList.tsx",
+    code: [
+      'import { useState } from "react";',
+      "",
+      "export function HabitList({ initialHabits }) {",
+      "  const [habits, setHabits] = useState(initialHabits);",
+      "  const toggle = (id) => setHabits((items) =>",
+      "    items.map((h) => h.id === id ? { ...h, done: !h.done } : h)",
+      "  );",
+      "  // Render the habit list and completion controls",
+    ],
+    plan: [
+      "Define habits, schedules and completion records",
+      "Plan the tracker and dashboard screens",
+      "Add local storage for completion history",
+      "Create habit entry and editing forms",
+      "Calculate streaks and weekly progress",
+      "Write the README and usage guide",
+      "Prepare the project for GitHub",
+    ],
+  },
+  {
+    label: "Demand forecasting",
+    idea: "probabilistic demand forecasting with inventory optimization",
+    repo: "demand-inventory",
+    file: "src/forecasting/pipeline.py",
+    code: [
+      "import pandas as pd",
+      "",
+      'sales = pd.read_parquet("data/store_sales.parquet")',
+      "forecasts = forecast_by_location(sales)",
+      "scenarios = sample_demand(forecasts)",
+      "plan = optimize_replenishment(",
+      "    scenarios, warehouse_capacity, service_targets",
+      ")",
+    ],
+    plan: [
+      "Map stores, warehouses and inventory flows",
+      "Prepare sales and stock history",
+      "Forecast demand with uncertainty intervals",
+      "Model replenishment and capacity constraints",
+      "Compare stock allocation scenarios",
+      "Document forecast and inventory results",
+      "Prepare the project for GitHub",
+    ],
+  },
+  {
+    label: "Energy grid forecasting",
+    idea: "energy grid load forecasting with renewable generation and storage optimization",
+    repo: "grid-load-storage",
+    file: "src/optimization/dispatch.py",
+    code: [
+      "import cvxpy as cp",
+      "",
+      "charge = cp.Variable(hours, nonneg=True)",
+      "discharge = cp.Variable(hours, nonneg=True)",
+      "state = cp.Variable(hours + 1)",
+      "constraints = storage_constraints(",
+      "    state, charge, discharge, capacity",
+      ")",
+      "problem = cp.Problem(cp.Minimize(grid_cost), constraints)",
+    ],
+    plan: [
+      "Align load, weather and generation data",
+      "Forecast grid demand by time period",
+      "Estimate renewable generation scenarios",
+      "Model battery capacity and charge limits",
+      "Optimize storage dispatch under constraints",
+      "Compare scenarios and document results",
+      "Prepare the project for GitHub",
     ],
   },
 ];
@@ -153,7 +238,7 @@ export function HomepageLiveBuild({ signedIn }: { signedIn: boolean }) {
 
   const typed = demo.idea.slice(0, Math.floor(span(t, 200, 1900) * demo.idea.length));
   const planDone = Math.floor(span(t, ENDS[0]!, ENDS[1]! - 300) * (demo.plan.length + 0.99));
-  const code = codeFor(demo.repo);
+  const code: Tok[][] = demo.code ? demo.code.map((line): Tok[] => [["tx", line]]) : codeFor(demo.repo);
   const totalChars = code.reduce(
     (n, line) => n + line.reduce((m, [, text]) => m + text.length, 0),
     0,
@@ -169,27 +254,21 @@ export function HomepageLiveBuild({ signedIn }: { signedIn: boolean }) {
 
       <div className="live-build__glass">
         <div className="live-build__top">
-          <span className="live-build__dots" aria-hidden="true">
-            <i /> <i /> <i />
-          </span>
+          <div className="live-build__heading">
+            <span className="live-build__window-icon" aria-hidden="true"><i /><i /><i /></span>
+            <div><p>Project workspace</p><span>Interactive preview</span></div>
+          </div>
           <span className="live-build__clock" aria-label={`Build time ${clock}`}>
-            ⏱ {clock}
+            {clock}
           </span>
         </div>
 
-        <div className="live-build__ideas" role="group" aria-label="Sample project">
-          {IDEAS.map((item, i) => (
-            <button
-              key={item.label}
-              type="button"
-              aria-pressed={i === idea}
-              className={i === idea ? "is-active" : undefined}
-              onClick={() => restart(i)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+        <label className="live-build__selector">
+          <span>Try an example</span>
+          <select value={idea} onChange={(event) => restart(Number(event.target.value))}>
+            {IDEAS.map((item, i) => <option key={item.repo} value={i}>{item.label}</option>)}
+          </select>
+        </label>
 
         <ol className="live-build__steps" aria-hidden="true">
           {STEPS.map((step, i) => (
@@ -241,7 +320,7 @@ export function HomepageLiveBuild({ signedIn }: { signedIn: boolean }) {
 
           {scene === 2 && (
             <div className="live-build__scene" key="code">
-              <p className="live-build__kicker live-build__mono">{demo.repo}/src/train.py</p>
+              <p className="live-build__kicker live-build__mono">{demo.repo}/{demo.file ?? "src/train.py"}</p>
               <pre className="live-build__code">
                 {code.map((line, i) => (
                   <span key={i} className="live-build__line">
@@ -317,7 +396,7 @@ export function HomepageLiveBuild({ signedIn }: { signedIn: boolean }) {
           <button
             type="button"
             className="live-build__replay"
-            aria-label="Replay the build"
+            aria-label="Replay the project preview"
             onClick={() => restart(idea)}
           >
             <RotateCcw className="size-4" />

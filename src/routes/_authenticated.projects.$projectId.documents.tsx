@@ -1068,15 +1068,29 @@ function DocumentViewer({
                 <Wand2 className="mr-1 h-3.5 w-3.5" /> Ask AI to edit
               </Button>
               <div onMouseEnter={openDownloadMenu} onMouseLeave={scheduleDownloadMenuClose}>
-                <DropdownMenu open={downloadOpen} onOpenChange={setDownloadOpen}>
+                <DropdownMenu modal={false} open={downloadOpen} onOpenChange={setDownloadOpen}>
                   <DropdownMenuTrigger asChild>
-                    <Button size="sm" variant="default" aria-label="Download document">
+                    <Button
+                      size="sm"
+                      variant="default"
+                      aria-label="Download document"
+                      onPointerDown={(e) => {
+                        // Hover already opens the menu; a click must not toggle it shut again.
+                        if (downloadOpen) e.preventDefault();
+                      }}
+                    >
                       <Download className="mr-1 h-3.5 w-3.5" />
                       Download
                       <ChevronDown className="ml-1 h-3.5 w-3.5" />
                     </Button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" sideOffset={8} onMouseEnter={openDownloadMenu} onMouseLeave={scheduleDownloadMenuClose}>
+                  <DropdownMenuContent
+                    align="end"
+                    sideOffset={6}
+                    className="documents-download-menu"
+                    onMouseEnter={openDownloadMenu}
+                    onMouseLeave={scheduleDownloadMenuClose}
+                  >
                     <DropdownMenuItem disabled={exportingFormat !== null} onSelect={() => void exportAs("pdf")}>
                       <FileText className="h-4 w-4 text-destructive" />
                       PDF (.pdf)

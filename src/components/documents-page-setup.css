@@ -111,3 +111,33 @@
   font-size: 9pt;
   color: #5f6368;
 }
+
+/* Download menu in the document viewer. */
+.documents-download-menu {
+  min-width: 13rem;
+  border: 1px solid #dfe5ee;
+  border-radius: 0.9rem;
+  background: #ffffff;
+  padding: 0.35rem;
+  color: #202124;
+  box-shadow:
+    0 12px 32px -12px rgb(23 32 51 / 0.28),
+    0 2px 6px rgb(23 32 51 / 0.06);
+}
+.documents-download-menu [role="menuitem"] {
+  gap: 0.65rem;
+  border-radius: 0.6rem;
+  padding: 0.55rem 0.7rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #202124;
+  cursor: pointer;
+}
+.documents-download-menu [role="menuitem"][data-highlighted] {
+  background: #f2f7ff;
+  color: #1a73e8;
+}
+.documents-download-menu [role="menuitem"][data-disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

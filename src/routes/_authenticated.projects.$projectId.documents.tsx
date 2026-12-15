@@ -1,3 +1,4 @@
+import "@/components/documents-page-setup.css";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -51,8 +52,22 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { PaperSheet } from "@/components/paper-sheet";
+import { buildDocx } from "@/lib/doc-docx";
+import { isTwoColumn } from "@/lib/paper-layout";
 import { useProjects } from "@/lib/db";
-import { DOC_TYPES, type DocFormat, type DocType } from "@/lib/doc-templates";
+import {
+  DEFAULT_PAGES,
+  DOC_TYPES,
+  MAX_PAGES,
+  MIN_PAGES,
+  PAPER_SIZES,
+  paperOrientation,
+  paperSize,
+  type DocFormat,
+  type DocType,
+  type PaperOrientation,
+  type PaperSizeId,
+} from "@/lib/doc-templates";
 import {
   analyzeDocument,
   deleteDocument,
@@ -244,6 +259,9 @@ function DocumentsPage() {
                   <p className="documents-page__document-meta">
                     {doc.meta?.["doc_type_label"] ?? doc.doc_type} ·{" "}
                     {doc.meta?.["format_label"] ?? doc.format} ·{" "}
+                    {doc.meta?.["page_count"]
+                      ? `${doc.meta["page_count"]} pages, ${paperSize(doc.meta["paper_size"]).label} ${paperOrientation(doc.meta["orientation"])} · `
+                      : ""}
                     {new Date(doc.created_at).toLocaleDateString(undefined, {
                       dateStyle: "medium",
                     })}
@@ -381,6 +399,12 @@ function DocumentWizard({
   const [notes, setNotes] = useState("");
   const [authors, setAuthors] = useState<DocAuthor[]>([emptyAuthor("Lead author")]);
   const [imported, setImported] = useState<string[]>([]);
+  const [pagesInput, setPagesInput] = useState(String(DEFAULT_PAGES));
+  const [paper, setPaper] = useState<PaperSizeId>("a4");
+  const [orientation, setOrientation] = useState<PaperOrientation>("portrait");
+  const pageCount = Number(pagesInput);
+  const pagesValid =
+    Number.isInteger(pageCount) && pageCount >= MIN_PAGES && pageCount <= MAX_PAGES;
 
   const projects = useProjects();
   const generate = withMeter("generate_document", useServerFn(generateDocument));
@@ -423,6 +447,9 @@ function DocumentWizard({
           keywords,
           notes,
           importedProjectIds: imported,
+          pageCount,
+          paperSize: paper,
+          orientation,
         },
       }),
     onSuccess: (doc) => {
@@ -433,7 +460,7 @@ function DocumentWizard({
       toast.error(error instanceof Error ? error.message : "The document couldn't be generated."),
   });
 
-  const canContinue = step === 0 ? Boolean(format) : true;
+  const canContinue = step === 0 ? Boolean(format) && pagesValid : true;
   const canGenerate = title.trim().length > 2 && authors.some((a) => a.name.trim());
 
   const setAuthor = (index: number, patch: Partial<DocAuthor>) =>
@@ -485,6 +512,94 @@ function DocumentWizard({
               </button>
             ))}
           </div>
+        ) : null}
+
+        {step === 0 ? (
+          <fieldset className="documents-wizard__page-setup">
+            <legend>Page setup</legend>
+            <div className="documents-wizard__page-field">
+              <Label htmlFor="doc-pages">Number of pages</Label>
+              <Input
+                id="doc-pages"
+                type="number"
+                inputMode="numeric"
+                min={MIN_PAGES}
+                max={MAX_PAGES}
+                step={1}
+                value={pagesInput}
+                onChange={(e) => setPagesInput(e.target.value)}
+                onBlur={() => {
+                  if (!pagesInput.trim()) return;
+                  const n = Math.round(Number(pagesInput));
+                  if (Number.isFinite(n))
+                    setPagesInput(String(Math.min(MAX_PAGES, Math.max(MIN_PAGES, n))));
+                }}
+                aria-invalid={!pagesValid}
+                aria-describedby="doc-pages-hint"
+              />
+              <p
+                id="doc-pages-hint"
+                className={`text-xs ${pagesValid ? "text-muted-foreground" : "text-destructive"}`}
+              >
+                {pagesValid
+                  ? `Between ${MIN_PAGES} and ${MAX_PAGES} pages. The AI writes to fit this length.`
+                  : `Enter a whole number from ${MIN_PAGES} to ${MAX_PAGES}.`}
+              </p>
+            </div>
+            <div className="documents-wizard__page-field">
+              <span className="documents-wizard__field-label" id="doc-paper-label">
+                Paper size
+              </span>
+              <div
+                className="documents-wizard__choice-row"
+                role="radiogroup"
+                aria-labelledby="doc-paper-label"
+              >
+                {PAPER_SIZES.map((size) => (
+                  <button
+                    key={size.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={paper === size.id}
+                    className={`documents-wizard__choice ${paper === size.id ? "is-selected" : ""}`}
+                    onClick={() => setPaper(size.id)}
+                  >
+                    {size.label}
+                    <span>
+                      {size.width} × {size.height}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="documents-wizard__page-field">
+              <span className="documents-wizard__field-label" id="doc-orientation-label">
+                Orientation
+              </span>
+              <div
+                className="documents-wizard__choice-row"
+                role="radiogroup"
+                aria-labelledby="doc-orientation-label"
+              >
+                {(["portrait", "landscape"] as const).map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={orientation === value}
+                    className={`documents-wizard__choice ${orientation === value ? "is-selected" : ""}`}
+                    onClick={() => setOrientation(value)}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`documents-wizard__sheet-icon documents-wizard__sheet-icon--${value}`}
+                    />
+                    {value === "portrait" ? "Portrait" : "Landscape"}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </fieldset>
         ) : null}
 
         {step === 2 ? (
@@ -858,7 +973,8 @@ function DocumentViewer({
           content.push({ text: section.body, style: "body" });
         }
         const pdf = pdfMake.createPdf({
-          pageSize: "A4",
+          pageSize: paperSize(doc.meta?.["paper_size"]).pdf,
+          pageOrientation: paperOrientation(doc.meta?.["orientation"]),
           pageMargins: [58, 60, 58, 60],
           content,
           styles: {
@@ -875,26 +991,16 @@ function DocumentViewer({
 
       const { default: JSZip } = await import("jszip");
       const zip = new JSZip();
-      const xmlText = (value: string) =>
-        value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-      const paragraph = (value: string, style?: "title" | "heading") => {
-        if (!value) return "<w:p/>";
-        const size = style === "title" ? "<w:sz w:val=\"34\"/>" : style === "heading" ? "<w:sz w:val=\"26\"/>" : "";
-        const bold = style ? "<w:b/>" : "";
-        return `<w:p><w:r><w:rPr>${bold}${size}</w:rPr><w:t xml:space="preserve">${xmlText(value)}</w:t></w:r></w:p>`;
-      };
-      const body = [
-        paragraph(title, "title"),
-        ...doc.authors.map((author) => paragraph([author.name, author.affiliation, author.email, author.role].filter(Boolean).join(" | "))),
-        ...sections.flatMap((section) => [
-          paragraph(section.heading, "heading"),
-          ...section.body.split(/\r?\n/).map((line) => paragraph(line)),
-        ]),
-        "<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1134\" w:right=\"1134\" w:bottom=\"1134\" w:left=\"1134\"/></w:sectPr>",
-      ].join("");
-      zip.file("[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`);
-      zip.file("_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`);
-      zip.file("word/document.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}</w:body></w:document>`);
+      const parts = buildDocx({
+        title,
+        authors: doc.authors,
+        sections,
+        keywords,
+        format: doc.format,
+        pageTwips: sheetPaper.twips,
+        orientation: sheetOrientation,
+      });
+      for (const [path, content] of Object.entries(parts)) zip.file(path, content);
       const blob = await zip.generateAsync({
         type: "blob",
         mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -928,6 +1034,8 @@ function DocumentViewer({
   };
 
   const keywords = doc.meta?.["keywords"];
+  const sheetPaper = paperSize(doc.meta?.["paper_size"]);
+  const sheetOrientation = paperOrientation(doc.meta?.["orientation"]);
 
   const setSection = (index: number, patch: Partial<DocSection>) =>
     setSections((prev) => prev.map((s, i) => (i === index ? { ...s, ...patch } : s)));
@@ -1003,6 +1111,11 @@ function DocumentViewer({
                 authors={doc.authors}
                 keywords={keywords}
                 sections={sections}
+                paperWidth={sheetOrientation === "landscape" ? sheetPaper.height : sheetPaper.width}
+                paperHeight={
+                  sheetOrientation === "landscape" ? sheetPaper.width : sheetPaper.height
+                }
+                twoColumn={isTwoColumn(doc.format)}
               />
             </div>
           </TabsContent>

@@ -4,7 +4,14 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { generateJson, obj, str, strArray } from "@/lib/ai.server";
 import { authorSchema, projectSource, sectionSchema } from "@/lib/document-source";
-import { DOC_TYPES } from "@/lib/doc-templates";
+import {
+  DOC_TYPES,
+  MAX_PAGES,
+  MIN_PAGES,
+  PAPER_SIZES,
+  paperSize,
+  wordsPerPage,
+} from "@/lib/doc-templates";
 
 export interface DocAuthor {
   name: string;
@@ -79,6 +86,9 @@ export const generateDocument = createServerFn({ method: "POST" })
         keywords: z.string().trim().max(300).default(""),
         notes: z.string().trim().max(2000).default(""),
         importedProjectIds: z.array(z.string().uuid()).max(3).default([]),
+        pageCount: z.number().int().min(MIN_PAGES).max(MAX_PAGES),
+        paperSize: z.enum(PAPER_SIZES.map((p) => p.id) as [string, ...string[]]),
+        orientation: z.enum(["portrait", "landscape"]),
       })
       .parse(input),
   )
@@ -114,6 +124,10 @@ export const generateDocument = createServerFn({ method: "POST" })
       )
       .join("; ");
 
+    const paper = paperSize(data.paperSize);
+    const targetWords = data.pageCount * wordsPerPage(data.orientation);
+    const pageLine = `${data.pageCount} page${data.pageCount === 1 ? "" : "s"} on ${paper.label} ${data.orientation} paper (about ${targetWords} words in total)`;
+
     const result = await generateJson<{
       title: string;
       sections: DocSection[];
@@ -125,13 +139,15 @@ export const generateDocument = createServerFn({ method: "POST" })
       instructions: `You are an academic writing assistant for students. You write a complete ${data.docTypeLabel} in the ${data.formatLabel} template. ${data.formatBrief}
 Rules:
 - RELEVANCE IS MANDATORY: every section must be about the student's actual project below — its problem, domain, tech stack, implementation steps, requirements, tests and results. Never write about a generic or different topic, and never invent results that contradict the data. If data is missing, extrapolate conservatively from what IS there and keep it on-topic.
-- Write full, publishable prose (not bullet fragments) — each section several paragraphs where appropriate.
+- LENGTH IS MANDATORY: the finished document must fill ${pageLine}. Scale the number of sections and the depth of each one to fit that length; a 1-page document is a tight summary, a long one goes into full detail.
+- Write full, publishable prose (not bullet fragments).
 - Sections must follow the conventions of a ${data.docTypeLabel} in this template.
-- The "latex" field must be a COMPLETE, compile-ready LaTeX document for Overleaf using the correct document class and preamble for ${data.formatLabel}, including title, authors with affiliations, abstract, all sections, and a bibliography (thebibliography environment with the references used). Escape LaTeX special characters properly.`,
+- The "latex" field must be a COMPLETE, compile-ready LaTeX document for Overleaf using the correct document class and preamble for ${data.formatLabel}, including title, authors with affiliations, abstract, all sections, and a bibliography (thebibliography environment with the references used). Set the page with \\usepackage[${paper.latex}${data.orientation === "landscape" ? ",landscape" : ""}]{geometry} unless the document class already fixes the paper size. Escape LaTeX special characters properly.`,
       input: `Document type: ${data.docTypeLabel}
 Template/format: ${data.formatLabel}
 Working title: ${data.title}
 Authors / members: ${authorLine}
+Target length: ${pageLine}
 Target venue: ${data.venue || "not specified"}
 Author-supplied keywords: ${data.keywords || "none — propose your own"}
 Extra instructions from the student: ${data.notes || "none"}
@@ -167,6 +183,9 @@ Return the polished document.`,
           venue: data.venue,
           keywords: (result.keywords ?? []).join(", ") || data.keywords,
           notes: data.notes,
+          page_count: String(data.pageCount),
+          paper_size: data.paperSize,
+          orientation: data.orientation,
         },
         sections: result.sections as unknown as never,
         latex: result.latex,

@@ -136,3 +136,51 @@ export const DOC_TYPES: DocType[] = [
 ];
 
 export const findDocType = (id: string) => DOC_TYPES.find((t) => t.id === id) ?? null;
+
+/** Paper sizes a student can pick for the finished document. */
+export const PAPER_SIZES = [
+  {
+    id: "a4",
+    label: "A4",
+    width: "210mm",
+    height: "297mm",
+    pdf: "A4",
+    twips: [11906, 16838],
+    latex: "a4paper",
+  },
+  {
+    id: "letter",
+    label: "US Letter",
+    width: "8.5in",
+    height: "11in",
+    pdf: "LETTER",
+    twips: [12240, 15840],
+    latex: "letterpaper",
+  },
+  {
+    id: "legal",
+    label: "US Legal",
+    width: "8.5in",
+    height: "14in",
+    pdf: "LEGAL",
+    twips: [12240, 20160],
+    latex: "legalpaper",
+  },
+] as const;
+
+export type PaperSizeId = (typeof PAPER_SIZES)[number]["id"];
+export type PaperOrientation = "portrait" | "landscape";
+
+export const MIN_PAGES = 1;
+export const MAX_PAGES = 40;
+export const DEFAULT_PAGES = 8;
+
+export const paperSize = (id: string | undefined) =>
+  PAPER_SIZES.find((p) => p.id === id) ?? PAPER_SIZES[0];
+
+export const paperOrientation = (value: string | undefined): PaperOrientation =>
+  value === "landscape" ? "landscape" : "portrait";
+
+/** Rough words per page for the writer model: about 450 portrait, 600 landscape. */
+export const wordsPerPage = (orientation: PaperOrientation) =>
+  orientation === "landscape" ? 600 : 450;

@@ -195,7 +195,7 @@ export const Route = createFileRoute("/api/chat")({
         const { holdCredits, releaseCredits, settleCredits } = await import("@/lib/credits.server");
         const hold: { id: string | null; settled: boolean } = { id: null, settled: false };
         try {
-          hold.id = await holdCredits(auth.userId, "mentor_chat");
+          hold.id = await holdCredits(auth.userId, "mentor_chat", projectId);
         } catch (error) {
           const message = error instanceof Error ? error.message : "You are out of AI credits.";
           return new Response(message, { status: 402 });

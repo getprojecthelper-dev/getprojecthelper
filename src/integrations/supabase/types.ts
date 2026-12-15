@@ -1432,6 +1432,43 @@ export type Database = {
           },
         ]
       }
+      subscription_plan_price_requests: {
+        Row: {
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          id: string
+          inr_price_minor: number
+          plan_id: string
+          requested_by: string
+          status: string
+          usd_price_minor: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: string
+          inr_price_minor: number
+          plan_id: string
+          requested_by: string
+          status?: string
+          usd_price_minor: number
+        }
+        Update: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: string
+          inr_price_minor?: number
+          plan_id?: string
+          requested_by?: string
+          status?: string
+          usd_price_minor?: number
+        }
+        Relationships: []
+      }
       subscription_plan_prices: {
         Row: {
           inr_price_minor: number
@@ -1821,6 +1858,10 @@ export type Database = {
       admin_adjust_credits: {
         Args: { _amount: number; _reason: string; _user_id: string }
         Returns: number
+      }
+      approve_subscription_price_request: {
+        Args: { _approver: string; _id: string }
+        Returns: undefined
       }
       current_plan: { Args: { _user_id: string }; Returns: string }
       ensure_credit_balance: { Args: { _user_id: string }; Returns: undefined }

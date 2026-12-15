@@ -1,9 +1,10 @@
 # Roadmap
 
 - [x] Fix and verify the selected project-plan error disclosure and direct subscription-write exposure; 66 tests pass, direct account writes are denied, and protected server updates remain permitted.
-- [ ] Resolve selected admin self-credit finding (awaits approval to prohibit redeeming self-created credit codes).
-- [ ] Resolve selected admin pricing finding (awaits a decision on restricting the requested admin pricing controls).
-- [ ] Resolve selected completed-project quota finding (awaits a decision on restricting completed-project use versus changing the active-project allowance rule).
+- [x] Admins can no longer redeem credit codes they created; verified with a signed-in admin attempt.
+- [x] Subscription price reductions wait for a different admin's approval; raises apply at once.
+- [x] Completed projects and their contents are read-only until reopened within the active-project limit.
+- [ ] Verify the completed-project lock with a non-admin account (no completed projects exist yet and the test account is an exempt admin).
 
 - [x] Remove remote-font blocking from homepage first paint; verified the headline paints with both font styles pending, styles activate on completion, and the interactive preview remains usable.
 

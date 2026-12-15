@@ -18,8 +18,25 @@ async function admin() {
   return supabaseAdmin;
 }
 
+export class ProjectReadOnlyError extends Error {
+  constructor() {
+    super("This project is completed. Reopen it to keep working on it.");
+    this.name = "ProjectReadOnlyError";
+  }
+}
+
+/** Completed projects are read-only, so AI work on them is refused before any credits are reserved. */
+async function assertProjectOpen(projectId: string) {
+  const db = await admin();
+  const { data: project } = await db.from("projects").select("status,user_id").eq("id", projectId).maybeSingle();
+  if (project?.status !== "completed") return;
+  const { data: ownerIsAdmin } = await db.rpc("has_role", { _user_id: project.user_id, _role: "admin" });
+  if (ownerIsAdmin !== true) throw new ProjectReadOnlyError();
+}
+
 /** Reserve credits for an upcoming AI run. Returns the hold id. */
-export async function holdCredits(userId: string, feature: string): Promise<string> {
+export async function holdCredits(userId: string, feature: string, projectId?: string | null): Promise<string> {
+  if (projectId) await assertProjectOpen(projectId);
   const db = await admin();
   const { data, error } = await db.rpc("hold_credits", {
     _user_id: userId,

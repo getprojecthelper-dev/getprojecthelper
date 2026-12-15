@@ -183,6 +183,13 @@
       "when": 1797371950048,
       "tag": "0025_restrict_direct_subscription_writes",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797372714501,
+      "tag": "0026_approved_security_restrictions",
+      "breakpoints": true
     }
   ]
 }

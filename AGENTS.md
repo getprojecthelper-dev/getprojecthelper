@@ -31,3 +31,5 @@
 - Keep remote font styles out of CSS imports and load them as nonblocking head links, activating only after download; first paint must use the existing system fallbacks without waiting for Google Fonts.
 - Subscription writes are server-only; retain owner/admin read policies and route cancellation/removal through authenticated, authorized server handlers to prevent fabricated paid access.
 - Shared PM insert failures return a generic retry message, never destination names or raw database errors, to keep storage internals private.
+- Subscription price reductions go through `subscription_plan_price_requests` and apply only via the service-role approval function, which rejects the requester as approver; raises upsert directly. Keeps a single admin from cutting a price and buying at it.
+- Completed projects are read-only in the database (project row and every `project_id` child table, admin-owned projects exempt), and `holdCredits` refuses AI work on them before reserving credits so nobody is charged for a save that will be rejected.

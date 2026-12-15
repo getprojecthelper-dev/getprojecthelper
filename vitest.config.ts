@@ -8,6 +8,8 @@ export default defineConfig({
       "src/hooks/use-auth.test.tsx",
       "src/lib/checkout-contact.test.ts",
       "src/lib/plans.test.ts",
+      "src/lib/pm.functions.test.ts",
+      "src/lib/admin-subscription-security.test.ts",
       "src/lib/premade.functions.test.ts",
       "src/lib/plans.functions.test.ts",
       "src/lib/premade-listings.functions.test.ts",

@@ -1,4 +1,5 @@
 import type { DocSection } from "@/lib/documents.functions";
+import { parseRichHtml, type RichBlock } from "@/lib/rich-text";
 
 /**
  * One shared reading of a generated document's sections, so the on-screen
@@ -58,6 +59,9 @@ export type PaperBlock =
   | { kind: "abstract"; label: string; text: string }
   | { kind: "heading"; text: string }
   | { kind: "subheading"; text: string }
+  | { kind: "reference"; text: string }
+  /** Formatted content written in the document editor. */
+  | { kind: "rich"; block: RichBlock }
   /** `continued` marks the second and later pieces of one paragraph (no first-line indent). */
   | { kind: "paragraph"; text: string; continued: boolean };
 
@@ -65,7 +69,11 @@ export interface PaperLayout {
   blocks: PaperBlock[];
 }
 
-export function paperLayout(sections: DocSection[], keywords?: string): PaperLayout {
+export function paperLayout(
+  sections: DocSection[],
+  keywords?: string,
+  references: string[] = [],
+): PaperLayout {
   const front = sections.filter((s) => isFrontMatter(s.heading));
   const body = sections.filter((s) => !isFrontMatter(s.heading));
   const abstract = front.find((s) => /abstract/i.test(s.heading))?.body.trim();
@@ -78,6 +86,11 @@ export function paperLayout(sections: DocSection[], keywords?: string): PaperLay
 
   body.forEach((section, i) => {
     blocks.push({ kind: "heading", text: `${roman(i + 1)}. ${cleanHeading(section.heading)}` });
+    const rich = section.html ? parseRichHtml(section.html) : [];
+    if (rich.length) {
+      for (const block of rich) blocks.push({ kind: "rich", block });
+      return;
+    }
     for (const para of section.body
       .split(/\n{2,}/)
       .map((p) => p.trim())
@@ -92,5 +105,9 @@ export function paperLayout(sections: DocSection[], keywords?: string): PaperLay
       );
     }
   });
+  if (references.length) {
+    blocks.push({ kind: "heading", text: "References" });
+    for (const text of references) blocks.push({ kind: "reference", text });
+  }
   return { blocks };
 }

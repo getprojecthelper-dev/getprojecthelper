@@ -1,6 +1,7 @@
 import type { DocAuthor, DocSection } from "@/lib/documents.functions";
 import type { PaperOrientation } from "@/lib/doc-templates";
 import { isTwoColumn, paperLayout } from "@/lib/paper-layout";
+import type { RichBlock } from "@/lib/rich-text";
 
 /**
  * Builds a Word document that keeps the on-screen layout: centred title and
@@ -13,6 +14,12 @@ const xml = (value: string) =>
   value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 interface RunStyle {
+  underline?: boolean | undefined;
+  strike?: boolean | undefined;
+  /** Hex colour without "#". */
+  color?: string | undefined;
+  highlight?: string | undefined;
+  font?: string | undefined;
   bold?: boolean;
   italic?: boolean;
   smallCaps?: boolean;
@@ -22,17 +29,24 @@ interface RunStyle {
 
 function run(text: string, style: RunStyle = {}) {
   const props = [
+    style.font
+      ? `<w:rFonts w:ascii="${xml(style.font)}" w:hAnsi="${xml(style.font)}" w:cs="${xml(style.font)}"/>`
+      : "",
     style.mono ? '<w:rFonts w:ascii="Courier New" w:hAnsi="Courier New" w:cs="Courier New"/>' : "",
     style.bold ? "<w:b/>" : "",
     style.italic ? "<w:i/>" : "",
     style.smallCaps ? "<w:smallCaps/>" : "",
+    style.strike ? "<w:strike/>" : "",
+    style.color ? `<w:color w:val="${style.color}"/>` : "",
+    style.underline ? `<w:u w:val="single"/>` : "",
+    style.highlight ? `<w:shd w:val="clear" w:color="auto" w:fill="${style.highlight}"/>` : "",
     style.size ? `<w:sz w:val="${style.size}"/><w:szCs w:val="${style.size}"/>` : "",
   ].join("");
   return `<w:r>${props ? `<w:rPr>${props}</w:rPr>` : ""}<w:t xml:space="preserve">${xml(text)}</w:t></w:r>`;
 }
 
 interface ParaStyle {
-  align?: "center" | "both" | "left";
+  align?: "center" | "both" | "left" | "right";
   before?: number; // twips
   after?: number;
   indent?: number;
@@ -65,6 +79,7 @@ export function buildDocx({
   authors,
   sections,
   keywords,
+  references = [],
   format,
   pageTwips,
   orientation,
@@ -73,13 +88,15 @@ export function buildDocx({
   authors: DocAuthor[];
   sections: DocSection[];
   keywords?: string | undefined;
+  /** Formatted, checked reference entries. */
+  references?: string[];
   format: string;
   /** Portrait width and height of the paper in twips. */
   pageTwips: readonly [number, number];
   orientation: PaperOrientation;
 }) {
   const twoColumn = isTwoColumn(format);
-  const { blocks } = paperLayout(sections, keywords);
+  const { blocks } = paperLayout(sections, keywords, references);
   const [short, long] = pageTwips;
   const pageSize =
     orientation === "landscape"
@@ -130,6 +147,14 @@ export function buildDocx({
         keepNext: true,
       });
     }
+    if (block.kind === "reference") {
+      return para(run(block.text, { size: 16 }), {
+        align: "left",
+        after: 40,
+        extra: '<w:ind w:left="360" w:hanging="360"/>',
+      });
+    }
+    if (block.kind === "rich") return richPara(block.block);
     return para(run(block.text), { indent: block.continued ? 0 : 288 });
   });
 
@@ -149,4 +174,62 @@ export function buildDocx({
     "word/styles.xml": STYLES,
     "word/document.xml": documentXml,
   };
+}
+
+/** CSS colour ("#abc", "#aabbcc", "rgb(1, 2, 3)") to Word hex, or undefined. */
+function hex(value: string | undefined) {
+  if (!value) return undefined;
+  const v = value.trim();
+  let m = /^#([0-9a-f]{6})$/i.exec(v);
+  if (m) return m[1]!.toUpperCase();
+  m = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(v);
+  if (m) return `${m[1]}${m[1]}${m[2]}${m[2]}${m[3]}${m[3]}`.toUpperCase();
+  const rgb = /^rgba?\((\d+),\s*(\d+),\s*(\d+)/i.exec(v);
+  if (rgb)
+    return rgb
+      .slice(1, 4)
+      .map((n) => Number(n).toString(16).padStart(2, "0"))
+      .join("")
+      .toUpperCase();
+  return undefined;
+}
+
+function richPara(block: RichBlock) {
+  const runs = block.runs
+    .map((r) =>
+      r.text === "\n"
+        ? "<w:r><w:br/></w:r>"
+        : run(r.text, {
+            bold: r.bold ?? false,
+            italic: r.italic ?? false,
+            underline: r.underline,
+            strike: r.strike,
+            color: hex(r.color),
+            highlight: hex(r.highlight),
+            font: r.font,
+            ...(r.sizePt ? { size: Math.round(r.sizePt * 2) } : {}),
+          }),
+    )
+    .join("");
+  const align = block.align === "justify" ? "both" : (block.align ?? "both");
+  if (block.tag === "h3" || block.tag === "h4") {
+    return para(runs.replace(/<w:rPr>/g, "<w:rPr><w:i/>"), {
+      align: block.align ? align : "left",
+      before: 160,
+      after: 80,
+      keepNext: true,
+    });
+  }
+  if (block.tag === "li") {
+    const left = 360 + (block.depth ?? 0) * 288;
+    return para(run(block.ordered ? `${block.index}. ` : "• ") + runs, {
+      align: block.align ? align : "left",
+      after: 40,
+      extra: `<w:ind w:left="${left}" w:hanging="216"/>`,
+    });
+  }
+  if (block.tag === "quote") {
+    return para(runs, { align, after: 80, extra: '<w:ind w:left="360"/>' });
+  }
+  return para(runs, { align, indent: 288 });
 }

@@ -22,9 +22,45 @@ export interface PaperTopic {
 }
 
 const STOP_WORDS = new Set([
-  "the","a","an","and","or","of","for","with","using","based","system","project","to","in","on",
-  "by","from","that","this","it","is","are","be","as","at","into","via","new","study","approach",
-  "application","applications","model","models","build","building","create","web","app",
+  "the",
+  "a",
+  "an",
+  "and",
+  "or",
+  "of",
+  "for",
+  "with",
+  "using",
+  "based",
+  "system",
+  "project",
+  "to",
+  "in",
+  "on",
+  "by",
+  "from",
+  "that",
+  "this",
+  "it",
+  "is",
+  "are",
+  "be",
+  "as",
+  "at",
+  "into",
+  "via",
+  "new",
+  "study",
+  "approach",
+  "application",
+  "applications",
+  "model",
+  "models",
+  "build",
+  "building",
+  "create",
+  "web",
+  "app",
 ]);
 
 const normalise = (value: string) =>
@@ -74,20 +110,95 @@ interface OpenAlexWork {
   open_access?: { is_oa?: boolean; oa_url?: string | null } | null;
 }
 
-async function openAlex(query: string, perPage: number): Promise<OpenAlexWork[]> {
-  const endpoint = `https://api.openalex.org/works?search=${encodeURIComponent(
-    query,
-  )}&per_page=${perPage}&mailto=support@projecthelper.app`;
+async function fetchJson(url: string): Promise<unknown | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000);
   try {
-    const response = await fetch(endpoint, {
-      headers: { Accept: "application/json", "User-Agent": "ProjectHelper/1.0" },
+    const response = await fetch(url, {
+      headers: {
+        Accept: "application/json",
+        "User-Agent": "GetProjectHelper/1.0 (https://getprojecthelper.com)",
+      },
+      signal: controller.signal,
     });
-    if (!response.ok) return [];
-    const body = (await response.json()) as { results?: unknown };
-    return Array.isArray(body.results) ? (body.results as OpenAlexWork[]) : [];
-  } catch {
-    return [];
+    if (!response.ok) {
+      console.error("Paper index request failed", response.status, new URL(url).host);
+      return null;
+    }
+    return await response.json();
+  } catch (error) {
+    console.error("Paper index request failed", new URL(url).host, error);
+    return null;
+  } finally {
+    clearTimeout(timer);
   }
+}
+
+async function openAlexOnly(query: string, perPage: number): Promise<OpenAlexWork[]> {
+  const body = (await fetchJson(
+    `https://api.openalex.org/works?search=${encodeURIComponent(query)}&per_page=${perPage}`,
+  )) as { results?: unknown } | null;
+  return Array.isArray(body?.results) ? (body.results as OpenAlexWork[]) : [];
+}
+
+interface CrossrefItem {
+  DOI?: string;
+  URL?: string;
+  title?: string[];
+  abstract?: string;
+  subject?: string[];
+  author?: { given?: string; family?: string; name?: string }[];
+  issued?: { "date-parts"?: (number | null)[][] };
+  "container-title"?: string[];
+  "is-referenced-by-count"?: number;
+  link?: { URL?: string; "content-type"?: string }[];
+}
+
+/** Backup index: Crossref works search, mapped to the same shape as OpenAlex results. */
+async function crossref(query: string, rows: number): Promise<OpenAlexWork[]> {
+  const body = (await fetchJson(
+    `https://api.crossref.org/works?query.bibliographic=${encodeURIComponent(query)}&rows=${rows}&filter=type:journal-article,type:proceedings-article`,
+  )) as { message?: { items?: CrossrefItem[] } } | null;
+  return (body?.message?.items ?? [])
+    .filter((item) => item.title?.[0] && item.DOI)
+    .map((item) => {
+      const words = (item.abstract ?? "")
+        .replace(/<[^>]+>/g, " ")
+        .split(/\s+/)
+        .filter(Boolean);
+      const pdf = item.link?.find((l) => l["content-type"] === "application/pdf")?.URL ?? null;
+      return {
+        display_name: item.title![0]!.replace(/<[^>]+>/g, "").trim(),
+        doi: `https://doi.org/${item.DOI}`,
+        publication_year: item.issued?.["date-parts"]?.[0]?.[0] ?? null,
+        cited_by_count: item["is-referenced-by-count"] ?? 0,
+        authorships: (item.author ?? []).map((a) => ({
+          author: {
+            display_name: a.family ? [a.given, a.family].filter(Boolean).join(" ") : (a.name ?? ""),
+          },
+        })),
+        keywords: (item.subject ?? []).map((sub) => ({ display_name: sub })),
+        abstract_inverted_index: words.length
+          ? words.reduce<Record<string, number[]>>((acc, w, i) => {
+              (acc[w] ??= []).push(i);
+              return acc;
+            }, {})
+          : null,
+        primary_location: {
+          landing_page_url: item.URL ?? null,
+          pdf_url: null,
+          source: { display_name: item["container-title"]?.[0] ?? null },
+        },
+        best_oa_location: pdf ? { pdf_url: pdf, landing_page_url: null } : null,
+      } satisfies OpenAlexWork;
+    });
+}
+
+/** Searches OpenAlex, and Crossref when OpenAlex is unavailable or finds nothing. */
+async function openAlex(query: string, perPage: number): Promise<OpenAlexWork[]> {
+  const primary = await openAlexOnly(query, perPage);
+  if (primary.length) return primary;
+  return crossref(query, perPage);
 }
 
 async function lookup(title: string): Promise<OpenAlexWork | null> {
@@ -150,7 +261,11 @@ function toPaper(work: OpenAlexWork, base: Partial<VerifiablePaper>): Verifiable
   const title = work.display_name ?? work.title ?? base.title ?? "";
   if (!title) return null;
   const abstract = abstractText(work);
-  const summary = abstract.match(/[^.!?]+[.!?]?/g)?.slice(0, 2).join(" ").trim();
+  const summary = abstract
+    .match(/[^.!?]+[.!?]?/g)
+    ?.slice(0, 2)
+    .join(" ")
+    .trim();
 
   return {
     title,
@@ -223,4 +338,3 @@ export async function verifyPapers(
   }
   return out;
 }
-

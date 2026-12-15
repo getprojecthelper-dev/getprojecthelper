@@ -3,6 +3,12 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { generateJson, obj, str, strArray } from "@/lib/ai.server";
+import { referenceStyle, settleLatex, storedReferences, type DocReference } from "@/lib/references";
+import {
+  findVerifiedReferences,
+  minimumReferences,
+  settleCitations,
+} from "@/lib/references.server";
 import { authorSchema, projectSource, sectionSchema } from "@/lib/document-source";
 import {
   DOC_TYPES,
@@ -23,6 +29,8 @@ export interface DocAuthor {
 export interface DocSection {
   heading: string;
   body: string;
+  /** Formatted content from the document editor; body stays its plain text. */
+  html?: string;
 }
 
 export interface GeneratedDocument {
@@ -128,6 +136,27 @@ export const generateDocument = createServerFn({ method: "POST" })
     const targetWords = data.pageCount * wordsPerPage(data.orientation);
     const pageLine = `${data.pageCount} page${data.pageCount === 1 ? "" : "s"} on ${paper.label} ${data.orientation} paper (about ${targetWords} words in total)`;
 
+    // References are found and checked before writing, so the model can only cite real works.
+    const wantedRefs = minimumReferences(data.docType, data.pageCount);
+    const sources = await findVerifiedReferences({
+      title: data.title,
+      keywords: data.keywords,
+      want: Math.min(30, wantedRefs * 2),
+    });
+    if (sources.length < 3) {
+      throw new Error(
+        "We couldn't find enough published sources for this topic to cite. Add a few keywords that describe the research area (for example: customer churn, machine learning) and try again.",
+      );
+    }
+    const minRefs = Math.min(wantedRefs, sources.length);
+    const style = referenceStyle(data.format);
+    const sourceList = sources
+      .map(
+        (ref) =>
+          `[${ref.n}] ${ref.authors.slice(0, 3).join(", ")}${ref.authors.length > 3 ? " et al." : ""} (${ref.year ?? "n.d."}). ${ref.title}. ${ref.venue}`,
+      )
+      .join("\n");
+
     const result = await generateJson<{
       title: string;
       sections: DocSection[];
@@ -141,8 +170,9 @@ Rules:
 - RELEVANCE IS MANDATORY: every section must be about the student's actual project below — its problem, domain, tech stack, implementation steps, requirements, tests and results. Never write about a generic or different topic, and never invent results that contradict the data. If data is missing, extrapolate conservatively from what IS there and keep it on-topic.
 - LENGTH IS MANDATORY: the finished document must fill ${pageLine}. Scale the number of sections and the depth of each one to fit that length; a 1-page document is a tight summary, a long one goes into full detail.
 - Write full, publishable prose (not bullet fragments).
+- REFERENCES ARE MANDATORY: cite ONLY the numbered VERIFIED SOURCES given in the input, as [n] in the text (e.g. "[3]" or "[2, 5]"). Cite at least ${minRefs} different sources, each where it genuinely supports the sentence. Never cite, name or invent any other paper, author, statistic source or URL. Do NOT write a References or Bibliography section yourself; it is added automatically from the verified list.
 - Sections must follow the conventions of a ${data.docTypeLabel} in this template.
-- The "latex" field must be a COMPLETE, compile-ready LaTeX document for Overleaf using the correct document class and preamble for ${data.formatLabel}, including title, authors with affiliations, abstract, all sections, and a bibliography (thebibliography environment with the references used). Set the page with \\usepackage[${paper.latex}${data.orientation === "landscape" ? ",landscape" : ""}]{geometry} unless the document class already fixes the paper size. Escape LaTeX special characters properly.`,
+- The "latex" field must be a COMPLETE, compile-ready LaTeX document for Overleaf using the correct document class and preamble for ${data.formatLabel}, including title, authors with affiliations, abstract and all sections. Cite sources with \\cite{refN} where N is the verified source number, and end with an empty \\begin{thebibliography}{99}\\end{thebibliography} placeholder; it is filled automatically. Set the page with \\usepackage[${paper.latex}${data.orientation === "landscape" ? ",landscape" : ""}]{geometry} unless the document class already fixes the paper size. Escape LaTeX special characters properly.`,
       input: `Document type: ${data.docTypeLabel}
 Template/format: ${data.formatLabel}
 Working title: ${data.title}
@@ -151,6 +181,9 @@ Target length: ${pageLine}
 Target venue: ${data.venue || "not specified"}
 Author-supplied keywords: ${data.keywords || "none — propose your own"}
 Extra instructions from the student: ${data.notes || "none"}
+
+=== VERIFIED SOURCES (the only works you may cite) ===
+${sourceList}
 
 === PRIMARY PROJECT ===
 ${primary}
@@ -167,6 +200,18 @@ Return the polished document.`,
         latex: str,
       }),
     });
+
+    const written = result.sections.filter(
+      (sec) =>
+        !/^\s*(?:[ivx\d]+[.)]\s*)?(references?|bibliography|works cited)\s*$/i.test(sec.heading),
+    );
+    const settled = settleCitations(
+      written.map((sec) => sec.body),
+      sources,
+      minRefs,
+    );
+    const sections = written.map((sec, i) => ({ ...sec, body: settled.texts[i] ?? sec.body }));
+    const latex = settleLatex(result.latex, settled.map, settled.references, style);
 
     const { data: row, error } = await context.supabase
       .from("documents")
@@ -186,9 +231,10 @@ Return the polished document.`,
           page_count: String(data.pageCount),
           paper_size: data.paperSize,
           orientation: data.orientation,
+          references: JSON.stringify(settled.references),
         },
-        sections: result.sections as unknown as never,
-        latex: result.latex,
+        sections: sections as unknown as never,
+        latex,
         status: "ready",
       })
       .select("*")
@@ -272,6 +318,7 @@ export const reviseDocument = createServerFn({ method: "POST" })
     const reviseTypeLabel = reviseType?.label ?? "document";
     const reviseFormatLabel =
       reviseType?.formats.find((f) => f.id === current.format)?.label ?? "selected";
+    const currentRefs: DocReference[] = storedReferences(current.meta);
     const result = await generateJson<{ title: string; sections: DocSection[]; latex: string }>({
       usage: { userId: context.userId, projectId: current.project_id, feature: "revise_document" },
       name: "revised_document",
@@ -279,6 +326,7 @@ export const reviseDocument = createServerFn({ method: "POST" })
 Rules:
 - Apply the student's requested change faithfully; leave everything else intact.
 - Keep the document strictly relevant to the student's real project data below — never drift to a different topic and never invent results that contradict it.
+- Citations: keep the existing [n] citations and cite ONLY the numbered sources listed under CURRENT REFERENCES; never add, name or invent any other source, and never write a References section yourself. In LaTeX cite with \\cite{refN}.
 - Return the COMPLETE document (all sections, not just the edited one) and a COMPLETE compile-ready LaTeX source matching the same document class.`,
       input: `Requested change: ${data.instructions}
 ${data.sectionHeading ? `Focus section: ${data.sectionHeading}` : "Focus: whole document"}
@@ -286,6 +334,9 @@ ${data.sectionHeading ? `Focus section: ${data.sectionHeading}` : "Focus: whole 
 === CURRENT DOCUMENT ===
 Title: ${current.title}
 ${current.sections.map((s) => `## ${s.heading}\n${s.body}`).join("\n\n")}
+
+=== CURRENT REFERENCES (the only works you may cite) ===
+${currentRefs.map((ref) => `[${ref.n}] ${ref.title} (${ref.year ?? "n.d."})`).join("\n") || "none"}
 
 === CURRENT LATEX ===
 ${(current.latex ?? "").slice(0, 20000)}
@@ -302,8 +353,7 @@ ${source ? `=== PROJECT DATA (source of truth) ===\n${source}` : ""}`,
       .from("documents")
       .update({
         title: result.title || current.title,
-        sections: result.sections as unknown as never,
-        latex: result.latex,
+        ...revisedWithReferences(result, currentRefs, current),
         updated_at: new Date().toISOString(),
       })
       .eq("id", data.id)
@@ -381,3 +431,39 @@ ${source ? `=== STUDENT'S PROJECT DATA ===\n${source}` : "No project data availa
       .eq("id", data.id);
     return analysis;
   });
+
+/** Keeps a revision's citations pointing at the document's checked references. */
+function revisedWithReferences(
+  result: { sections: DocSection[]; latex: string },
+  refs: DocReference[],
+  current: GeneratedDocument,
+) {
+  if (!refs.length) {
+    return { sections: result.sections as unknown as never, latex: result.latex };
+  }
+  const written = result.sections.filter(
+    (sec) =>
+      !/^\s*(?:[ivx\d]+[.)]\s*)?(references?|bibliography|works cited)\s*$/i.test(sec.heading),
+  );
+  const settled = settleCitations(
+    written.map((sec) => sec.body),
+    refs,
+    refs.length,
+  );
+  return {
+    sections: written.map((sec, i) => ({
+      ...sec,
+      body: settled.texts[i] ?? sec.body,
+    })) as unknown as never,
+    latex: settleLatex(
+      result.latex,
+      settled.map,
+      settled.references,
+      referenceStyle(current.format),
+    ),
+    meta: {
+      ...(current.meta ?? {}),
+      references: JSON.stringify(settled.references),
+    } as unknown as never,
+  };
+}

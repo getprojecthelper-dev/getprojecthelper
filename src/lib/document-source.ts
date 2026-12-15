@@ -11,6 +11,7 @@ export const authorSchema = z.object({
 export const sectionSchema = z.object({
   heading: z.string().trim().min(1).max(200),
   body: z.string().max(40000).default(""),
+  html: z.string().max(200000).optional(),
 });
 
 /** Compact snapshot of one project used as source material for the writer. */

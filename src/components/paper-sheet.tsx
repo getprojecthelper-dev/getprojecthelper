@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import type { DocAuthor, DocSection } from "@/lib/documents.functions";
+import { RichBlockView } from "@/components/rich-block";
 import { paperLayout, type PaperBlock } from "@/lib/paper-layout";
 
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
@@ -28,6 +29,22 @@ function Block({ block }: { block: PaperBlock }) {
     );
   }
   if (block.kind === "heading") return <h3 className="paper-heading">{block.text}</h3>;
+  if (block.kind === "rich") return <RichBlockView block={block.block} />;
+  if (block.kind === "reference") {
+    return (
+      <p
+        style={{
+          fontSize: "8pt",
+          textAlign: "left",
+          margin: "0 0 3pt",
+          paddingLeft: "0.25in",
+          textIndent: "-0.25in",
+        }}
+      >
+        {block.text}
+      </p>
+    );
+  }
   if (block.kind === "subheading") return <h4 className="paper-subheading">{block.text}</h4>;
   return (
     <p style={{ textIndent: block.continued ? 0 : "0.2in", margin: "0 0 4pt" }}>{block.text}</p>
@@ -70,6 +87,7 @@ export function PaperSheet({
   authors,
   keywords,
   sections,
+  references = [],
   paperWidth = "8.5in",
   paperHeight = "11in",
   twoColumn = true,
@@ -78,13 +96,19 @@ export function PaperSheet({
   authors: DocAuthor[];
   keywords?: string | undefined;
   sections: DocSection[];
+  /** Formatted, checked reference entries shown under "References". */
+  references?: string[];
   /** Page width, e.g. "210mm" for A4 portrait. */
   paperWidth?: string;
   /** Page height, e.g. "297mm" for A4 portrait. */
   paperHeight?: string;
   twoColumn?: boolean;
 }) {
-  const { blocks } = useMemo(() => paperLayout(sections, keywords), [sections, keywords]);
+  const referenceKey = references.join("\n");
+  const { blocks } = useMemo(
+    () => paperLayout(sections, keywords, referenceKey ? referenceKey.split("\n") : []),
+    [sections, keywords, referenceKey],
+  );
   const pageW = toPx(paperWidth);
   const pageH = toPx(paperHeight);
   const contentW = pageW - PAD_X * 2;

@@ -5,9 +5,11 @@ import brandMark from "@/assets/mentor-mark.png";
 import { PublicFeedbackForm } from "@/components/public-feedback-form";
 import { PublicPage, publicPages } from "@/components/public-page";
 
+const BASE_URL = "https://www.getprojecthelper.com";
+
 const feedbackPages = {
   contact: { title: "Contact us", description: "Have a question or need help? Send us a message and our team will review it.", kind: "contact" as const },
-  "report-an-issue": { title: "Report an issue", description: "Tell us about a bug, security concern or problem using Project Helper.", kind: "issue" as const },
+  "report-an-issue": { title: "Report an issue", description: "Tell us about a bug, security concern or problem using GetProjectHelper.", kind: "issue" as const },
   "grievance-redressal": { title: "Grievance redressal", description: "Submit a grievance for our team to review.", kind: "grievance" as const },
 };
 
@@ -17,13 +19,18 @@ export const Route = createFileRoute("/$page")({
   },
   head: ({ params }) => {
     const page = feedbackPages[params.page as keyof typeof feedbackPages] ?? publicPages[params.page];
-    const title = `${page?.title ?? "Support"} — Project Helper`;
-    const description = page?.description ?? "Get help with Project Helper.";
+    const title = `${page?.title ?? "Support"} | GetProjectHelper`;
+    const description = page?.description ?? "Get help with GetProjectHelper.";
     return { meta: [
       { title }, { name: "description", content: description },
       { property: "og:title", content: title }, { property: "og:description", content: description },
-      { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
-    ] };
+      { property: "og:type", content: "website" },
+      { property: "og:url", content: `${BASE_URL}/${params.page}` },
+      { property: "og:site_name", content: "GetProjectHelper" },
+      { name: "twitter:card", content: "summary" },
+      { name: "twitter:title", content: title },
+      { name: "twitter:description", content: description },
+    ], links: [{ rel: "canonical", href: `${BASE_URL}/${params.page}` }] };
   },
   component: PublicRoute,
 });

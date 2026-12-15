@@ -5,21 +5,25 @@ import { LegalPage } from "@/components/legal-page";
 export const Route = createFileRoute("/refund-policy")({
   head: () => ({
     meta: [
-      { title: "Refund Policy | Project Helper" },
-      { name: "description", content: "The 30-day refund policy for Project Helper purchases from Sizcon Studios." },
-      { property: "og:title", content: "Project Helper Refund Policy" },
-      { property: "og:description", content: "The 30-day refund policy for Project Helper purchases from Sizcon Studios." },
+      { title: "Refund Policy | GetProjectHelper" },
+      { name: "description", content: "Learn how to request a refund for GetProjectHelper credit packs and ready-made project purchases." },
+      { property: "og:title", content: "GetProjectHelper Refund Policy" },
+      { property: "og:description", content: "How to request a refund for GetProjectHelper credit packs and ready-made project purchases." },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://www.getprojecthelper.com/refund-policy" },
+      { property: "og:site_name", content: "GetProjectHelper" },
       { name: "twitter:card", content: "summary" },
+      { name: "twitter:title", content: "GetProjectHelper Refund Policy" },
+      { name: "twitter:description", content: "How to request a refund for GetProjectHelper credit packs and ready-made project purchases." },
     ],
-    links: [{ rel: "canonical", href: "https://getprojecthelper.com/refund-policy" }],
+    links: [{ rel: "canonical", href: "https://www.getprojecthelper.com/refund-policy" }],
   }),
   component: RefundPolicyPage,
 });
 
 function RefundPolicyPage() {
   return (
-    <LegalPage title="Refund Policy" description="A straightforward 30-day refund policy for purchases made through Project Helper.">
+      <LegalPage title="Refund Policy" description="A straightforward 30-day refund policy for purchases made through GetProjectHelper.">
       <section>
         <h2>30-day money-back guarantee</h2>
         <p>Sizcon Studios offers a 30-day money-back guarantee. If you are not satisfied with a credit pack or project purchase, you may request a full refund within 30 days of the order date.</p>

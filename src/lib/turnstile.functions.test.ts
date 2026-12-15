@@ -22,6 +22,9 @@ vi.mock("@tanstack/react-start/server", () => ({
 vi.mock("./turnstile.server", () => ({
   verifyTurnstileToken: verify,
   turnstileHostname: () => "www.getprojecthelper.com",
+  isLocalTurnstileTestHost: () => false,
+  LOCAL_TURNSTILE_TEST_SECRET_KEY: "test-secret",
+  LOCAL_TURNSTILE_TEST_SITE_KEY: "test-site-key",
 }));
 vi.mock("@supabase/supabase-js", () => ({ createClient }));
 import { submitVerifiedAuth } from "./turnstile.functions";

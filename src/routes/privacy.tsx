@@ -5,14 +5,18 @@ import { LegalPage } from "@/components/legal-page";
 export const Route = createFileRoute("/privacy")({
   head: () => ({
     meta: [
-      { title: "Privacy Notice | Project Helper" },
+      { title: "Privacy Notice | GetProjectHelper" },
       { name: "description", content: "How GetProjectHelper collects, uses, protects and shares personal data." },
-      { property: "og:title", content: "Project Helper Privacy Notice" },
+      { property: "og:title", content: "GetProjectHelper Privacy Notice" },
       { property: "og:description", content: "How GetProjectHelper collects, uses, protects and shares personal data." },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://www.getprojecthelper.com/privacy" },
+      { property: "og:site_name", content: "GetProjectHelper" },
       { name: "twitter:card", content: "summary" },
+      { name: "twitter:title", content: "GetProjectHelper Privacy Notice" },
+      { name: "twitter:description", content: "How GetProjectHelper collects, uses, protects and shares personal data." },
     ],
-    links: [{ rel: "canonical", href: "https://getprojecthelper.com/privacy" }],
+    links: [{ rel: "canonical", href: "https://www.getprojecthelper.com/privacy" }],
   }),
   component: PrivacyPage,
 });

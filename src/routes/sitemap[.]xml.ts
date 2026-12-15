@@ -2,35 +2,24 @@ import { createFileRoute } from "@tanstack/react-router";
 import type {} from "@tanstack/react-start";
 
 const BASE_URL = "https://www.getprojecthelper.com";
-
-interface SitemapEntry {
-  path: string;
-  changefreq?: "always" | "hourly" | "daily" | "weekly" | "monthly" | "yearly" | "never";
-  priority?: string;
-}
+const INDEXABLE_PATHS = [
+  "/",
+  "/how-it-works",
+  "/pricing",
+  "/about-us",
+  "/help-center",
+  "/contact",
+  "/privacy",
+  "/terms",
+  "/refund-policy",
+] as const;
 
 export const Route = createFileRoute("/sitemap.xml")({
   server: {
     handlers: {
       GET: async () => {
-        const entries: SitemapEntry[] = [
-          { path: "/", changefreq: "weekly", priority: "1.0" },
-          { path: "/pricing", changefreq: "monthly", priority: "0.8" },
-          { path: "/terms", changefreq: "yearly", priority: "0.3" },
-          { path: "/refund-policy", changefreq: "yearly", priority: "0.3" },
-          { path: "/privacy", changefreq: "yearly", priority: "0.3" },
-        ];
-
-        const urls = entries.map((e) =>
-          [
-            `  <url>`,
-            `    <loc>${BASE_URL}${e.path}</loc>`,
-            e.changefreq ? `    <changefreq>${e.changefreq}</changefreq>` : null,
-            e.priority ? `    <priority>${e.priority}</priority>` : null,
-            `  </url>`,
-          ]
-            .filter(Boolean)
-            .join("\n"),
+        const urls = INDEXABLE_PATHS.map(
+          (path) => `  <url>\n    <loc>${BASE_URL}${path}</loc>\n  </url>`,
         );
 
         const xml = [

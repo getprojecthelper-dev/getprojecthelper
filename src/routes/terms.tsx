@@ -5,24 +5,28 @@ import { LegalPage } from "@/components/legal-page";
 export const Route = createFileRoute("/terms")({
   head: () => ({
     meta: [
-      { title: "Terms and Conditions | Project Helper" },
-      { name: "description", content: "Terms governing your use of Project Helper, provided by Sizcon Studios." },
-      { property: "og:title", content: "Project Helper Terms and Conditions" },
-      { property: "og:description", content: "Terms governing your use of Project Helper, provided by Sizcon Studios." },
+      { title: "Terms of Service | GetProjectHelper" },
+      { name: "description", content: "Read the terms for using GetProjectHelper, its AI project workspace, ready-made project catalog and payment services." },
+      { property: "og:title", content: "GetProjectHelper Terms of Service" },
+      { property: "og:description", content: "Terms for using the GetProjectHelper project workspace, catalog and payment services." },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://www.getprojecthelper.com/terms" },
+      { property: "og:site_name", content: "GetProjectHelper" },
       { name: "twitter:card", content: "summary" },
+      { name: "twitter:title", content: "GetProjectHelper Terms of Service" },
+      { name: "twitter:description", content: "Terms for using the GetProjectHelper project workspace, catalog and payment services." },
     ],
-    links: [{ rel: "canonical", href: "https://getprojecthelper.com/terms" }],
+    links: [{ rel: "canonical", href: "https://www.getprojecthelper.com/terms" }],
   }),
   component: TermsPage,
 });
 
 function TermsPage() {
   return (
-    <LegalPage title="Terms and Conditions" description="These terms govern your use of Project Helper and purchases made through the service.">
+      <LegalPage title="Terms and Conditions" description="These terms govern your use of GetProjectHelper and purchases made through the service.">
       <section>
         <h2>1. Who we are and acceptance</h2>
-        <p>Project Helper is provided by <strong>Sizcon Studios</strong>, based in India (“we”, “us” or “our”). You contract with Sizcon Studios when you use the service. By creating an account, continuing to use Project Helper, or making a purchase, you agree to these terms. If you use the service for an organisation, you confirm that you have authority to bind it.</p>
+          <p>GetProjectHelper is provided by <strong>Sizcon Studios</strong>, based in India ("we", "us" or "our"). You contract with Sizcon Studios when you use the service. By creating an account, continuing to use GetProjectHelper, or making a purchase, you agree to these terms. If you use the service for an organisation, you confirm that you have authority to bind it.</p>
       </section>
       <section>
         <h2>2. The service and your licence</h2>

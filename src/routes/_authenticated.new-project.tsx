@@ -43,6 +43,8 @@ import { DOMAINS } from "@/lib/project-domain";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/new-project")({
+  validateSearch: (search: Record<string, unknown>): { idea?: string } =>
+    typeof search["idea"] === "string" ? { idea: search["idea"].slice(0, 600) } : {},
   head: () => ({
     meta: [
       { title: "Start a project — Project Helper" },
@@ -131,6 +133,7 @@ const marketBar = (score: number) =>
   score >= 80 ? "bg-success" : score >= 60 ? "bg-warning" : "bg-muted-foreground/50";
 
 function NewProject() {
+  const initialIdea = Route.useSearch().idea;
   const navigate = useNavigate();
   const suggest = withMeter("suggest_projects", useServerFn(suggestProjects));
   const datasetSearch = withMeter("find_datasets", useServerFn(findDatasets));
@@ -140,7 +143,7 @@ function NewProject() {
   const [step, setStep] = useState(0);
   const [mode, setMode] = useState<"idea" | "suggest" | "job">("idea");
   const [difficulty, setDifficulty] = useState<Difficulty>("intermediate");
-  const [idea, setIdea] = useState("");
+  const [idea, setIdea] = useState(initialIdea ?? "");
   const [jobDescription, setJobDescription] = useState("");
   const [skills, setSkills] = useState("");
   const [domain, setDomain] = useState("data_science");

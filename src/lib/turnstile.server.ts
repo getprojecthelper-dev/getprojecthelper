@@ -4,6 +4,13 @@ const frontendHosts = new Set([
   "id-preview--340a8cfe-0ebb-47c8-8fe1-b3be45e9420d.lovable.app",
 ]);
 
+export const LOCAL_TURNSTILE_TEST_SITE_KEY = "1x00000000000000000000AA";
+export const LOCAL_TURNSTILE_TEST_SECRET_KEY = "1x0000000000000000000000000000000AA";
+
+export function isLocalTurnstileTestHost(hostname: string) {
+  return import.meta.env.DEV && (hostname === "localhost" || hostname === "127.0.0.1");
+}
+
 export function turnstileHostname(requestUrl: string) {
   const hostname = new URL(requestUrl).hostname;
   if (frontendHosts.has(hostname) || hostname === "localhost" || hostname === "127.0.0.1") return hostname;
@@ -13,7 +20,13 @@ export function turnstileHostname(requestUrl: string) {
 /** Redeem once, inside the handler that performs the protected operation. */
 export async function verifyTurnstileToken(
   token: string | undefined,
-  options: { secret: string | undefined; action: string; hostname: string; ip?: string | null },
+  options: {
+    secret: string | undefined;
+    action: string;
+    hostname: string;
+    ip?: string | null;
+    allowLocalTestResponse?: boolean;
+  },
 ) {
   if (!options.secret) throw new Error("Human verification is not configured.");
   if (!token || token.length > 2048) throw new Error("Please complete the human verification.");
@@ -28,6 +41,12 @@ export async function verifyTurnstileToken(
     });
     if (!response.ok) throw new Error("Verification service unavailable");
     const result = await response.json() as { success?: boolean; action?: string; hostname?: string };
+    const localTestResponse =
+      options.allowLocalTestResponse === true &&
+      token === "XXXX.DUMMY.TOKEN.XXXX" &&
+      result.hostname === "example.com" &&
+      result.action === undefined;
+    if (result.success === true && localTestResponse) return;
     if (result.success !== true || result.action !== options.action || result.hostname !== options.hostname) {
       throw new Error("Invalid verification");
     }

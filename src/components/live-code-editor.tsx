@@ -9,23 +9,28 @@ import {
   FileText,
   Folder,
   FolderOpen,
+  Check,
   Loader2,
   NotebookPen,
+  TriangleAlert,
   Save,
   Terminal,
   X,
 } from "lucide-react";
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { loadProjectWorkspace, saveWorkspaceFile } from "@/lib/project-workspace.functions";
+import { checkCode, type CodeCheck } from "@/lib/code-checks";
 import {
+  notebookToPython,
   PROJECT_DOWNLOAD_FOLDER,
   workspaceKey,
   workspaceTree,
   type WorkspaceTreeNode,
 } from "@/lib/project-workspace";
 import { cn } from "@/lib/utils";
+import "@/components/live-code-editor-replay.css";
 
 const Monaco = lazy(() => import("@/components/workspace-monaco"));
 export function LiveCodeEditor({
@@ -81,6 +86,80 @@ export function LiveCodeEditor({
   const active = entries.find((e) => e.path === selected && e.type === "file");
   const content = active ? (drafts[active.path] ?? active.content) : "";
   const dirty = active ? content !== active.content : false;
+
+  /* ---------------- Build replay: open each written file and type it out --------------- */
+  const snapshot = useRef<Map<string, string> | null>(null);
+  const [replay, setReplay] = useState<{
+    files: { path: string; text: string; checks: CodeCheck[] }[];
+    index: number;
+    typed: number;
+  } | null>(null);
+
+  // Remember the files as they were when a build starts.
+  useEffect(() => {
+    if (generating && !snapshot.current) {
+      snapshot.current = new Map(
+        entries.filter((e) => e.type === "file").map((e) => [e.path, e.content ?? ""]),
+      );
+    }
+  }, [generating, entries]);
+
+  // When the build lands, queue every new or changed file for the typing replay.
+  useEffect(() => {
+    const before = snapshot.current;
+    if (generating || !before) return;
+    const changed = entries
+      .filter(
+        (e) => e.type === "file" && (e.content ?? "").trim() && before.get(e.path) !== e.content,
+      )
+      .filter((e) => !e.path.endsWith(".gitkeep"));
+    if (!changed.length) return;
+    snapshot.current = null;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      open(changed[0]!.path);
+      return;
+    }
+    const files = changed.slice(0, 8).map((e) => {
+      const text = e.path.endsWith(".ipynb")
+        ? notebookToPython(e.content ?? "")
+        : (e.content ?? "");
+      return { path: e.path, text, checks: checkCode(e.path, text) };
+    });
+    open(files[0]!.path);
+    setReplay({ files, index: 0, typed: 0 });
+  }, [generating, entries]);
+
+  // Type the current file; then pause briefly and open the next one.
+  useEffect(() => {
+    if (!replay) return;
+    const file = replay.files[replay.index];
+    if (!file) {
+      setReplay(null);
+      return;
+    }
+    const total = file.text.length;
+    if (replay.typed >= total) {
+      const next = window.setTimeout(() => {
+        const following = replay.files[replay.index + 1];
+        if (following) open(following.path);
+        setReplay((r) => (r ? { ...r, index: r.index + 1, typed: 0 } : r));
+      }, 900);
+      return () => window.clearTimeout(next);
+    }
+    const duration = Math.min(7000, Math.max(1600, total * 6));
+    const step = Math.max(2, Math.ceil(total / (duration / 35)));
+    const timer = window.setTimeout(() => {
+      setReplay((r) => (r ? { ...r, typed: Math.min(total, r.typed + step) } : r));
+    }, 35);
+    return () => window.clearTimeout(timer);
+  }, [replay]);
+
+  const playing = replay ? replay.files[replay.index] : undefined;
+  const playingHere = Boolean(playing && active && playing.path === active.path);
+  const progress = playing ? (playing.text.length ? replay!.typed / playing.text.length : 1) : 0;
+  const shownChecks = playing
+    ? playing.checks.slice(0, Math.floor(progress * (playing.checks.length + 0.999)))
+    : [];
   const downloadProject = async () => {
     const files = entries.filter((entry) => entry.type === "file");
     if (!files.length) {
@@ -292,6 +371,32 @@ export function LiveCodeEditor({
           <p className="live-code-editor__path h-8 shrink-0 truncate border-b px-4 py-2 font-mono text-[11px]">
             {active?.path ?? ""}
           </p>
+          {playing ? (
+            <div className="live-code-editor__replay" role="status" aria-live="polite">
+              <span className="live-code-editor__replay-step">
+                {progress < 1 ? "Writing" : "Checked"} file {replay!.index + 1} of{" "}
+                {replay!.files.length}
+              </span>
+              <span className="live-code-editor__replay-bar" aria-hidden="true">
+                <i style={{ width: `${Math.round(progress * 100)}%` }} />
+              </span>
+              <ul className="live-code-editor__replay-checks" aria-label="Checks">
+                {shownChecks.map((c) => (
+                  <li key={c.label} className={c.ok ? "is-ok" : "is-warn"} title={c.detail}>
+                    {c.ok ? <Check aria-hidden="true" /> : <TriangleAlert aria-hidden="true" />}
+                    {c.label}
+                  </li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                className="live-code-editor__replay-skip"
+                onClick={() => setReplay(null)}
+              >
+                Skip
+              </button>
+            </div>
+          ) : null}
           <div
             className="live-code-editor__code relative min-h-[20rem] min-w-0 flex-1"
             data-workspace-active-path={active?.path ?? ""}
@@ -312,6 +417,7 @@ export function LiveCodeEditor({
                   path={`${projectId}/${active.path}`}
                   content={content}
                   readOnly={!workspace.data?.canEdit}
+                  displayText={playingHere ? playing!.text.slice(0, replay!.typed) : undefined}
                   onChange={(value) => setDrafts((old) => ({ ...old, [active.path]: value }))}
                 />
               </Suspense>

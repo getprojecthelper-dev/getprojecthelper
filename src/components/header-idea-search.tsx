@@ -65,13 +65,21 @@ export function HeaderIdeaSearch({ signedIn }: { signedIn: boolean }) {
     return () => document.removeEventListener("pointerdown", close);
   }, []);
 
+  // A picked idea is already a concrete project, so it goes straight to the
+  // research step of project setup instead of asking for an idea again.
   const choose = (idea: IdeaSuggestion) => {
     setOpen(false);
-    const text = `${idea.title}: ${idea.summary}`;
-    if (signedIn) void navigate({ to: "/new-project", search: { idea: text } });
+    const pick = JSON.stringify({
+      title: idea.title,
+      summary: idea.summary,
+      stack: idea.stack,
+      level: idea.level,
+      domain: idea.domain,
+    });
+    if (signedIn) void navigate({ to: "/new-project", search: { pick } });
     else {
       try {
-        window.sessionStorage.setItem("gph:pending-idea", text);
+        window.sessionStorage.setItem("gph:pending-pick", pick);
       } catch {
         /* storage unavailable */
       }

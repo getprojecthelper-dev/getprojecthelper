@@ -7,6 +7,8 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 type Tok = [kind: "kw" | "fn" | "str" | "num" | "com" | "tx", text: string];
 
 type LiveIdea = {
+  /** Domain shown in the dropdown above the preview. */
+  domain: string;
   label: string;
   idea: string;
   repo: string;
@@ -17,6 +19,7 @@ type LiveIdea = {
 
 const IDEAS: LiveIdea[] = [
   {
+    domain: "Operations & supply chain",
     label: "Supply chain risk simulation",
     idea: "multi-echelon supply chain risk simulation and disruption planning",
     repo: "supply-chain-risk",
@@ -41,6 +44,7 @@ const IDEAS: LiveIdea[] = [
     ],
   },
   {
+    domain: "AI & language models",
     label: "Retrieval evaluation platform",
     idea: "build a retrieval-augmented generation evaluation platform with source attribution",
     repo: "retrieval-evaluation",
@@ -66,6 +70,7 @@ const IDEAS: LiveIdea[] = [
     ],
   },
   {
+    domain: "Data analytics",
     label: "Demand forecasting",
     idea: "probabilistic demand forecasting with inventory optimization",
     repo: "demand-inventory",
@@ -91,6 +96,7 @@ const IDEAS: LiveIdea[] = [
     ],
   },
   {
+    domain: "Energy & sustainability",
     label: "Energy grid forecasting",
     idea: "energy grid load forecasting with renewable generation and storage optimization",
     repo: "grid-load-storage",
@@ -186,6 +192,8 @@ export function HomepageLiveBuild({ signedIn }: { signedIn: boolean }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const reduced = useRef(false);
   const elapsed = useRef(0);
+  // Once a visitor picks a domain, stop rotating to other projects.
+  const pinned = useRef(false);
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -203,7 +211,7 @@ export function HomepageLiveBuild({ signedIn }: { signedIn: boolean }) {
       elapsed.current += TICK;
       if (elapsed.current >= LOOP) {
         elapsed.current = 0;
-        setIdea((index) => (index + 1) % IDEAS.length);
+        if (!pinned.current) setIdea((index) => (index + 1) % IDEAS.length);
       }
       setT(elapsed.current);
     }, TICK);
@@ -221,7 +229,9 @@ export function HomepageLiveBuild({ signedIn }: { signedIn: boolean }) {
 
   const typed = demo.idea.slice(0, Math.floor(span(t, 200, 1900) * demo.idea.length));
   const planDone = Math.floor(span(t, ENDS[0]!, ENDS[1]! - 300) * (demo.plan.length + 0.99));
-  const code: Tok[][] = demo.code ? demo.code.map((line): Tok[] => [["tx", line]]) : codeFor(demo.repo);
+  const code: Tok[][] = demo.code
+    ? demo.code.map((line): Tok[] => [["tx", line]])
+    : codeFor(demo.repo);
   const totalChars = code.reduce(
     (n, line) => n + line.reduce((m, [, text]) => m + text.length, 0),
     0,
@@ -237,17 +247,31 @@ export function HomepageLiveBuild({ signedIn }: { signedIn: boolean }) {
 
       <div className="live-build__glass">
         <div className="live-build__top">
-          <div className="live-build__heading">
-            <span className="live-build__window-icon" aria-hidden="true"><i /><i /><i /></span>
-            <div><p>Project workspace</p><span>Interactive preview</span></div>
-          </div>
           <span className="live-build__clock" aria-label={`Build time ${clock}`}>
             {clock}
           </span>
         </div>
 
         <div className="live-build__selector">
-          <span>Project preview</span>
+          <label className="live-build__domain">
+            <span className="sr-only">Domain</span>
+            <select
+              value={idea}
+              aria-label="Choose a domain"
+              onChange={(e) => {
+                pinned.current = true;
+                elapsed.current = 0;
+                setT(reduced.current ? LOOP - 100 : 0);
+                setIdea(Number(e.target.value));
+              }}
+            >
+              {IDEAS.map((item, i) => (
+                <option key={item.domain} value={i}>
+                  {item.domain}
+                </option>
+              ))}
+            </select>
+          </label>
           <strong>{demo.label}</strong>
         </div>
 
@@ -291,7 +315,7 @@ export function HomepageLiveBuild({ signedIn }: { signedIn: boolean }) {
                     key={row}
                     className={i < planDone ? "is-done" : i === planDone ? "is-current" : undefined}
                   >
-                    <span>{i < planDone ? <Check className="size-3" strokeWidth={3} /> : "�"}</span>
+                    <span>{i < planDone ? <Check className="size-3" strokeWidth={3} /> : "·"}</span>
                     {row}
                   </li>
                 ))}
@@ -301,7 +325,9 @@ export function HomepageLiveBuild({ signedIn }: { signedIn: boolean }) {
 
           {scene === 2 && (
             <div className="live-build__scene" key="code">
-              <p className="live-build__kicker live-build__mono">{demo.repo}/{demo.file ?? "src/train.py"}</p>
+              <p className="live-build__kicker live-build__mono">
+                {demo.repo}/{demo.file ?? "src/train.py"}
+              </p>
               <pre className="live-build__code">
                 {code.map((line, i) => (
                   <span key={i} className="live-build__line">
@@ -337,7 +363,7 @@ export function HomepageLiveBuild({ signedIn }: { signedIn: boolean }) {
                         />
                       </span>
                       <span className="live-build__pct">
-                        {g >= 1 ? "V" : g > 0 ? `${Math.round(g * 100)}%` : ""}
+                        {g >= 1 ? "✓" : g > 0 ? `${Math.round(g * 100)}%` : ""}
                       </span>
                     </li>
                   );

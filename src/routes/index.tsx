@@ -1,4 +1,5 @@
 import { HomepageRoadmap } from "@/components/homepage-roadmap";
+import { HeaderIdeaSearch } from "@/components/header-idea-search";
 import { HomepageLiveBuild } from "@/components/homepage-live-build";
 import { HomepageProjectPreview, type ProjectKind } from "@/components/homepage-project-preview";
 import brandMark from "@/assets/mentor-mark.png";
@@ -537,6 +538,7 @@ function Header({
             Pricing
           </Link>
         </nav>
+        <HeaderIdeaSearch signedIn={signedIn} />
         <div className="landing-header__actions hidden items-center gap-5 sm:flex">
           {!signedIn && (
             <Link

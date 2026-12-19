@@ -1,6 +1,7 @@
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
+  ArrowLeft,
   ArrowRight,
   BookOpen,
   Check,
@@ -14,7 +15,7 @@ import {
   TrendingUp,
   Trophy,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { withMeter } from "@/components/credit-meter";
@@ -144,6 +145,20 @@ function NewProject() {
   const [mode, setMode] = useState<"idea" | "suggest" | "job">("idea");
   const [difficulty, setDifficulty] = useState<Difficulty>("intermediate");
   const [idea, setIdea] = useState(initialIdea ?? "");
+
+  // An idea picked from the homepage search before signing up waits in session storage.
+  useEffect(() => {
+    if (initialIdea) return;
+    try {
+      const pending = window.sessionStorage.getItem("gph:pending-idea");
+      if (pending) {
+        window.sessionStorage.removeItem("gph:pending-idea");
+        setIdea((current) => current || pending.slice(0, 600));
+      }
+    } catch {
+      /* storage unavailable */
+    }
+  }, [initialIdea]);
   const [jobDescription, setJobDescription] = useState("");
   const [skills, setSkills] = useState("");
   const [domain, setDomain] = useState("data_science");
@@ -156,7 +171,9 @@ function NewProject() {
   const [selectedPapers, setSelectedPapers] = useState<ResearchPaper[]>([]);
   const [paperPage, setPaperPage] = useState(0);
 
-  const [datasets, setDatasets] = useState<DatasetOption[] | null>(null);
+  const [datasetPages, setDatasetPages] = useState<Record<number, DatasetOption[]>>({});
+  const [datasetPage, setDatasetPage] = useState(1);
+  const datasets: DatasetOption[] | null = datasetPages[datasetPage] ?? null;
   const [dataset, setDataset] = useState<DatasetOption | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -211,6 +228,9 @@ function NewProject() {
     setPapers(null);
     setSelectedPapers([]);
     setPaperPage(0);
+    setDatasetPages({});
+    setDatasetPage(1);
+    setDataset(null);
   };
 
   const runPaperSearch = async () => {
@@ -243,16 +263,36 @@ function NewProject() {
       return;
     }
     setStep(3);
-    if (datasets) return;
+    if (datasetPages[1]) return;
+    await loadDatasetPage(1);
+  };
+
+  /** Loads a page of checked datasets once; earlier pages stay as they were. */
+  const loadDatasetPage = async (target: number) => {
+    if (!chosen) return;
+    if (datasetPages[target]) {
+      setDatasetPage(target);
+      return;
+    }
     setBusy(true);
     try {
+      const shown = Object.values(datasetPages).flat();
       const found = await datasetSearch({
-        data: { title: chosen.title, description: chosen.description, domain },
+        data: {
+          title: chosen.title,
+          description: chosen.description,
+          domain,
+          page: target,
+          exclude: shown.map((d) => d.url),
+          excludeNames: shown.map((d) => d.name),
+        },
       });
-      setDatasets(found);
+      setDatasetPages((prev) => ({ ...prev, [target]: found }));
+      setDatasetPage(target);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Couldn't find datasets.");
-      setDatasets([]);
+      setDatasetPages((prev) => ({ ...prev, [target]: [] }));
+      setDatasetPage(target);
     } finally {
       setBusy(false);
     }
@@ -323,7 +363,9 @@ function NewProject() {
         {step === 0 ? (
           <div className="workspace-builder__form panel">
             <div className="workspace-builder__form-intro">
-              <span>STEP 01 <span aria-hidden="true">/</span> PROJECT BRIEF</span>
+              <span>
+                STEP 01 <span aria-hidden="true">/</span> PROJECT BRIEF
+              </span>
               <h2>Where should we start?</h2>
               <p>Choose a starting point. You can shape the details in the next step.</p>
             </div>
@@ -361,9 +403,18 @@ function NewProject() {
                     {option.id === "idea" ? (
                       <span className="workspace-builder__idea-card-image" />
                     ) : option.id === "suggest" ? (
-                      <span className="mode-art__idea-grid"><i /><i /><i /><i /></span>
+                      <span className="mode-art__idea-grid">
+                        <i />
+                        <i />
+                        <i />
+                        <i />
+                      </span>
                     ) : (
-                      <span className="mode-art__document"><i /><i /><i /></span>
+                      <span className="mode-art__document">
+                        <i />
+                        <i />
+                        <i />
+                      </span>
                     )}
                   </span>
                   <span className="workspace-builder__mode-copy">
@@ -440,21 +491,16 @@ function NewProject() {
                   />
                   <div className="workspace-builder__examples" aria-label="Example project ideas">
                     <span>START WITH</span>
-                    {[
-                      "Predict customer churn",
-                      "Track campus events",
-                      "Analyse energy use",
-                    ].map((example) => (
-                      <button key={example} type="button" onClick={() => setIdea(example)}>
-                        {example}
-                      </button>
-                    ))}
+                    {["Predict customer churn", "Track campus events", "Analyse energy use"].map(
+                      (example) => (
+                        <button key={example} type="button" onClick={() => setIdea(example)}>
+                          {example}
+                        </button>
+                      ),
+                    )}
                   </div>
                 </div>
-                <aside
-                  className="workspace-builder__idea-guide"
-                  aria-label="Project idea guidance"
-                >
+                <aside className="workspace-builder__idea-guide" aria-label="Project idea guidance">
                   <div className="workspace-builder__idea-graphic" aria-hidden="true">
                     <span className="workspace-builder__idea-ring" />
                     <span className="workspace-builder__idea-core" />
@@ -509,8 +555,8 @@ function NewProject() {
                   {domain === "cybersecurity"
                     ? "Build defensively; test only systems you own or are authorized to assess."
                     : needsDataset
-                    ? "Includes a dataset selection step."
-                    : "Goes straight to implementation."}
+                      ? "Includes a dataset selection step."
+                      : "Goes straight to implementation."}
                 </p>
               </section>
 
@@ -551,7 +597,9 @@ function NewProject() {
 
                   <section className="workspace-builder__config-card workspace-builder__skills-card">
                     <div className="workspace-builder__config-heading">
-                      <span>YOUR TOOLKIT <span className="is-optional">OPTIONAL</span></span>
+                      <span>
+                        YOUR TOOLKIT <span className="is-optional">OPTIONAL</span>
+                      </span>
                       <Label htmlFor="skills">What do you already know?</Label>
                     </div>
                     <Textarea
@@ -755,6 +803,45 @@ function NewProject() {
                 </div>
               ) : null}
             </div>
+
+            <nav
+              aria-label="Suggestion pages"
+              className="flex flex-wrap items-center justify-center gap-2 pt-2"
+            >
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={busy || page === 1}
+                onClick={() => void loadPage(page - 1)}
+              >
+                <ArrowLeft className="h-4 w-4" /> Previous
+              </Button>
+              {Object.keys(pages)
+                .map(Number)
+                .sort((a, b) => a - b)
+                .map((n) => (
+                  <Button
+                    key={n}
+                    size="sm"
+                    variant={n === page ? "default" : "outline"}
+                    aria-current={n === page ? "page" : undefined}
+                    disabled={busy}
+                    onClick={() => void loadPage(n)}
+                    className="min-w-9"
+                  >
+                    {n}
+                  </Button>
+                ))}
+              <Button
+                size="sm"
+                disabled={busy || page >= 20}
+                onClick={() => void loadPage(page + 1)}
+              >
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                {pages[page + 1] ? "Next page" : "Show 4 new ideas"}
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            </nav>
           </div>
         ) : null}
 
@@ -914,7 +1001,9 @@ function NewProject() {
                 <Database className="h-4 w-4 text-primary" /> Select a dataset for {chosen.title}
               </h2>
               <p className="text-sm text-muted-foreground">
-                Sourced from public dataset repositories. Choose the one you'll work with.
+                Found in public catalogues (Hugging Face, Zenodo, Data.gov, OpenML), and every link
+                was checked to make sure the dataset is still online. Choose the one you'll work
+                with.
               </p>
             </div>
 
@@ -964,6 +1053,54 @@ function NewProject() {
                 </div>
               </button>
             ))}
+
+            {!busy && datasets && datasets.length === 0 ? (
+              <div className="panel p-6 text-sm text-muted-foreground">
+                {datasetPage === 1
+                  ? "Sorry, we couldn't find a live dataset for this project right now."
+                  : "No more datasets found for this project. Go back to an earlier page to choose one."}
+              </div>
+            ) : null}
+
+            <nav
+              aria-label="Dataset pages"
+              className="flex flex-wrap items-center justify-center gap-2"
+            >
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={busy || datasetPage === 1}
+                onClick={() => void loadDatasetPage(datasetPage - 1)}
+              >
+                <ArrowLeft className="h-4 w-4" /> Previous
+              </Button>
+              {Object.keys(datasetPages)
+                .map(Number)
+                .sort((a, b) => a - b)
+                .map((n) => (
+                  <Button
+                    key={n}
+                    size="sm"
+                    variant={n === datasetPage ? "default" : "outline"}
+                    aria-current={n === datasetPage ? "page" : undefined}
+                    disabled={busy}
+                    onClick={() => void loadDatasetPage(n)}
+                    className="min-w-9"
+                  >
+                    {n}
+                  </Button>
+                ))}
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy || datasetPage >= 20 || (datasets !== null && datasets.length === 0)}
+                onClick={() => void loadDatasetPage(datasetPage + 1)}
+              >
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                {datasetPages[datasetPage + 1] ? "Next page" : "More datasets"}
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            </nav>
 
             <div className="flex justify-between">
               <Button variant="ghost" onClick={() => setStep(2)}>
@@ -1054,4 +1191,3 @@ function Row({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
-

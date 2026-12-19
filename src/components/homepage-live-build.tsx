@@ -7,6 +7,8 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 type Tok = [kind: "kw" | "fn" | "str" | "num" | "com" | "tx", text: string];
 
 type LiveIdea = {
+  /** Domain shown in the dropdown above the preview. */
+  domain: string;
   label: string;
   idea: string;
   repo: string;
@@ -17,73 +19,58 @@ type LiveIdea = {
 
 const IDEAS: LiveIdea[] = [
   {
-    label: "Churn predictor",
-    idea: "churn predictor with a dashboard",
-    repo: "churn-predictor",
-    plan: [
-      "Predict which telecom customers will cancel next month",
-      "Telco Customer Churn, 7,043 rows, 21 columns",
-      "3 papers on churn prediction with tree models",
-      "data/ notebooks/ src/ app/ docs/",
-      "14 files: cleaning, training, Streamlit dashboard",
-      "Synopsis, report, paper, literature review, README",
-      "Pushed to github.com/you/churn-predictor",
-    ],
-  },
-  {
-    label: "Fake news detector",
-    idea: "fake news detector with a dashboard",
-    repo: "fake-news-nlp",
-    plan: [
-      "Flag news articles likely to be false",
-      "LIAR, 12,836 labelled statements",
-      "3 papers on fake news detection with NLP",
-      "data/ notebooks/ src/ api/ docs/",
-      "11 files: text cleaning, TF-IDF model, Flask API",
-      "Synopsis, report, paper, literature review, README",
-      "Pushed to github.com/you/fake-news-nlp",
-    ],
-  },
-  {
-    label: "Resume screener",
-    idea: "resume screener with a dashboard",
-    repo: "resume-screener",
-    plan: [
-      "Rank resumes against a job description",
-      "Resume and job description pairs from your upload",
-      "2 papers on resume matching with embeddings",
-      "data/ src/ web/ docs/",
-      "12 files: parsing, scoring, React results page",
-      "README, project report, portfolio write-up",
-      "Pushed to github.com/you/resume-screener",
-    ],
-  },
-  {
-    label: "Habit tracker app",
-    idea: "habit tracker app with streaks and a dashboard",
-    repo: "habit-tracker",
-    file: "src/components/HabitList.tsx",
+    domain: "Operations & supply chain",
+    label: "Supply chain risk simulation",
+    idea: "multi-echelon supply chain risk simulation and disruption planning",
+    repo: "supply-chain-risk",
+    file: "src/simulation/scenarios.py",
     code: [
-      'import { useState } from "react";',
+      "import numpy as np",
       "",
-      "export function HabitList({ initialHabits }) {",
-      "  const [habits, setHabits] = useState(initialHabits);",
-      "  const toggle = (id) => setHabits((items) =>",
-      "    items.map((h) => h.id === id ? { ...h, done: !h.done } : h)",
-      "  );",
-      "  // Render the habit list and completion controls",
+      "rng = np.random.default_rng(42)",
+      "delays = rng.lognormal(mean=1.0, sigma=0.4, size=1000)",
+      "arrival = shipment_dates[:, None] + delays",
+      "shortfalls = np.maximum(demand - available_stock, 0)",
+      "risk = np.mean(shortfalls > 0, axis=0)",
     ],
     plan: [
-      "Define habits, schedules and completion records",
-      "Plan the tracker and dashboard screens",
-      "Add local storage for completion history",
-      "Create habit entry and editing forms",
-      "Calculate streaks and weekly progress",
-      "Write the README and usage guide",
+      "Map suppliers, warehouses and retail demand",
+      "Prepare shipment and inventory history",
+      "Model uncertain lead times and disruptions",
+      "Simulate inventory shortfalls across scenarios",
+      "Compare mitigation and safety stock policies",
+      "Document risk metrics and assumptions",
       "Prepare the project for GitHub",
     ],
   },
   {
+    domain: "AI & language models",
+    label: "Retrieval evaluation platform",
+    idea: "build a retrieval-augmented generation evaluation platform with source attribution",
+    repo: "retrieval-evaluation",
+    file: "src/evaluation/metrics.py",
+    code: [
+      "def recall_at_k(retrieved, relevant, k):",
+      "    if not relevant:",
+      "        return 0.0",
+      "    hits = set(retrieved[:k]) & set(relevant)",
+      "    return len(hits) / len(set(relevant))",
+      "",
+      "scores = [recall_at_k(r, g, 5) for r, g in queries]",
+      "mean_recall = sum(scores) / len(scores)",
+    ],
+    plan: [
+      "Define retrieval quality and citation metrics",
+      "Prepare documents and labelled query sets",
+      "Index document chunks and embeddings",
+      "Compare retrieval and reranking strategies",
+      "Build an evaluation dashboard",
+      "Document results and limitations",
+      "Prepare the project for GitHub",
+    ],
+  },
+  {
+    domain: "Data analytics",
     label: "Demand forecasting",
     idea: "probabilistic demand forecasting with inventory optimization",
     repo: "demand-inventory",
@@ -109,6 +96,7 @@ const IDEAS: LiveIdea[] = [
     ],
   },
   {
+    domain: "Energy & sustainability",
     label: "Energy grid forecasting",
     idea: "energy grid load forecasting with renewable generation and storage optimization",
     repo: "grid-load-storage",
@@ -203,6 +191,9 @@ export function HomepageLiveBuild({ signedIn }: { signedIn: boolean }) {
   const [idea, setIdea] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
   const reduced = useRef(false);
+  const elapsed = useRef(0);
+  // Once a visitor picks a domain, stop rotating to other projects.
+  const pinned = useRef(false);
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -217,18 +208,18 @@ export function HomepageLiveBuild({ signedIn }: { signedIn: boolean }) {
     if (rootRef.current) observer.observe(rootRef.current);
     const timer = window.setInterval(() => {
       if (!visible || document.hidden) return;
-      setT((value) => (value + TICK) % LOOP);
+      elapsed.current += TICK;
+      if (elapsed.current >= LOOP) {
+        elapsed.current = 0;
+        if (!pinned.current) setIdea((index) => (index + 1) % IDEAS.length);
+      }
+      setT(elapsed.current);
     }, TICK);
     return () => {
       window.clearInterval(timer);
       observer.disconnect();
     };
   }, []);
-
-  const restart = (next: number) => {
-    setIdea(next);
-    setT(reduced.current ? LOOP - 100 : 0);
-  };
 
   const demo = IDEAS[idea]!;
   const scene = ENDS.findIndex((end) => t < end);
@@ -238,7 +229,9 @@ export function HomepageLiveBuild({ signedIn }: { signedIn: boolean }) {
 
   const typed = demo.idea.slice(0, Math.floor(span(t, 200, 1900) * demo.idea.length));
   const planDone = Math.floor(span(t, ENDS[0]!, ENDS[1]! - 300) * (demo.plan.length + 0.99));
-  const code: Tok[][] = demo.code ? demo.code.map((line): Tok[] => [["tx", line]]) : codeFor(demo.repo);
+  const code: Tok[][] = demo.code
+    ? demo.code.map((line): Tok[] => [["tx", line]])
+    : codeFor(demo.repo);
   const totalChars = code.reduce(
     (n, line) => n + line.reduce((m, [, text]) => m + text.length, 0),
     0,
@@ -254,21 +247,33 @@ export function HomepageLiveBuild({ signedIn }: { signedIn: boolean }) {
 
       <div className="live-build__glass">
         <div className="live-build__top">
-          <div className="live-build__heading">
-            <span className="live-build__window-icon" aria-hidden="true"><i /><i /><i /></span>
-            <div><p>Project workspace</p><span>Interactive preview</span></div>
-          </div>
           <span className="live-build__clock" aria-label={`Build time ${clock}`}>
             {clock}
           </span>
         </div>
 
-        <label className="live-build__selector">
-          <span>Try an example</span>
-          <select value={idea} onChange={(event) => restart(Number(event.target.value))}>
-            {IDEAS.map((item, i) => <option key={item.repo} value={i}>{item.label}</option>)}
-          </select>
-        </label>
+        <div className="live-build__selector">
+          <label className="live-build__domain">
+            <span className="sr-only">Domain</span>
+            <select
+              value={idea}
+              aria-label="Choose a domain"
+              onChange={(e) => {
+                pinned.current = true;
+                elapsed.current = 0;
+                setT(reduced.current ? LOOP - 100 : 0);
+                setIdea(Number(e.target.value));
+              }}
+            >
+              {IDEAS.map((item, i) => (
+                <option key={item.domain} value={i}>
+                  {item.domain}
+                </option>
+              ))}
+            </select>
+          </label>
+          <strong>{demo.label}</strong>
+        </div>
 
         <ol className="live-build__steps" aria-hidden="true">
           {STEPS.map((step, i) => (
@@ -320,7 +325,9 @@ export function HomepageLiveBuild({ signedIn }: { signedIn: boolean }) {
 
           {scene === 2 && (
             <div className="live-build__scene" key="code">
-              <p className="live-build__kicker live-build__mono">{demo.repo}/{demo.file ?? "src/train.py"}</p>
+              <p className="live-build__kicker live-build__mono">
+                {demo.repo}/{demo.file ?? "src/train.py"}
+              </p>
               <pre className="live-build__code">
                 {code.map((line, i) => (
                   <span key={i} className="live-build__line">
@@ -397,7 +404,10 @@ export function HomepageLiveBuild({ signedIn }: { signedIn: boolean }) {
             type="button"
             className="live-build__replay"
             aria-label="Replay the project preview"
-            onClick={() => restart(idea)}
+            onClick={() => {
+              elapsed.current = 0;
+              setT(reduced.current ? LOOP - 100 : 0);
+            }}
           >
             <RotateCcw className="size-4" />
           </button>

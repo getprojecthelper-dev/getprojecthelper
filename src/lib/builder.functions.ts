@@ -97,6 +97,28 @@ export const isDataDomain = (domain: string) => DATA_DOMAINS.includes(domain);
 /* 1. Suggest related projects (paginated)                             */
 /* ------------------------------------------------------------------ */
 
+const titleWords = (t: string) =>
+  new Set(
+    t
+      .toLowerCase()
+      .replace(/[^a-z0-9 ]+/g, " ")
+      .split(" ")
+      .filter(
+        (w) =>
+          w.length > 2 && !["and", "the", "for", "with", "using", "based", "system"].includes(w),
+      ),
+  );
+
+/** True when two project titles share most of their meaningful words. */
+function similarTitle(a: string, b: string) {
+  const wa = titleWords(a);
+  const wb = titleWords(b);
+  if (!wa.size || !wb.size) return a.trim().toLowerCase() === b.trim().toLowerCase();
+  let common = 0;
+  for (const w of wa) if (wb.has(w)) common += 1;
+  return common / Math.min(wa.size, wb.size) >= 0.6;
+}
+
 export const suggestProjects = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
@@ -149,7 +171,7 @@ Also rate each project's MARKET POTENTIAL as a hiring-manager would, judging it 
 - market_score: integer 0-100. Be discriminating — the four projects must have clearly different scores, and at least one should stand out as the strongest. Reserve 85+ for projects that map directly to in-demand roles and modern practice; give 40-60 to generic or dated ideas.
 - market_reason: ONE short sentence (max 22 words) explaining the score in terms of current demand, hiring signals or industry standards. Be concrete, no hype.
 - market_signals: 2-4 very short tags naming the trend or standard it rides (e.g. "AI copilots", "Cloud-native", "Data governance", "Agile delivery", "PMP-aligned"). No dates, no invented statistics.`,
-      input: `Idea: ${data.idea || "(none given — suggest strong projects for the domain)"}\nDomain: ${data.domain}\n${data.skills ? `Student's skills: ${data.skills}\n` : ""}${data.jobDescription ? `Job description to target:\n"""\n${data.jobDescription}\n"""\n` : ""}Requested difficulty: ${wanted}\nSuggestion page: ${data.page}\nAlready shown (do not repeat): ${data.exclude.join(", ") || "none"}\n\nReturn exactly 4 distinct project ideas${data.difficulty ? ` that are all ${data.difficulty} difficulty` : ""}.`,
+      input: `Idea: ${data.idea || "(none given — suggest strong projects for the domain)"}\nDomain: ${data.domain}\n${data.skills ? `Student's skills: ${data.skills}\n` : ""}${data.jobDescription ? `Job description to target:\n"""\n${data.jobDescription}\n"""\n` : ""}Requested difficulty: ${wanted}\nSuggestion page: ${data.page}\nAlready shown (do not repeat): ${data.exclude.join(", ") || "none"}\n\nReturn exactly 6 distinct project ideas, each clearly different in problem and approach from every already-shown idea${data.difficulty ? ` that are all ${data.difficulty} difficulty` : ""}.`,
 
       schema: obj({
         projects: {
@@ -166,7 +188,14 @@ Also rate each project's MARKET POTENTIAL as a hiring-manager would, judging it 
         },
       }),
     });
-    return result.projects.slice(0, 4).map((p) => ({
+    // The model sometimes repeats earlier ideas; drop near-duplicates before showing 4.
+    const shown = [...data.exclude];
+    const fresh = result.projects.filter((p) => {
+      if (!p?.title || shown.some((t) => similarTitle(t, p.title))) return false;
+      shown.push(p.title);
+      return true;
+    });
+    return fresh.slice(0, 4).map((p) => ({
       ...p,
       market_score: Math.max(0, Math.min(100, Math.round(Number(p.market_score) || 0))),
       market_signals: (p.market_signals ?? []).slice(0, 4),
@@ -217,33 +246,64 @@ export const findDatasets = createServerFn({ method: "POST" })
         title: z.string().trim().min(2).max(200),
         description: z.string().trim().max(2000),
         domain: z.string().max(40),
+        page: z.number().int().min(1).max(20).default(1),
+        exclude: z.array(z.string().max(500)).max(120).default([]),
+        excludeNames: z.array(z.string().max(300)).max(120).default([]),
       })
       .parse(input),
   )
-  .handler(async ({ data, context }) => {
-    const result = await generateJson<{ datasets: DatasetOption[] }>({
-      usage: { userId: context.userId, feature: "find_datasets" },
-      name: "dataset_options",
-      instructions:
-        "You find real, publicly available datasets from sources such as Kaggle, UCI ML Repository, data.gov, HuggingFace Datasets, Zenodo, government and research portals. Only list datasets you are confident actually exist, with their canonical landing-page URL. Never invent URLs.",
-      input: `Project: ${data.title}\nDescription: ${data.description}\nDomain: ${data.domain}\n\nReturn 4-6 relevant dataset options across different sources, each with realistic size, format, what it is good for, what it is bad for, and a common mistake students make with it.`,
-      schema: obj({
-        datasets: {
-          type: "array",
-          items: obj({
-            name: str,
-            source: str,
-            url: str,
-            size: str,
-            format: str,
-            good_for: str,
-            bad_for: str,
-            common_mistakes: str,
-          }),
-        },
-      }),
+  .handler(async ({ data, context }): Promise<DatasetOption[]> => {
+    // Datasets come from real catalogue searches and each link is checked
+    // live; the model only writes the advice notes for datasets that exist.
+    const { findDatasetPage } = await import("@/lib/dataset-search.server");
+    const found = await findDatasetPage({
+      title: data.title,
+      description: data.description,
+      exclude: data.exclude,
+      excludeNames: data.excludeNames,
+      count: 4,
     });
-    return result.datasets;
+    if (!found.length) return [];
+
+    let notes: { good_for: string; bad_for: string; common_mistakes: string }[] = [];
+    try {
+      const result = await generateJson<{
+        notes: { good_for: string; bad_for: string; common_mistakes: string }[];
+      }>({
+        usage: { userId: context.userId, feature: "find_datasets" },
+        name: "dataset_notes",
+        instructions:
+          "For each dataset listed, in the same order, write one short sentence each: what it is good for in this project, what it is bad for or lacks, and a common mistake students make with this kind of data. Base this only on the name, source, size and description given; do not invent statistics.",
+        input: `Project: ${data.title}\nDescription: ${data.description}\n\nDatasets:\n${found
+          .map(
+            (d, i) =>
+              `${i + 1}. ${d.name} (${d.source}${d.size ? `, ${d.size}` : ""}) — ${d.description || "no description"}`,
+          )
+          .join("\n")}`,
+        schema: obj({
+          notes: {
+            type: "array",
+            items: obj({ good_for: str, bad_for: str, common_mistakes: str }),
+          },
+        }),
+      });
+      notes = result.notes ?? [];
+    } catch (error) {
+      console.error("dataset notes failed", error);
+    }
+
+    return found.map((d, i) => ({
+      name: d.name,
+      source: d.source,
+      url: d.url,
+      size: d.size || "Size on source page",
+      format: d.format || "See source page",
+      good_for:
+        notes[i]?.good_for || d.description.slice(0, 160) || "Check the source page for details.",
+      bad_for: notes[i]?.bad_for || "Check coverage and licence before relying on it.",
+      common_mistakes:
+        notes[i]?.common_mistakes || "Using it without checking missing values and label quality.",
+    }));
   });
 
 /* ------------------------------------------------------------------ */
@@ -815,4 +875,3 @@ export const fixSectionError = createServerFn({ method: "POST" })
     if (playbook.buildsCode) await syncProjectWorkspace(supabase, section.project_id);
     return fixed;
   });
-

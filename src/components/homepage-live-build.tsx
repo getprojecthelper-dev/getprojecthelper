@@ -385,7 +385,7 @@ export function HomepageLiveBuild({ signedIn }: { signedIn: boolean }) {
 
         <div className="live-build__totals">
           <span>
-            By hand <s>{Math.round(HOURS * work)} h</s>
+            Usually takes <s>{Math.round(HOURS * work)} h</s>
           </span>
           <span>
             With GetProjectHelper <strong>{Math.round(MINUTES * work)} min</strong>

@@ -633,6 +633,58 @@ async function loadContext(supabase: { from: (t: string) => any }, sectionId: st
   };
 }
 
+const nameWords = (text: string) =>
+  new Set(
+    text
+      .toLowerCase()
+      .replace(/\.[a-z]+$/, "")
+      .split(/[^a-z]+/)
+      .filter((w) => w.length > 2 && !["the", "and", "for", "with", "notebook"].includes(w)),
+  );
+
+/** Planned files whose names match this step's title best (empty ones first). */
+function stepTargets(title: string, files: { path: string; content: string | null }[]) {
+  const want = nameWords(title);
+  const scored = files
+    .filter((f) => /\.(ipynb|py|js|jsx|ts|tsx|sql|r)$/i.test(f.path))
+    .map((f) => {
+      const have = nameWords(f.path.split("/").pop() ?? "");
+      let hits = 0;
+      for (const w of have)
+        if ([...want].some((x) => x.startsWith(w.slice(0, 5)) || w.startsWith(x.slice(0, 5))))
+          hits += 1;
+      return { path: f.path, score: hits + ((f.content ?? "").trim() ? 0 : 0.5) };
+    })
+    .filter((f) => f.score >= 1)
+    .sort((a, b) => b.score - a.score);
+  return scored.slice(0, 2).map((f) => f.path);
+}
+
+/** Sends any invented path back to an existing planned file. */
+function pathRemapper(files: { path: string }[], targets: string[]) {
+  const known = new Set(files.map((f) => f.path));
+  return (raw: string) => {
+    const [path, ...rest] = raw.split(" — ");
+    const clean = (path ?? "").trim().replace(/^\.\//, "");
+    if (!files.length || known.has(clean) || clean === "terminal" || /(^|\/)\.env$/.test(clean))
+      return raw;
+    const ext = clean.split(".").pop();
+    const sameName = files.find((f) => f.path.split("/").pop() === clean.split("/").pop());
+    const target = sameName?.path ?? targets.find((t) => t.endsWith(`.${ext}`));
+    return target ? [target, ...rest].join(" — ") : raw;
+  };
+}
+
+/** Two drafts mapped to the same file keep the longer, more complete one. */
+function mergeByPath(files: { path: string; content: string }[]) {
+  const out = new Map<string, { path: string; content: string }>();
+  for (const f of files) {
+    const prev = out.get(f.path);
+    if (!prev || (f.content ?? "").length > (prev.content ?? "").length) out.set(f.path, f);
+  }
+  return [...out.values()];
+}
+
 export const generateSection = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ sectionId: z.string().uuid() }).parse(input))
@@ -734,6 +786,28 @@ export const generateSection = createServerFn({ method: "POST" })
           : "SELECTED CODE LEVEL: INTERMEDIATE. Use readable modular code with appropriate functions, validation and error handling. Introduce advanced concepts only when they clearly help this project.";
     const continuityAndVerification = `PROJECT CONTEXT AND VERIFICATION: The selected code level is ${codeLevel}. Use the project brief, roadmap, earlier sections, existing file contents, file paths, dependencies, dataset and selected stack as the source of truth. Before writing, identify dependencies on earlier work and continue existing files without renaming or discarding prior behavior. Keep names, APIs, inputs, outputs and assumptions consistent across steps. Plan the smallest complete change. After drafting, check imports, syntax, names, paths, dependency declarations, data flow, edge cases, and links to previous and next steps. Fix issues before returning. Do not claim code was executed unless it was actually run.`;
 
+    // Code steps write into the files the structure step already planned,
+    // never into new files with made-up names.
+    const existing =
+      isStructure || !playbook.buildsCode
+        ? []
+        : (
+            (
+              await supabase
+                .from("project_workspace_entries")
+                .select("path,content,type")
+                .eq("project_id", section.project_id)
+            ).data ?? []
+          ).filter((e) => e.type !== "directory");
+    const targets = stepTargets(section.title, existing);
+    const fileRule = existing.length
+      ? `\n\nEXISTING PROJECT FILES (already created; write ONLY into these exact paths and NEVER create a file with any other name, except .env when a secret is needed):\n${existing
+          .map(
+            (e) => `- ${e.path}${(e.content ?? "").trim() ? "" : " (empty, waiting for its step)"}`,
+          )
+          .join("\n")}${targets.length ? `\nTHIS STEP WRITES INTO: ${targets.join(", ")}` : ""}`
+      : "";
+
     const draft = await generateJson<SectionContent>({
       usage: { userId: context.userId, projectId: section.project_id, feature: "section_draft" },
       name: "section_content",
@@ -749,7 +823,7 @@ WRITE IT AS A REAL DOCUMENT in \`code\` using simple markdown so it reads like a
 
 Never mention terminals, command lines, repositories, code files or developer tools. EXPLANATION (REQUIRED, in three parts): \`explanation\` = 2-5 short bullets on WHAT WE DID, the first one saying in one plain sentence where this goes (which file, and whether it is a new file or added to an existing one); \`why\` = 2-4 short bullets on WHY WE DID IT; \`parameters\` = one entry per meaningful choice made in this deliverable (a date, duration, threshold, scale, owner role, format) with \`name\`, \`value\` and a one-sentence \`why\` — empty array only when there is genuinely nothing to justify. Insights: 2-4 warnings or common mistakes. business_connection: 1-2 sentences linking this deliverable to the project objective. \`walkthrough\` (REQUIRED): completed = 2-4 short bullets on what this deliverable just achieved; whats_next = 1-3 short bullets on what comes next; analogy = ONE short everyday analogy (max 2 sentences). Each block must also have \`example\` (one tiny concrete example, max 2 short sentences) and \`analogy\` (one short real-life comparison, max 2 short sentences).`,
 
-      input: `${brief}\n\n${playbook.buildsCode ? `${continuityAndVerification}\n` : ""}CURRENT SECTION ${section.position + 1}: ${section.title}\nQuestion: ${section.question ?? ""}\nObjective: ${section.objective ?? ""}`,
+      input: `${brief}\n\n${playbook.buildsCode ? `${continuityAndVerification}\n` : ""}CURRENT SECTION ${section.position + 1}: ${section.title}\nQuestion: ${section.question ?? ""}\nObjective: ${section.objective ?? ""}${fileRule}`,
       schema: sectionSchema,
     });
 
@@ -759,22 +833,28 @@ Never mention terminals, command lines, repositories, code files or developer to
       usage: { userId: context.userId, projectId: section.project_id, feature: "section_review" },
       name: "section_content",
       instructions: playbook.buildsCode
-        ? "You are a strict code reviewer AND a beginner-friendliness reviewer. Before returning anything, mentally RUN the draft line by line and verify the logic actually produces the intended result: check control flow and conditions, variable definition order, function signatures and argument order, imports, indentation/syntax validity, file paths, edge cases (empty input, missing file, division by zero) and that every variable used is defined earlier. Fix anything that would not run or would give a wrong result. Also review for undefined variables, wrong APIs, data leakage, and continuity breaks with the previous sections. Then SIMPLIFY: rewrite any clever, dense or over-engineered code into the simplest logic that still works efficiently, remove unnecessary abstractions, and rename unclear variables. Ensure the meaningful lines or small groups have inline comments written in the STUDENT'S OWN VOICE (first person, e.g. `# i filter out the empty rows here`) — rewrite any formal, instructional or third-person comments into that voice and add missing ones yourself. Then HUMANISE: make the final code look hand-written by a real developer — natural lowercase conversational comments, no mechanical comment-on-every-line, no decorative separators or banner blocks, no boilerplate docstring templates on trivial functions, no repeated formulaic phrasing, varied comment length, natural blank-line grouping, and short practical variable names. Strip anything that smells machine-generated while keeping the code correct and easy to follow. Ensure EVERY block has all three explanation parts filled: `explanation` (2-5 plain bullets on what we did), `why` (2-4 plain bullets on why we did it) and `parameters` (one entry per meaningful choice: name, value, and a one-line reason it was picked), and `walkthrough` is filled (completed, whats_next, analogy) with a simple everyday analogy. Enforce the SIMPLICITY CONTRACT: the final code must be beginner-readable WITHOUT losing logic — never delete validation, edge-case handling or real computation while simplifying; unpack dense one-liners into named steps and replace clever tricks with plain loops and if/else, keeping behaviour identical. Ensure each block's `explanation` contains one tiny concrete example with real values from this project, and that `analogy` is an everyday real-life comparison specific to this step. Ensure every block has a short `example` and a short `analogy` (max 2 sentences each; trim anything longer). Return the corrected, final version in the same shape, keeping everything already correct. Preserve COMPLETE actual content in files for every generated file, never blank it. For a structure step check that every tree file has meaningful starter contents, including valid notebook JSON. For other steps files must contain the complete updated files, not fragments. Keep terminal commands separate."
+        ? "You are a strict code reviewer AND a beginner-friendliness reviewer. Before returning anything, mentally RUN the draft line by line and verify the logic actually produces the intended result: check control flow and conditions, variable definition order, function signatures and argument order, imports, indentation/syntax validity, file paths, edge cases (empty input, missing file, division by zero) and that every variable used is defined earlier. Fix anything that would not run or would give a wrong result. Also review for undefined variables, wrong APIs, data leakage, and continuity breaks with the previous sections. Then SIMPLIFY: rewrite any clever, dense or over-engineered code into the simplest logic that still works efficiently, remove unnecessary abstractions, and rename unclear variables. Ensure the meaningful lines or small groups have inline comments written in the STUDENT'S OWN VOICE (first person, e.g. `# i filter out the empty rows here`) — rewrite any formal, instructional or third-person comments into that voice and add missing ones yourself. Then HUMANISE: make the final code look hand-written by a real developer — natural lowercase conversational comments, no mechanical comment-on-every-line, no decorative separators or banner blocks, no boilerplate docstring templates on trivial functions, no repeated formulaic phrasing, varied comment length, natural blank-line grouping, and short practical variable names. Strip anything that smells machine-generated while keeping the code correct and easy to follow. Ensure EVERY block has all three explanation parts filled: `explanation` (2-5 plain bullets on what we did), `why` (2-4 plain bullets on why we did it) and `parameters` (one entry per meaningful choice: name, value, and a one-line reason it was picked), and `walkthrough` is filled (completed, whats_next, analogy) with a simple everyday analogy. Enforce the SIMPLICITY CONTRACT: the final code must be beginner-readable WITHOUT losing logic — never delete validation, edge-case handling or real computation while simplifying; unpack dense one-liners into named steps and replace clever tricks with plain loops and if/else, keeping behaviour identical. Ensure each block's `explanation` contains one tiny concrete example with real values from this project, and that `analogy` is an everyday real-life comparison specific to this step. Ensure every block has a short `example` and a short `analogy` (max 2 sentences each; trim anything longer). Respect the CODE LEVEL in the brief: at the ESSENTIAL (easy) level, rewrite anything a first-year student could not follow (classes, decorators, comprehensions, lambdas, chained methods, advanced library features) into plain beginner code. Return the corrected, final version in the same shape, keeping everything already correct. Preserve COMPLETE actual content in files for every generated file, never blank it. For a structure step check that every tree file has meaningful starter contents, including valid notebook JSON. For other steps files must contain the complete updated files, not fragments. Keep terminal commands separate."
         : "You are a strict reviewer of professional project documents. Check the draft for vague or placeholder content, missing owners, dates, dependencies or numbers, unrealistic estimates, and breaks in continuity with the previous sections. Remove any programming code entirely and make every table concrete and specific to this project. MERGE INTO ONE PIECE: the result must contain EXACTLY ONE block holding the whole deliverable as one continuous document — if the draft split it into parts, stages or several blocks, join them in reading order into a single block, delete every 'Part 1 / Part 2 / continued' label and any instruction to create the same file more than once, and merge split tables back into one complete table with all rows together. The block `title` is the deliverable's own name with no numbering, and `file` is a plain office file name with no section or sheet suffix (e.g. 'Project Charter.docx', 'Risk Register.xlsx'). Keep the document formatted as markdown headings, paragraphs, bullets and pipe tables. Ensure the block has all three explanation parts filled: `explanation` (2-5 plain bullets on what we did), `why` (2-4 plain bullets on why we did it) and `parameters` (one entry per meaningful choice: name, value, and a one-line reason it was picked), and `walkthrough` is filled (completed, whats_next, analogy) — explanations stay in plain everyday language with one small concrete example, and the analogy is a real-life comparison specific to this deliverable.",
 
-      input: `${brief}\n\n${playbook.buildsCode ? `${continuityAndVerification}\n` : ""}CURRENT SECTION ${section.position + 1}: ${section.title}\nObjective: ${section.objective ?? ""}\n\nDRAFT TO REVIEW:\n${JSON.stringify(draft)}`,
+      input: `${brief}\n\n${playbook.buildsCode ? `${continuityAndVerification}\n` : ""}CURRENT SECTION ${section.position + 1}: ${section.title}\nObjective: ${section.objective ?? ""}${fileRule}\n\nDRAFT TO REVIEW:\n${JSON.stringify(draft)}`,
       schema: sectionSchema,
     });
 
+    const remap = pathRemapper(existing, targets);
+    for (const b of reviewed.blocks ?? []) if (b.file) b.file = remap(b.file);
+    const finalFiles = mergeByPath(
+      (reviewed.files?.length ? reviewed.files : (draft.files ?? [])).map((f) => ({
+        path: remap(f.path),
+        content: f.content,
+      })),
+    );
+    reviewed.files = finalFiles;
     const { error } = await supabase
       .from("build_sections")
       .update({
         code: joinBlocks(reviewed.blocks),
         blocks: JSON.parse(JSON.stringify(reviewed.blocks ?? [])),
-        files: (reviewed.files?.length ? reviewed.files : (draft.files ?? [])).map((f) => ({
-          path: f.path,
-          content: f.content,
-        })),
+        files: finalFiles,
         language: reviewed.language || (playbook.buildsCode ? "python" : "markdown"),
         explanation: (reviewed.blocks ?? []).flatMap((b) => b.explanation ?? []),
         insights: reviewed.insights,

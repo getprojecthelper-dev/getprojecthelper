@@ -1,0 +1,37 @@
+/* Jupyter-style cells for .ipynb files in the code editor. */
+.notebook-cells {
+  height: 100%;
+  overflow-y: auto;
+  padding: 0.9rem 1rem 2rem 0.25rem;
+  background: #fafbfc;
+}
+.notebook-cell {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  align-items: start;
+  margin-bottom: 0.75rem;
+}
+.notebook-cell__prompt {
+  padding-top: 0.55rem;
+  padding-right: 0.5rem;
+  text-align: right;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  color: #1a73e8;
+}
+.notebook-cell__box {
+  overflow: hidden;
+  border: 1px solid #dfe3ea;
+  border-left: 3px solid #b9c6dc;
+  border-radius: 6px;
+  background: #fff;
+}
+.notebook-cell:focus-within .notebook-cell__box {
+  border-color: #9bb8ea;
+  border-left-color: #1a73e8;
+  box-shadow: 0 0 0 3px rgb(26 115 232 / 0.08);
+}
+.notebook-cell.is-markdown .notebook-cell__box {
+  border-left-color: #e0e3e8;
+  background: #fbfbfc;
+}

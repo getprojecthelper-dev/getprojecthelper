@@ -661,7 +661,7 @@ function stepTargets(title: string, files: { path: string; content: string | nul
 }
 
 /** Sends any invented path back to an existing planned file. */
-function pathRemapper(files: { path: string }[], targets: string[]) {
+function pathRemapper(files: { path: string; content?: string | null }[], targets: string[]) {
   const known = new Set(files.map((f) => f.path));
   return (raw: string) => {
     const [path, ...rest] = raw.split(" — ");
@@ -670,9 +670,33 @@ function pathRemapper(files: { path: string }[], targets: string[]) {
       return raw;
     const ext = clean.split(".").pop();
     const sameName = files.find((f) => f.path.split("/").pop() === clean.split("/").pop());
-    const target = sameName?.path ?? targets.find((t) => t.endsWith(`.${ext}`));
+    const target =
+      sameName?.path ??
+      targets.find((t) => t.endsWith(`.${ext}`)) ??
+      // Last resort: the first planned file of the same kind that is still empty.
+      files
+        .filter((f) => f.path.endsWith(`.${ext}`) && !(f.content ?? "").trim())
+        .map((f) => f.path)
+        .sort()[0];
     return target ? [target, ...rest].join(" — ") : raw;
   };
+}
+
+/** Numbered notebooks become 01, 02, 03… in their planned order, with no gaps. */
+function renumberNotebooks(paths: string[]) {
+  const numbered = paths
+    .filter((p) => /(^|\/)\d+_[^/]+\.ipynb$/i.test(p))
+    .sort((a, b) => parseInt(a.split("/").pop()!, 10) - parseInt(b.split("/").pop()!, 10));
+  const width = numbered.length > 99 ? 3 : 2;
+  const out = new Map<string, string>();
+  numbered.forEach((p, i) => {
+    const next = p.replace(
+      /(^|\/)\d+_([^/]+)$/,
+      (_m, lead: string, rest: string) => `${lead}${String(i + 1).padStart(width, "0")}_${rest}`,
+    );
+    if (next !== p) out.set(p, next);
+  });
+  return out;
 }
 
 /** Two drafts mapped to the same file keep the longer, more complete one. */
@@ -764,12 +788,12 @@ export const generateSection = createServerFn({ method: "POST" })
     const isStructure = section.kind === "structure" && playbook.buildsCode;
     const dataProject = isDataDomain(String(domain ?? ""));
     const notebookRule = dataProject
-      ? ' NOTEBOOKS MATTER IN THIS PROJECT: put the exploration, analysis and every chart inside a Jupyter notebook. When a part belongs in a notebook, set `file` to the notebook path followed by the cell, in the form "<notebook path from the project structure> — cell: <n>" (use the real notebook names planned for this project), set `action` to "create" for the first cell of that notebook and "modify" afterwards, and keep each cell short enough to run on its own. Every chart you create must actually be looked at and explained: after a plotting cell, say in the bullets what the student should see in the chart and what it means for the project. Never create a notebook or a plotting script that is then ignored — if a file exists in the plan, this project must use it.'
+      ? ' NOTEBOOKS MATTER IN THIS PROJECT: put the exploration, analysis and every chart inside a Jupyter notebook. When a part belongs in a notebook, set `file` to the notebook path followed by the cell, in the form "<notebook path from the project structure> — cell: <n>" (use the real notebook names planned for this project), set `action` to "create" for the first cell of that notebook and "modify" afterwards, and keep each cell short: ONE small idea per cell (imports; set the file path; load; inspect shape; inspect columns; drop duplicates; ...), usually 3 to 10 lines and never more than about 15. Split long work into several cells instead of one long cell. Every chart you create must actually be looked at and explained: after a plotting cell, say in the bullets what the student should see in the chart and what it means for the project. Never create a notebook or a plotting script that is then ignored — if a file exists in the plan, this project must use it.'
       : "";
     const task = isStructure
       ? "Produce the project folder/file structure as an ASCII tree in `structure`, AND list the same files in `files`. There is NO fixed file count and NO fixed file names: plan as many files and folders as this exact project needs to be complete (modules for data loading, processing, models, utilities, app, tests, configs, docs — whatever applies), and name every file after its real purpose in this project. ONLY include files this specific project genuinely needs — no speculative folders, no files nothing will ever use. Always include a `.gitignore` with cache, virtual environment, local secret, and OS junk exclusions. Include `requirements.txt` for Python projects with real direct dependencies and pinned versions when known (leave empty only when no external packages are needed); use `package.json` for JavaScript projects. When secrets are needed, include `.env.example` with variable names only, never real values. The tree must be the COMPLETE project: every folder and every file any later step will create or edit. FILE CONTENT AT SETUP: README.md must have the full project-specific overview, setup/run instructions, and folder guide; `.gitignore` must have appropriate exclusions; and requirements.txt or package.json must list only dependencies the project uses. EVERY other file — every source module, config, test and notebook — must be listed in `files` with EMPTY content; the student generates their code later in the matching step. Never put code in notebooks or source files here. Never invent datasets or secrets. All files in the tree must appear in files; empty directories remain in the tree." +
         (dataProject
-          ? ' NOTEBOOKS: derive them from the UPCOMING STEPS list — give each analysis, exploration, feature, training or evaluation step its own notebook (merge two steps only when they are truly one piece of work), numbered in roadmap order and named after that step\'s real topic in snake_case (for example a step "Explore Churn Patterns" becomes notebooks/02_explore_churn_patterns.ipynb). Never use bare generic names such as explore.ipynb, model.ipynb, analysis.ipynb, 01_explore.ipynb or 02_model.ipynb. Likewise every source module must map to a real upcoming step. The number of notebooks and files therefore follows the roadmap, not a template.'
+          ? ' NOTEBOOKS: derive them from the UPCOMING STEPS list — give each analysis, exploration, feature, training or evaluation step its own notebook (merge two steps only when they are truly one piece of work), numbered in roadmap order starting at 01 with no gaps (the overview and structure steps get no notebook, so the first notebook is always 01), and named after that step\'s real topic in snake_case (for example a step "Explore Churn Patterns" becomes notebooks/02_explore_churn_patterns.ipynb). Never use bare generic names such as explore.ipynb, model.ipynb, analysis.ipynb, 01_explore.ipynb or 02_model.ipynb. Likewise every source module must map to a real upcoming step. The number of notebooks and files therefore follows the roadmap, not a template. Do not add extra notebooks that no step owns (no combined "investigation", "check" or "scratch" notebook).'
           : "") +
         " Do not generate terminal blocks, shell commands, or folder-creation code. The app packages the planned files into a ZIP, so set `blocks` to an empty array; the app shows the student how to download, extract, and open the folder."
       : playbook.sectionTask + notebookRule;
@@ -833,7 +857,7 @@ Never mention terminals, command lines, repositories, code files or developer to
       usage: { userId: context.userId, projectId: section.project_id, feature: "section_review" },
       name: "section_content",
       instructions: playbook.buildsCode
-        ? "You are a strict code reviewer AND a beginner-friendliness reviewer. Before returning anything, mentally RUN the draft line by line and verify the logic actually produces the intended result: check control flow and conditions, variable definition order, function signatures and argument order, imports, indentation/syntax validity, file paths, edge cases (empty input, missing file, division by zero) and that every variable used is defined earlier. Fix anything that would not run or would give a wrong result. Also review for undefined variables, wrong APIs, data leakage, and continuity breaks with the previous sections. Then SIMPLIFY: rewrite any clever, dense or over-engineered code into the simplest logic that still works efficiently, remove unnecessary abstractions, and rename unclear variables. Ensure the meaningful lines or small groups have inline comments written in the STUDENT'S OWN VOICE (first person, e.g. `# i filter out the empty rows here`) — rewrite any formal, instructional or third-person comments into that voice and add missing ones yourself. Then HUMANISE: make the final code look hand-written by a real developer — natural lowercase conversational comments, no mechanical comment-on-every-line, no decorative separators or banner blocks, no boilerplate docstring templates on trivial functions, no repeated formulaic phrasing, varied comment length, natural blank-line grouping, and short practical variable names. Strip anything that smells machine-generated while keeping the code correct and easy to follow. Ensure EVERY block has all three explanation parts filled: `explanation` (2-5 plain bullets on what we did), `why` (2-4 plain bullets on why we did it) and `parameters` (one entry per meaningful choice: name, value, and a one-line reason it was picked), and `walkthrough` is filled (completed, whats_next, analogy) with a simple everyday analogy. Enforce the SIMPLICITY CONTRACT: the final code must be beginner-readable WITHOUT losing logic — never delete validation, edge-case handling or real computation while simplifying; unpack dense one-liners into named steps and replace clever tricks with plain loops and if/else, keeping behaviour identical. Ensure each block's `explanation` contains one tiny concrete example with real values from this project, and that `analogy` is an everyday real-life comparison specific to this step. Ensure every block has a short `example` and a short `analogy` (max 2 sentences each; trim anything longer). Respect the CODE LEVEL in the brief: at the ESSENTIAL (easy) level, rewrite anything a first-year student could not follow (classes, decorators, comprehensions, lambdas, chained methods, advanced library features) into plain beginner code. Return the corrected, final version in the same shape, keeping everything already correct. Preserve COMPLETE actual content in files for every generated file, never blank it. For a structure step check that every tree file has meaningful starter contents, including valid notebook JSON. For other steps files must contain the complete updated files, not fragments. Keep terminal commands separate."
+        ? "You are a strict code reviewer AND a beginner-friendliness reviewer. Before returning anything, mentally RUN the draft line by line and verify the logic actually produces the intended result: check control flow and conditions, variable definition order, function signatures and argument order, imports, indentation/syntax validity, file paths, edge cases (empty input, missing file, division by zero) and that every variable used is defined earlier. Fix anything that would not run or would give a wrong result. Also review for undefined variables, wrong APIs, data leakage, and continuity breaks with the previous sections. Then SIMPLIFY: rewrite any clever, dense or over-engineered code into the simplest logic that still works efficiently, remove unnecessary abstractions, and rename unclear variables. Ensure the meaningful lines or small groups have inline comments written in the STUDENT'S OWN VOICE (first person, e.g. `# i filter out the empty rows here`) — rewrite any formal, instructional or third-person comments into that voice and add missing ones yourself. Then HUMANISE: make the final code look hand-written by a real developer — natural lowercase conversational comments, no mechanical comment-on-every-line, no decorative separators or banner blocks, no boilerplate docstring templates on trivial functions, no repeated formulaic phrasing, varied comment length, natural blank-line grouping, and short practical variable names. Strip anything that smells machine-generated while keeping the code correct and easy to follow. Ensure EVERY block has all three explanation parts filled: `explanation` (2-5 plain bullets on what we did), `why` (2-4 plain bullets on why we did it) and `parameters` (one entry per meaningful choice: name, value, and a one-line reason it was picked), and `walkthrough` is filled (completed, whats_next, analogy) with a simple everyday analogy. Enforce the SIMPLICITY CONTRACT: the final code must be beginner-readable WITHOUT losing logic — never delete validation, edge-case handling or real computation while simplifying; unpack dense one-liners into named steps and replace clever tricks with plain loops and if/else, keeping behaviour identical. Ensure each block's `explanation` contains one tiny concrete example with real values from this project, and that `analogy` is an everyday real-life comparison specific to this step. Ensure every block has a short `example` and a short `analogy` (max 2 sentences each; trim anything longer). Respect the CODE LEVEL in the brief: at the ESSENTIAL (easy) level, rewrite anything a first-year student could not follow (classes, decorators, comprehensions, lambdas, chained methods, advanced library features) into plain beginner code. For notebooks, split any cell longer than about 15 lines into several small cells with one idea each. Return the corrected, final version in the same shape, keeping everything already correct. Preserve COMPLETE actual content in files for every generated file, never blank it. For a structure step check that every tree file has meaningful starter contents, including valid notebook JSON. For other steps files must contain the complete updated files, not fragments. Keep terminal commands separate."
         : "You are a strict reviewer of professional project documents. Check the draft for vague or placeholder content, missing owners, dates, dependencies or numbers, unrealistic estimates, and breaks in continuity with the previous sections. Remove any programming code entirely and make every table concrete and specific to this project. MERGE INTO ONE PIECE: the result must contain EXACTLY ONE block holding the whole deliverable as one continuous document — if the draft split it into parts, stages or several blocks, join them in reading order into a single block, delete every 'Part 1 / Part 2 / continued' label and any instruction to create the same file more than once, and merge split tables back into one complete table with all rows together. The block `title` is the deliverable's own name with no numbering, and `file` is a plain office file name with no section or sheet suffix (e.g. 'Project Charter.docx', 'Risk Register.xlsx'). Keep the document formatted as markdown headings, paragraphs, bullets and pipe tables. Ensure the block has all three explanation parts filled: `explanation` (2-5 plain bullets on what we did), `why` (2-4 plain bullets on why we did it) and `parameters` (one entry per meaningful choice: name, value, and a one-line reason it was picked), and `walkthrough` is filled (completed, whats_next, analogy) — explanations stay in plain everyday language with one small concrete example, and the analogy is a real-life comparison specific to this deliverable.",
 
       input: `${brief}\n\n${playbook.buildsCode ? `${continuityAndVerification}\n` : ""}CURRENT SECTION ${section.position + 1}: ${section.title}\nObjective: ${section.objective ?? ""}${fileRule}\n\nDRAFT TO REVIEW:\n${JSON.stringify(draft)}`,
@@ -848,6 +872,16 @@ Never mention terminals, command lines, repositories, code files or developer to
         content: f.content,
       })),
     );
+    if (isStructure) {
+      const renamed = renumberNotebooks(finalFiles.map((f) => f.path));
+      for (const f of finalFiles) f.path = renamed.get(f.path) ?? f.path;
+      if (reviewed.structure) {
+        for (const [from, to] of renamed)
+          reviewed.structure = reviewed.structure
+            .split(from.split("/").pop()!)
+            .join(to.split("/").pop()!);
+      }
+    }
     reviewed.files = finalFiles;
     const { error } = await supabase
       .from("build_sections")

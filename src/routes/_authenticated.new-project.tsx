@@ -277,6 +277,15 @@ function NewProject() {
 
   const pickProject = (project: SuggestedProject) => {
     setChosen(project);
+    // The code style follows the level the student asked for, or the project's own level.
+    const level = (mode === "suggest" ? difficulty : project.difficulty).toLowerCase();
+    setCodeComplexity(
+      /easy|beginner/.test(level)
+        ? "easy"
+        : /hard|advanced/.test(level)
+          ? "advanced"
+          : "intermediate",
+    );
     setStep(2);
     setPapers(null);
     setSelectedPapers([]);

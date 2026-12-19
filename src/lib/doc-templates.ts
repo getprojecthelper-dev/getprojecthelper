@@ -168,12 +168,57 @@ export const PAPER_SIZES = [
   },
 ] as const;
 
-export type PaperSizeId = (typeof PAPER_SIZES)[number]["id"];
+export type PaperSizeId = (typeof PAPER_SIZES)[number]["id"] | "custom";
+
+/** Limits for a custom paper size, in millimetres. */
+export const CUSTOM_MIN_MM = 50;
+export const CUSTOM_MAX_MM = 1200;
+
+/** A paper size ready for the preview, PDF, Word and LaTeX. */
+export interface PaperSpec {
+  label: string;
+  width: string;
+  height: string;
+  /** pdfmake page size: a named size or points. */
+  pdf: string | { width: number; height: number };
+  twips: readonly [number, number];
+  latex: string;
+}
+
+/** A preset by id, or a custom size from width and height in millimetres. */
+export function resolvePaper(
+  id: string | undefined,
+  widthMm?: number,
+  heightMm?: number,
+): PaperSpec {
+  if (id === "custom" && widthMm && heightMm) {
+    const w = Math.round(widthMm * 10) / 10;
+    const h = Math.round(heightMm * 10) / 10;
+    return {
+      label: `Custom ${w} × ${h} mm`,
+      width: `${w}mm`,
+      height: `${h}mm`,
+      pdf: { width: Math.round(w * 2.83465), height: Math.round(h * 2.83465) },
+      twips: [Math.round(w * 56.6929), Math.round(h * 56.6929)],
+      latex: `paperwidth=${w}mm,paperheight=${h}mm`,
+    };
+  }
+  return PAPER_SIZES.find((p) => p.id === id) ?? PAPER_SIZES[0];
+}
+
+/** The paper a saved document was written for. */
+export const paperFromMeta = (meta: Record<string, string> | null | undefined) =>
+  resolvePaper(
+    meta?.["paper_size"],
+    Number(meta?.["paper_width_mm"]),
+    Number(meta?.["paper_height_mm"]),
+  );
 export type PaperOrientation = "portrait" | "landscape";
 
 export const MIN_PAGES = 1;
-export const MAX_PAGES = 40;
-export const DEFAULT_PAGES = 8;
+/** Upper bound so one writing run can still deliver the whole document. */
+export const MAX_PAGES = 100;
+export const DEFAULT_PAGES = 2;
 
 export const paperSize = (id: string | undefined) =>
   PAPER_SIZES.find((p) => p.id === id) ?? PAPER_SIZES[0];

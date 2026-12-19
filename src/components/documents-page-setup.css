@@ -141,3 +141,28 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+/* Custom paper size inputs. */
+.documents-wizard__custom-size {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6rem;
+  margin-top: 0.4rem;
+}
+.documents-wizard__custom-size label {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.8rem;
+  color: #5f6368;
+}
+.documents-wizard__custom-size input {
+  width: 7rem;
+}
+.documents-wizard__custom-size > span {
+  padding-bottom: 0.55rem;
+  color: #5f6368;
+}
+.documents-wizard__custom-size p {
+  flex-basis: 100%;
+}

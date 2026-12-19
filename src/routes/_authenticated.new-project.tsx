@@ -15,7 +15,7 @@ import {
   TrendingUp,
   Trophy,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { withMeter } from "@/components/credit-meter";
@@ -44,8 +44,15 @@ import { DOMAINS } from "@/lib/project-domain";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/new-project")({
-  validateSearch: (search: Record<string, unknown>): { idea?: string } =>
-    typeof search["idea"] === "string" ? { idea: search["idea"].slice(0, 600) } : {},
+  validateSearch: (search: Record<string, unknown>): { idea?: string; pick?: string } => ({
+    ...(typeof search["idea"] === "string" ? { idea: search["idea"].slice(0, 600) } : {}),
+    // The router parses JSON-looking values, so a pick may arrive as an object.
+    ...(typeof search["pick"] === "string"
+      ? { pick: search["pick"].slice(0, 2000) }
+      : search["pick"] && typeof search["pick"] === "object"
+        ? { pick: JSON.stringify(search["pick"]).slice(0, 2000) }
+        : {}),
+  }),
   head: () => ({
     meta: [
       { title: "Start a project — Project Helper" },
@@ -134,7 +141,7 @@ const marketBar = (score: number) =>
   score >= 80 ? "bg-success" : score >= 60 ? "bg-warning" : "bg-muted-foreground/50";
 
 function NewProject() {
-  const initialIdea = Route.useSearch().idea;
+  const { idea: initialIdea, pick: initialPick } = Route.useSearch();
   const navigate = useNavigate();
   const suggest = withMeter("suggest_projects", useServerFn(suggestProjects));
   const datasetSearch = withMeter("find_datasets", useServerFn(findDatasets));
@@ -221,6 +228,52 @@ function NewProject() {
     setStep(1);
     await loadPage(1, true);
   };
+
+  // A project picked from the homepage search skips "Your idea" and "Pick a project".
+  const pickApplied = useRef(false);
+  useEffect(() => {
+    if (pickApplied.current) return;
+    let raw = initialPick ?? null;
+    if (!raw) {
+      try {
+        raw = window.sessionStorage.getItem("gph:pending-pick");
+        if (raw) window.sessionStorage.removeItem("gph:pending-pick");
+      } catch {
+        raw = null;
+      }
+    }
+    if (!raw) return;
+    pickApplied.current = true;
+    try {
+      const p = JSON.parse(raw) as {
+        title?: string;
+        summary?: string;
+        stack?: string;
+        level?: string;
+        domain?: string;
+      };
+      if (!p.title) return;
+      if (p.domain && DOMAINS.some((d) => d.value === p.domain)) setDomain(p.domain);
+      setIdea(`${p.title}: ${p.summary ?? ""}`.slice(0, 600));
+      pickProject({
+        title: p.title.slice(0, 200),
+        description: (p.summary ?? "").slice(0, 2000),
+        tech_stack: (p.stack ?? "")
+          .split(",")
+          .map((t) => t.trim())
+          .filter(Boolean)
+          .slice(0, 8),
+        difficulty:
+          p.level === "Beginner" ? "Easy" : p.level === "Advanced" ? "Hard" : "Intermediate",
+        market_score: 0,
+        market_reason: "",
+        market_signals: [],
+      });
+    } catch {
+      /* ignore a malformed pick */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialPick]);
 
   const pickProject = (project: SuggestedProject) => {
     setChosen(project);
@@ -981,8 +1034,12 @@ function NewProject() {
             ) : null}
 
             <div className="flex justify-between">
-              <Button variant="ghost" onClick={() => setStep(1)} disabled={busy}>
-                Back to suggestions
+              <Button
+                variant="ghost"
+                onClick={() => setStep(Object.keys(pages).length ? 1 : 0)}
+                disabled={busy}
+              >
+                {Object.keys(pages).length ? "Back to suggestions" : "Back to your idea"}
               </Button>
               {papers !== null ? (
                 <Button onClick={() => void afterPapers()} disabled={busy}>

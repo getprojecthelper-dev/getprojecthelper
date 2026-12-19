@@ -2,11 +2,15 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 
+import { DOMAINS } from "@/lib/project-domain";
+
 export interface IdeaSuggestion {
   title: string;
   summary: string;
   stack: string;
   level: "Beginner" | "Intermediate" | "Advanced";
+  /** One of the app's project domains, so a picked idea can skip straight ahead. */
+  domain: string;
 }
 
 /*
@@ -57,7 +61,7 @@ export const suggestIdeasForSearch = createServerFn({ method: "POST" })
         name: "project_ideas",
         maxOutputTokens: 900,
         instructions: `You suggest buildable student and portfolio project ideas for GetProjectHelper, a platform that takes an idea through planning, datasets, research papers, code and documentation.
-Given what the visitor is typing, return exactly 5 distinct, specific, realistic project ideas related to it. Titles are short (max 8 words) and concrete, not generic. Summary is one plain sentence (max 22 words) saying what the project does. Stack names 2-4 key technologies. Level is Beginner, Intermediate or Advanced. If the text is not about a project or topic, interpret it as a domain of interest. Never include anything unsafe or unrelated to software, data or engineering projects.`,
+Given what the visitor is typing, return exactly 5 distinct, specific, realistic project ideas related to it. Titles are short (max 8 words) and concrete, not generic. Summary is one plain sentence (max 22 words) saying what the project does. Stack names 2-4 key technologies. Level is Beginner, Intermediate or Advanced. Domain is the closest of: ${DOMAINS.map((d) => `${d.value} (${d.label})`).join(", ")}. If the text is not about a project or topic, interpret it as a domain of interest. Never include anything unsafe or unrelated to software, data or engineering projects.`,
         input: `Visitor typed: ${data.query}`,
         schema: obj({
           ideas: {
@@ -67,6 +71,7 @@ Given what the visitor is typing, return exactly 5 distinct, specific, realistic
               summary: str,
               stack: str,
               level: { type: "string", enum: ["Beginner", "Intermediate", "Advanced"] },
+              domain: { type: "string", enum: DOMAINS.map((d) => d.value) },
             }),
           },
         }),

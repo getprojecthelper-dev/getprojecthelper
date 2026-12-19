@@ -65,7 +65,9 @@ import {
   MIN_PAGES,
   PAPER_SIZES,
   paperOrientation,
-  paperSize,
+  paperFromMeta,
+  CUSTOM_MAX_MM,
+  CUSTOM_MIN_MM,
   type DocFormat,
   type DocType,
   type PaperOrientation,
@@ -263,7 +265,7 @@ function DocumentsPage() {
                     {doc.meta?.["doc_type_label"] ?? doc.doc_type} ·{" "}
                     {doc.meta?.["format_label"] ?? doc.format} ·{" "}
                     {doc.meta?.["page_count"]
-                      ? `${doc.meta["page_count"]} pages, ${paperSize(doc.meta["paper_size"]).label} ${paperOrientation(doc.meta["orientation"])} · `
+                      ? `${doc.meta["page_count"]} pages, ${paperFromMeta(doc.meta).label} ${paperOrientation(doc.meta["orientation"])} · `
                       : ""}
                     {new Date(doc.created_at).toLocaleDateString(undefined, {
                       dateStyle: "medium",
@@ -408,6 +410,13 @@ function DocumentWizard({
   const pageCount = Number(pagesInput);
   const pagesValid =
     Number.isInteger(pageCount) && pageCount >= MIN_PAGES && pageCount <= MAX_PAGES;
+  const [customWidth, setCustomWidth] = useState("210");
+  const [customHeight, setCustomHeight] = useState("297");
+  const inMmRange = (v: string) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n >= CUSTOM_MIN_MM && n <= CUSTOM_MAX_MM;
+  };
+  const paperValid = paper !== "custom" || (inMmRange(customWidth) && inMmRange(customHeight));
 
   const projects = useProjects();
   const generate = withMeter("generate_document", useServerFn(generateDocument));
@@ -452,6 +461,9 @@ function DocumentWizard({
           importedProjectIds: imported,
           pageCount,
           paperSize: paper,
+          ...(paper === "custom"
+            ? { customWidthMm: Number(customWidth), customHeightMm: Number(customHeight) }
+            : {}),
           orientation,
         },
       }),
@@ -463,7 +475,7 @@ function DocumentWizard({
       toast.error(error instanceof Error ? error.message : "The document couldn't be generated."),
   });
 
-  const canContinue = step === 0 ? Boolean(format) && pagesValid : true;
+  const canContinue = step === 0 ? Boolean(format) && pagesValid && paperValid : true;
   const canGenerate = title.trim().length > 2 && authors.some((a) => a.name.trim());
 
   const setAuthor = (index: number, patch: Partial<DocAuthor>) =>
@@ -573,7 +585,53 @@ function DocumentWizard({
                     </span>
                   </button>
                 ))}
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={paper === "custom"}
+                  className={`documents-wizard__choice ${paper === "custom" ? "is-selected" : ""}`}
+                  onClick={() => setPaper("custom")}
+                >
+                  Custom
+                  <span>width × height</span>
+                </button>
               </div>
+              {paper === "custom" ? (
+                <div className="documents-wizard__custom-size">
+                  <label>
+                    <span>Width (mm)</span>
+                    <Input
+                      type="number"
+                      inputMode="decimal"
+                      min={CUSTOM_MIN_MM}
+                      max={CUSTOM_MAX_MM}
+                      value={customWidth}
+                      aria-invalid={!inMmRange(customWidth)}
+                      onChange={(e) => setCustomWidth(e.target.value)}
+                    />
+                  </label>
+                  <span aria-hidden="true">×</span>
+                  <label>
+                    <span>Height (mm)</span>
+                    <Input
+                      type="number"
+                      inputMode="decimal"
+                      min={CUSTOM_MIN_MM}
+                      max={CUSTOM_MAX_MM}
+                      value={customHeight}
+                      aria-invalid={!inMmRange(customHeight)}
+                      onChange={(e) => setCustomHeight(e.target.value)}
+                    />
+                  </label>
+                  <p
+                    className={`text-xs ${paperValid ? "text-muted-foreground" : "text-destructive"}`}
+                  >
+                    {paperValid
+                      ? "Enter the sheet size in millimetres."
+                      : `Width and height must each be ${CUSTOM_MIN_MM} to ${CUSTOM_MAX_MM} mm.`}
+                  </p>
+                </div>
+              ) : null}
             </div>
             <div className="documents-wizard__page-field">
               <span className="documents-wizard__field-label" id="doc-orientation-label">
@@ -859,7 +917,9 @@ function DocumentViewer({
   const [dirty, setDirty] = useState(false);
   const [copied, setCopied] = useState(false);
   const [downloadOpen, setDownloadOpen] = useState(false);
-  const [exportingFormat, setExportingFormat] = useState<"pdf" | "word" | "text" | "latex" | null>(null);
+  const [exportingFormat, setExportingFormat] = useState<"pdf" | "word" | "text" | "latex" | null>(
+    null,
+  );
   const closeDownloadTimer = useRef<number | null>(null);
   const [askOpen, setAskOpen] = useState(false);
   const [instructions, setInstructions] = useState("");
@@ -931,7 +991,11 @@ function DocumentViewer({
   });
 
   const fileNameBase =
-    title.trim().replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "project-paper";
+    title
+      .trim()
+      .replace(/[^a-z0-9]+/gi, "-")
+      .replace(/^-|-$/g, "")
+      .toLowerCase() || "project-paper";
 
   const downloadBlob = (blob: Blob, extension: string) => {
     const url = URL.createObjectURL(blob);
@@ -949,7 +1013,9 @@ function DocumentViewer({
   );
   const fullText = [
     title,
-    ...doc.authors.map((author) => [author.name, author.affiliation, author.email, author.role].filter(Boolean).join(" | ")),
+    ...doc.authors.map((author) =>
+      [author.name, author.affiliation, author.email, author.role].filter(Boolean).join(" | "),
+    ),
     "",
     ...sections.flatMap((section) => [section.heading, section.body, ""]),
     ...(referenceLines.length ? ["References", ...referenceLines] : []),
@@ -975,7 +1041,9 @@ function DocumentViewer({
         pdfMake.vfs = (vfs as any).pdfMake?.vfs ?? (vfs as any).default?.vfs ?? vfs;
         const content: any[] = [{ text: title, style: "title" }];
         for (const author of doc.authors) {
-          const byline = [author.name, author.affiliation, author.email, author.role].filter(Boolean).join(" · ");
+          const byline = [author.name, author.affiliation, author.email, author.role]
+            .filter(Boolean)
+            .join(" · ");
           if (byline) content.push({ text: byline, style: "byline" });
         }
         for (const section of sections) {
@@ -995,12 +1063,18 @@ function DocumentViewer({
               background: run.highlight,
               fontSize: run.sizePt,
             }));
-            const marker = block.tag === "li" ? [{ text: block.ordered ? `${block.index}. ` : "• " }] : [];
+            const marker =
+              block.tag === "li" ? [{ text: block.ordered ? `${block.index}. ` : "• " }] : [];
             content.push({
               text: [...marker, ...runs],
               style: "body",
               alignment: block.align,
-              margin: [block.tag === "li" || block.tag === "quote" ? 14 + (block.depth ?? 0) * 12 : 0, block.tag === "h3" ? 8 : 0, 0, 5],
+              margin: [
+                block.tag === "li" || block.tag === "quote" ? 14 + (block.depth ?? 0) * 12 : 0,
+                block.tag === "h3" ? 8 : 0,
+                0,
+                5,
+              ],
             });
           }
         }
@@ -1011,7 +1085,7 @@ function DocumentViewer({
           }
         }
         const pdf = pdfMake.createPdf({
-          pageSize: paperSize(doc.meta?.["paper_size"]).pdf,
+          pageSize: paperFromMeta(doc.meta).pdf,
           pageOrientation: paperOrientation(doc.meta?.["orientation"]),
           pageMargins: [58, 60, 58, 60],
           content,
@@ -1046,7 +1120,11 @@ function DocumentViewer({
       });
       downloadBlob(blob, "docx");
     } catch (error) {
-      toast.error(error instanceof Error ? `Couldn't create that file: ${error.message}` : "Couldn't create that file. Please try again.");
+      toast.error(
+        error instanceof Error
+          ? `Couldn't create that file: ${error.message}`
+          : "Couldn't create that file. Please try again.",
+      );
     } finally {
       setExportingFormat(null);
     }
@@ -1073,7 +1151,7 @@ function DocumentViewer({
   };
 
   const keywords = doc.meta?.["keywords"];
-  const sheetPaper = paperSize(doc.meta?.["paper_size"]);
+  const sheetPaper = paperFromMeta(doc.meta);
   const sheetOrientation = paperOrientation(doc.meta?.["orientation"]);
 
   return (
@@ -1091,7 +1169,10 @@ function DocumentViewer({
           </DialogDescription>
         </DialogHeader>
 
-        <Tabs defaultValue="paper" className="documents-viewer__tabs flex min-h-0 flex-1 flex-col gap-0">
+        <Tabs
+          defaultValue="paper"
+          className="documents-viewer__tabs flex min-h-0 flex-1 flex-col gap-0"
+        >
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border/80 px-6 py-3 sm:px-8">
             <TabsList className="h-10 rounded-full border border-border bg-muted/70 p-1">
               <TabsTrigger value="paper">Paper</TabsTrigger>
@@ -1127,25 +1208,45 @@ function DocumentViewer({
                     onMouseEnter={openDownloadMenu}
                     onMouseLeave={scheduleDownloadMenuClose}
                   >
-                    <DropdownMenuItem disabled={exportingFormat !== null} onSelect={() => void exportAs("pdf")}>
+                    <DropdownMenuItem
+                      disabled={exportingFormat !== null}
+                      onSelect={() => void exportAs("pdf")}
+                    >
                       <FileText className="h-4 w-4 text-destructive" />
                       PDF (.pdf)
-                      {exportingFormat === "pdf" && <Loader2 className="ml-auto h-3.5 w-3.5 animate-spin" />}
+                      {exportingFormat === "pdf" && (
+                        <Loader2 className="ml-auto h-3.5 w-3.5 animate-spin" />
+                      )}
                     </DropdownMenuItem>
-                    <DropdownMenuItem disabled={exportingFormat !== null} onSelect={() => void exportAs("word")}>
+                    <DropdownMenuItem
+                      disabled={exportingFormat !== null}
+                      onSelect={() => void exportAs("word")}
+                    >
                       <FileText className="h-4 w-4 text-primary" />
                       Word (.docx)
-                      {exportingFormat === "word" && <Loader2 className="ml-auto h-3.5 w-3.5 animate-spin" />}
+                      {exportingFormat === "word" && (
+                        <Loader2 className="ml-auto h-3.5 w-3.5 animate-spin" />
+                      )}
                     </DropdownMenuItem>
-                    <DropdownMenuItem disabled={exportingFormat !== null} onSelect={() => void exportAs("text")}>
+                    <DropdownMenuItem
+                      disabled={exportingFormat !== null}
+                      onSelect={() => void exportAs("text")}
+                    >
                       <FileText className="h-4 w-4 text-muted-foreground" />
                       Plain text (.txt)
-                      {exportingFormat === "text" && <Loader2 className="ml-auto h-3.5 w-3.5 animate-spin" />}
+                      {exportingFormat === "text" && (
+                        <Loader2 className="ml-auto h-3.5 w-3.5 animate-spin" />
+                      )}
                     </DropdownMenuItem>
-                    <DropdownMenuItem disabled={!latex || exportingFormat !== null} onSelect={() => void exportAs("latex")}>
+                    <DropdownMenuItem
+                      disabled={!latex || exportingFormat !== null}
+                      onSelect={() => void exportAs("latex")}
+                    >
                       <Download className="h-4 w-4" />
                       LaTeX source (.tex)
-                      {exportingFormat === "latex" && <Loader2 className="ml-auto h-3.5 w-3.5 animate-spin" />}
+                      {exportingFormat === "latex" && (
+                        <Loader2 className="ml-auto h-3.5 w-3.5 animate-spin" />
+                      )}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -1154,7 +1255,10 @@ function DocumentViewer({
           </div>
 
           {/* Rendered paper — typeset like the real template */}
-          <TabsContent value="paper" className="documents-viewer__tab-panel mt-0 min-h-0 flex-1 overflow-auto p-5 sm:p-8">
+          <TabsContent
+            value="paper"
+            className="documents-viewer__tab-panel mt-0 min-h-0 flex-1 overflow-auto p-5 sm:p-8"
+          >
             <div className="documents-viewer__paper-stage min-h-full rounded-2xl p-4 sm:p-8">
               <PaperSheet
                 title={title}
@@ -1172,7 +1276,10 @@ function DocumentViewer({
           </TabsContent>
 
           {/* Manual editing */}
-          <TabsContent value="edit" className="documents-viewer__tab-panel mt-0 min-h-0 flex-1 space-y-5 overflow-auto px-6 py-5 sm:px-8">
+          <TabsContent
+            value="edit"
+            className="documents-viewer__tab-panel mt-0 min-h-0 flex-1 space-y-5 overflow-auto px-6 py-5 sm:px-8"
+          >
             <DocumentEditor
               key={`${doc.id}:${editorVersion}`}
               title={title}
@@ -1202,7 +1309,10 @@ function DocumentViewer({
             </div>
           </TabsContent>
 
-          <TabsContent value="latex" className="documents-viewer__tab-panel mt-0 min-h-0 flex-1 overflow-auto px-6 py-5 sm:px-8">
+          <TabsContent
+            value="latex"
+            className="documents-viewer__tab-panel mt-0 min-h-0 flex-1 overflow-auto px-6 py-5 sm:px-8"
+          >
             <div className="mb-3 flex justify-end">
               <Button size="sm" variant="outline" disabled={!latex} onClick={copyLatex}>
                 {copied ? (
@@ -1224,7 +1334,10 @@ function DocumentViewer({
           </TabsContent>
 
           {/* Explicit originality / AI score check */}
-          <TabsContent value="score" className="documents-viewer__tab-panel mt-0 min-h-0 flex-1 space-y-4 overflow-auto px-6 py-5 sm:px-8">
+          <TabsContent
+            value="score"
+            className="documents-viewer__tab-panel mt-0 min-h-0 flex-1 space-y-4 overflow-auto px-6 py-5 sm:px-8"
+          >
             <div className="panel flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
               <div>
                 <p className="font-medium">AI &amp; plagiarism check</p>

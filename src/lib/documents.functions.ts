@@ -14,8 +14,9 @@ import {
   DOC_TYPES,
   MAX_PAGES,
   MIN_PAGES,
-  PAPER_SIZES,
-  paperSize,
+  resolvePaper,
+  CUSTOM_MAX_MM,
+  CUSTOM_MIN_MM,
   wordsPerPage,
 } from "@/lib/doc-templates";
 
@@ -95,7 +96,9 @@ export const generateDocument = createServerFn({ method: "POST" })
         notes: z.string().trim().max(2000).default(""),
         importedProjectIds: z.array(z.string().uuid()).max(3).default([]),
         pageCount: z.number().int().min(MIN_PAGES).max(MAX_PAGES),
-        paperSize: z.enum(PAPER_SIZES.map((p) => p.id) as [string, ...string[]]),
+        paperSize: z.enum(["a4", "letter", "legal", "custom"]),
+        customWidthMm: z.number().min(CUSTOM_MIN_MM).max(CUSTOM_MAX_MM).optional(),
+        customHeightMm: z.number().min(CUSTOM_MIN_MM).max(CUSTOM_MAX_MM).optional(),
         orientation: z.enum(["portrait", "landscape"]),
       })
       .parse(input),
@@ -132,7 +135,10 @@ export const generateDocument = createServerFn({ method: "POST" })
       )
       .join("; ");
 
-    const paper = paperSize(data.paperSize);
+    if (data.paperSize === "custom" && !(data.customWidthMm && data.customHeightMm)) {
+      throw new Error("Enter a width and height for the custom paper size.");
+    }
+    const paper = resolvePaper(data.paperSize, data.customWidthMm, data.customHeightMm);
     const targetWords = data.pageCount * wordsPerPage(data.orientation);
     const pageLine = `${data.pageCount} page${data.pageCount === 1 ? "" : "s"} on ${paper.label} ${data.orientation} paper (about ${targetWords} words in total)`;
 
@@ -143,11 +149,8 @@ export const generateDocument = createServerFn({ method: "POST" })
       keywords: data.keywords,
       want: Math.min(30, wantedRefs * 2),
     });
-    if (sources.length < 3) {
-      throw new Error(
-        "We couldn't find enough published sources for this topic to cite. Add a few keywords that describe the research area (for example: customer churn, machine learning) and try again.",
-      );
-    }
+    // Citations are a priority, but a topic with no checked sources still gets
+    // written: it simply has no references rather than failing.
     const minRefs = Math.min(wantedRefs, sources.length);
     const style = referenceStyle(data.format);
     const sourceList = sources
@@ -170,7 +173,8 @@ Rules:
 - RELEVANCE IS MANDATORY: every section must be about the student's actual project below — its problem, domain, tech stack, implementation steps, requirements, tests and results. Never write about a generic or different topic, and never invent results that contradict the data. If data is missing, extrapolate conservatively from what IS there and keep it on-topic.
 - LENGTH IS MANDATORY: the finished document must fill ${pageLine}. Scale the number of sections and the depth of each one to fit that length; a 1-page document is a tight summary, a long one goes into full detail.
 - Write full, publishable prose (not bullet fragments).
-- REFERENCES ARE MANDATORY: cite ONLY the numbered VERIFIED SOURCES given in the input, as [n] in the text (e.g. "[3]" or "[2, 5]"). Cite at least ${minRefs} different sources, each where it genuinely supports the sentence. Never cite, name or invent any other paper, author, statistic source or URL. Do NOT write a References or Bibliography section yourself; it is added automatically from the verified list.
+- WRITING STYLE: write the way a careful student author writes, in plain, specific language about this project. Vary sentence length and structure. Prefer concrete details (dataset names, numbers, design choices, trade-offs) over general claims. Avoid stock phrases and filler such as "delve", "crucial", "pivotal", "seamless", "robust", "leverage", "in today's fast-paced world", "it is important to note", "plays a vital role", "a testament to", "in conclusion, this paper has"; avoid starting many sentences with "Furthermore", "Moreover" or "Additionally"; avoid lists of three adjectives and hype. Use ordinary punctuation: no em dashes, use commas, full stops or brackets instead. Do not over-hedge or repeat the same point in different words.
+${sources.length ? `- REFERENCES ARE MANDATORY: cite ONLY the numbered VERIFIED SOURCES given in the input, as [n] in the text (e.g. "[3]" or "[2, 5]"). Cite at least ${minRefs} different sources, each where it genuinely supports the sentence. Never cite, name or invent any other paper, author, statistic source or URL. Do NOT write a References or Bibliography section yourself; it is added automatically from the verified list.` : "- No verified sources were found for this topic: do NOT include any citations, reference numbers, author-year citations or a References section, and never invent sources."}
 - Sections must follow the conventions of a ${data.docTypeLabel} in this template.
 - The "latex" field must be a COMPLETE, compile-ready LaTeX document for Overleaf using the correct document class and preamble for ${data.formatLabel}, including title, authors with affiliations, abstract and all sections. Cite sources with \\cite{refN} where N is the verified source number, and end with an empty \\begin{thebibliography}{99}\\end{thebibliography} placeholder; it is filled automatically. Set the page with \\usepackage[${paper.latex}${data.orientation === "landscape" ? ",landscape" : ""}]{geometry} unless the document class already fixes the paper size. Escape LaTeX special characters properly.`,
       input: `Document type: ${data.docTypeLabel}
@@ -183,7 +187,7 @@ Author-supplied keywords: ${data.keywords || "none — propose your own"}
 Extra instructions from the student: ${data.notes || "none"}
 
 === VERIFIED SOURCES (the only works you may cite) ===
-${sourceList}
+${sourceList || "none found"}
 
 === PRIMARY PROJECT ===
 ${primary}
@@ -230,6 +234,12 @@ Return the polished document.`,
           notes: data.notes,
           page_count: String(data.pageCount),
           paper_size: data.paperSize,
+          ...(data.paperSize === "custom"
+            ? {
+                paper_width_mm: String(data.customWidthMm),
+                paper_height_mm: String(data.customHeightMm),
+              }
+            : {}),
           orientation: data.orientation,
           references: JSON.stringify(settled.references),
         },
@@ -325,6 +335,7 @@ export const reviseDocument = createServerFn({ method: "POST" })
       instructions: `You revise an academic ${reviseTypeLabel} written in the ${reviseFormatLabel} template.
 Rules:
 - Apply the student's requested change faithfully; leave everything else intact.
+- Keep the same plain, specific student writing style: varied sentences, no stock AI phrases, no em dashes.
 - Keep the document strictly relevant to the student's real project data below — never drift to a different topic and never invent results that contradict it.
 - Citations: keep the existing [n] citations and cite ONLY the numbered sources listed under CURRENT REFERENCES; never add, name or invent any other source, and never write a References section yourself. In LaTeX cite with \\cite{refN}.
 - Return the COMPLETE document (all sections, not just the edited one) and a COMPLETE compile-ready LaTeX source matching the same document class.`,

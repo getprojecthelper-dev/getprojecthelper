@@ -97,6 +97,16 @@ async function openAlexCandidates(query: string, perPage: number): Promise<Candi
     .map((r) => ({ doi: cleanDoi(r.doi!), title: r.display_name! }));
 }
 
+/** Related works from Crossref's own search, used when OpenAlex returns nothing. */
+async function crossrefCandidates(query: string, rows: number): Promise<Candidate[]> {
+  const body = (await getJson(
+    `https://api.crossref.org/works?query.bibliographic=${encodeURIComponent(query)}&rows=${rows}&filter=type:journal-article,type:proceedings-article`,
+  )) as { message?: { items?: { DOI?: string; title?: string[] }[] } } | null;
+  return (body?.message?.items ?? [])
+    .filter((i) => i.DOI && i.title?.[0])
+    .map((i) => ({ doi: cleanDoi(i.DOI!), title: i.title![0]!.replace(/<[^>]+>/g, "").trim() }));
+}
+
 interface CrossrefWork {
   DOI?: string;
   title?: string[];
@@ -163,7 +173,11 @@ export async function findVerifiedReferences(opts: {
 }): Promise<DocReference[]> {
   const queries = searchQueries(opts.title, opts.keywords);
   const perQuery = Math.min(25, Math.ceil((opts.want * 2) / Math.max(1, queries.length)) + 4);
-  const lists = await Promise.all(queries.map((q) => openAlexCandidates(q, perQuery)));
+  let lists = await Promise.all(queries.map((q) => openAlexCandidates(q, perQuery)));
+  // OpenAlex can be unreachable from the server; Crossref search is the backup.
+  if (!lists.some((l) => l.length)) {
+    lists = await Promise.all(queries.map((q) => crossrefCandidates(q, perQuery)));
+  }
 
   // Interleave results so every query contributes its best matches.
   const seen = new Set<string>();

@@ -9,6 +9,7 @@ import {
   Download,
   ExternalLink,
   Loader2,
+  Plus,
   RefreshCw,
   Sparkles,
   Target,
@@ -21,13 +22,6 @@ import { toast } from "sonner";
 import { withMeter } from "@/components/credit-meter";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
   createGuidedProject,
@@ -82,6 +76,18 @@ const DIFFICULTIES = [
   { value: "intermediate", label: "Intermediate", detail: "A balanced challenge", level: 2 },
   { value: "hard", label: "Hard", detail: "A deeper technical build", level: 3 },
 ] as const;
+
+// The server keeps the first 600 characters of an idea.
+const IDEA_MAX = 600;
+
+const IDEA_EXAMPLES = ["Predict customer churn", "Track campus events", "Analyse energy use"];
+
+/** Sentence starters that help a one-line idea grow into a usable brief. */
+const IDEA_PROMPTS = [
+  { label: "Who it helps", starter: "It helps" },
+  { label: "What it does", starter: "It should" },
+  { label: "What I want to learn", starter: "I want to learn" },
+];
 
 type Difficulty = (typeof DIFFICULTIES)[number]["value"];
 type CodeComplexity = "easy" | "intermediate" | "advanced";
@@ -153,6 +159,17 @@ function NewProject() {
   const [mode, setMode] = useState<"idea" | "suggest" | "job">("idea");
   const [difficulty, setDifficulty] = useState<Difficulty>("intermediate");
   const [idea, setIdea] = useState(initialIdea ?? "");
+  const ideaRef = useRef<HTMLTextAreaElement>(null);
+
+  /** Fills the idea box from a chip and leaves the cursor at the end, ready to type. */
+  const writeIdea = (text: string) => {
+    const next = text.slice(0, IDEA_MAX);
+    setIdea(next);
+    requestAnimationFrame(() => {
+      ideaRef.current?.focus();
+      ideaRef.current?.setSelectionRange(next.length, next.length);
+    });
+  };
 
   // An idea picked from the homepage search before signing up waits in session storage.
   useEffect(() => {
@@ -426,11 +443,8 @@ function NewProject() {
         {step === 0 ? (
           <div className="workspace-builder__form panel">
             <div className="workspace-builder__form-intro">
-              <span>
-                STEP 01 <span aria-hidden="true">/</span> PROJECT BRIEF
-              </span>
               <h2>Where should we start?</h2>
-              <p>Choose a starting point. You can shape the details in the next step.</p>
+              <p>Pick a starting point. You can refine the details in the next step.</p>
             </div>
             <div className="workspace-builder__modes" role="group" aria-label="How to start">
               {(
@@ -438,17 +452,17 @@ function NewProject() {
                   {
                     id: "idea",
                     title: "I have an idea",
-                    detail: "Shape a project from a thought you already have.",
+                    detail: "Turn a rough thought into a project.",
                   },
                   {
                     id: "suggest",
                     title: "Suggest a project",
-                    detail: "Choose a field and let us find a useful direction.",
+                    detail: "Get ideas that fit your field and level.",
                   },
                   {
                     id: "job",
                     title: "From a job description",
-                    detail: "Turn role requirements into a project you can show.",
+                    detail: "Build something that proves you fit a role.",
                   },
                 ] as const
               ).map((option) => (
@@ -490,146 +504,117 @@ function NewProject() {
             </div>
 
             {mode === "job" ? (
-              <div className="workspace-builder__job-panel">
-                <div className="workspace-builder__job-entry">
-                  <div className="workspace-builder__job-label">
-                    <Label htmlFor="jd">Paste the job description</Label>
-                    <span>ROLE BRIEF</span>
-                  </div>
+              <div className="workspace-builder__field">
+                <Label htmlFor="jd">Paste the job description</Label>
+                <div className="workspace-builder__composer">
                   <Textarea
                     id="jd"
-                    rows={9}
+                    rows={8}
                     value={jobDescription}
                     onChange={(e) => setJobDescription(e.target.value)}
-                    placeholder="Paste the role, required skills, responsibilities, or tools here. We’ll use them to shape a project that demonstrates what the employer needs."
-                    className="max-h-72"
+                    aria-describedby="jd-hint"
+                    placeholder="Paste the full posting here"
                   />
-                  <div className="workspace-builder__job-meta">
-                    <span>Include as much of the posting as you can for a closer match.</span>
-                    <span className="workspace-builder__job-count">
-                      <strong>{jobDescription.trim().length}</strong> characters
+                  <div className="workspace-builder__composer-bar">
+                    <p id="jd-hint">
+                      Include the responsibilities, required skills and tools for the closest match.
+                    </p>
+                    <span className="workspace-builder__count">
+                      {jobDescription.trim().length.toLocaleString("en")} characters
                     </span>
                   </div>
                 </div>
-                <aside
-                  className="workspace-builder__job-guide"
-                  aria-label="Helpful job description details"
-                >
-                  <div className="workspace-builder__job-art" aria-hidden="true">
-                    <span className="workspace-builder__job-paper">
-                      <i />
-                      <i />
-                      <i />
-                      <i />
-                    </span>
-                    <span className="workspace-builder__job-highlight" />
-                  </div>
-                  <p className="workspace-builder__job-guide-label">FOR THE BEST MATCH</p>
-                  <h3>What to include</h3>
-                  <ul>
-                    <li>Key responsibilities</li>
-                    <li>Required skills and tools</li>
-                    <li>What success looks like</li>
-                  </ul>
-                  <p className="workspace-builder__job-guide-note">
-                    We’ll turn the role requirements into a project you can build and discuss.
-                  </p>
-                </aside>
               </div>
             ) : null}
 
             {mode === "idea" ? (
-              <div className="workspace-builder__idea-layout">
-                <div className="workspace-builder__idea-field space-y-2">
-                  <div className="workspace-builder__idea-label">
-                    <Label htmlFor="idea">Describe what you want to build</Label>
-                    <span>PROJECT IDEA</span>
-                  </div>
+              <div className="workspace-builder__field">
+                <Label htmlFor="idea">Describe what you want to build</Label>
+                <div className="workspace-builder__composer">
                   <Textarea
                     id="idea"
+                    ref={ideaRef}
                     rows={5}
+                    maxLength={IDEA_MAX}
                     value={idea}
                     onChange={(e) => setIdea(e.target.value)}
                     placeholder="For example: a dashboard that predicts flight delays from historical data"
                   />
-                  <div className="workspace-builder__examples" aria-label="Example project ideas">
-                    <span>START WITH</span>
-                    {["Predict customer churn", "Track campus events", "Analyse energy use"].map(
-                      (example) => (
-                        <button key={example} type="button" onClick={() => setIdea(example)}>
-                          {example}
-                        </button>
-                      ),
-                    )}
+                  <div className="workspace-builder__composer-bar">
+                    <div
+                      className="workspace-builder__chips"
+                      role="group"
+                      aria-label={idea.trim() ? "Add detail to your idea" : "Example project ideas"}
+                    >
+                      <span>{idea.trim() ? "Add detail" : "Try an example"}</span>
+                      {idea.trim()
+                        ? IDEA_PROMPTS.map((prompt) => (
+                            <button
+                              key={prompt.label}
+                              type="button"
+                              disabled={idea.includes(prompt.starter)}
+                              onClick={() => writeIdea(`${idea.trimEnd()}\n${prompt.starter} `)}
+                            >
+                              {idea.includes(prompt.starter) ? (
+                                <Check aria-hidden="true" />
+                              ) : (
+                                <Plus aria-hidden="true" />
+                              )}
+                              {prompt.label}
+                            </button>
+                          ))
+                        : IDEA_EXAMPLES.map((example) => (
+                            <button key={example} type="button" onClick={() => writeIdea(example)}>
+                              {example}
+                            </button>
+                          ))}
+                    </div>
+                    {idea.length > IDEA_MAX * 0.8 ? (
+                      <span className="workspace-builder__count">
+                        {idea.length}/{IDEA_MAX}
+                      </span>
+                    ) : null}
                   </div>
                 </div>
-                <aside className="workspace-builder__idea-guide" aria-label="Project idea guidance">
-                  <div className="workspace-builder__idea-graphic" aria-hidden="true">
-                    <span className="workspace-builder__idea-ring" />
-                    <span className="workspace-builder__idea-core" />
-                    <span className="workspace-builder__idea-node workspace-builder__idea-node--one" />
-                    <span className="workspace-builder__idea-node workspace-builder__idea-node--two" />
-                    <span className="workspace-builder__idea-node workspace-builder__idea-node--three" />
-                    <span className="workspace-builder__idea-caption">A ROUGH IDEA IS ENOUGH</span>
-                  </div>
-                  <span className="workspace-builder__idea-guide-kicker">START WITH ONE THING</span>
-                  <h3>A problem worth solving.</h3>
-                  <p>Tell us who it helps, what it should do, or what you want to learn.</p>
-                  <div className="workspace-builder__idea-guide-steps">
-                    <span>
-                      <b>01</b> The problem
-                    </span>
-                    <span>
-                      <b>02</b> The people
-                    </span>
-                    <span>
-                      <b>03</b> The outcome
-                    </span>
-                  </div>
-                </aside>
               </div>
             ) : null}
 
-            <div
-              className={cn(
-                "workspace-builder__config-grid",
-                mode === "suggest" ? "is-suggesting" : "is-single",
-              )}
-            >
-              <section className="workspace-builder__config-card workspace-builder__domain-card">
-                <div className="workspace-builder__config-heading">
-                  <span>PROJECT AREA</span>
-                  <Label htmlFor="project-domain">Which domain does it belong to?</Label>
+            <div className="workspace-builder__config">
+              <section className="workspace-builder__field">
+                <p id="project-domain-label" className="workspace-builder__field-label">
+                  {mode === "suggest"
+                    ? "Which field interests you?"
+                    : "Which field does it belong to?"}
+                </p>
+                <div
+                  className="workspace-builder__domains"
+                  role="group"
+                  aria-labelledby="project-domain-label"
+                >
+                  {DOMAINS.map((d) => (
+                    <button
+                      key={d.value}
+                      type="button"
+                      aria-pressed={domain === d.value}
+                      onClick={() => setDomain(d.value)}
+                    >
+                      {d.label}
+                    </button>
+                  ))}
                 </div>
-                <Select value={domain} onValueChange={setDomain}>
-                  <SelectTrigger id="project-domain">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {DOMAINS.map((d) => (
-                      <SelectItem key={d.value} value={d.value}>
-                        {d.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <p className="workspace-builder__domain-note">
-                  <span className={needsDataset ? "is-data" : "is-build"} aria-hidden="true" />
+                <p className="workspace-builder__hint" aria-live="polite">
                   {domain === "cybersecurity"
                     ? "Build defensively; test only systems you own or are authorized to assess."
                     : needsDataset
-                      ? "Includes a dataset selection step."
-                      : "Goes straight to implementation."}
+                      ? "You’ll also choose a dataset for this one."
+                      : "No dataset needed, so you’ll go straight to the build plan."}
                 </p>
               </section>
 
               {mode === "suggest" ? (
                 <>
-                  <section className="workspace-builder__config-card workspace-builder__difficulty-card">
-                    <div className="workspace-builder__config-heading">
-                      <span>PROJECT LEVEL</span>
-                      <p>How challenging should it be?</p>
-                    </div>
+                  <section className="workspace-builder__field">
+                    <p className="workspace-builder__field-label">How challenging should it be?</p>
                     <div
                       className="workspace-builder__difficulty-options"
                       role="group"
@@ -658,62 +643,62 @@ function NewProject() {
                     </div>
                   </section>
 
-                  <section className="workspace-builder__config-card workspace-builder__skills-card">
-                    <div className="workspace-builder__config-heading">
-                      <span>
-                        YOUR TOOLKIT <span className="is-optional">OPTIONAL</span>
-                      </span>
-                      <Label htmlFor="skills">What do you already know?</Label>
-                    </div>
-                    <Textarea
-                      id="skills"
-                      value={skills}
-                      onChange={(e) => setSkills(e.target.value)}
-                      rows={2}
-                      placeholder="Add languages, tools, or skills you want to use"
-                    />
-                    <div
-                      className="workspace-builder__skill-suggestions"
-                      aria-label="Suggested skills"
-                    >
-                      <span>QUICK ADD</span>
-                      {["Python", "SQL", "React", "Figma"].map((skill) => (
-                        <button
-                          key={skill}
-                          type="button"
-                          onClick={() =>
-                            setSkills((current) => {
-                              const values = current
-                                .split(/[\n,;]/)
-                                .map((value) => value.trim())
-                                .filter(Boolean);
-                              return values.some(
-                                (value) => value.toLowerCase() === skill.toLowerCase(),
-                              )
-                                ? current
-                                : [...values, skill].join(", ");
-                            })
-                          }
+                  <section className="workspace-builder__field">
+                    <Label htmlFor="skills">
+                      What do you already know? <span>(optional)</span>
+                    </Label>
+                    <div className="workspace-builder__composer is-compact">
+                      <Textarea
+                        id="skills"
+                        value={skills}
+                        onChange={(e) => setSkills(e.target.value)}
+                        rows={2}
+                        placeholder="Add languages, tools, or skills you want to use"
+                      />
+                      <div className="workspace-builder__composer-bar">
+                        <div
+                          className="workspace-builder__chips"
+                          role="group"
+                          aria-label="Suggested skills"
                         >
-                          + {skill}
-                        </button>
-                      ))}
+                          <span>Quick add</span>
+                          {["Python", "SQL", "React", "Figma"].map((skill) => (
+                            <button
+                              key={skill}
+                              type="button"
+                              onClick={() =>
+                                setSkills((current) => {
+                                  const values = current
+                                    .split(/[\n,;]/)
+                                    .map((value) => value.trim())
+                                    .filter(Boolean);
+                                  return values.some(
+                                    (value) => value.toLowerCase() === skill.toLowerCase(),
+                                  )
+                                    ? current
+                                    : [...values, skill].join(", ");
+                                })
+                              }
+                            >
+                              <Plus aria-hidden="true" />
+                              {skill}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                     </div>
-                    <p className="workspace-builder__skills-note">
-                      We’ll use your toolkit to tailor the project ideas to your experience.
-                    </p>
                   </section>
                 </>
               ) : null}
             </div>
 
             <div className="workspace-builder__form-footer">
-              <p className="text-xs text-muted-foreground">
+              <p>
                 {mode === "job"
                   ? "We’ll match project ideas to the skills and tools in the role."
                   : mode === "suggest"
-                    ? "Your skill level helps us tailor the project ideas."
-                    : "You can refine the idea and project details in the next step."}
+                    ? "Your level and skills shape the ideas we suggest."
+                    : "Next, you’ll choose from project ideas based on this."}
               </p>
               <Button
                 className="workspace-builder__primary"

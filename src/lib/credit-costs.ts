@@ -19,6 +19,7 @@ export type CreditAction =
   | "generate_document"
   | "revise_document"
   | "analyze_document"
+  | "audit_references"
   | "pm_schedule"
   | "pm_raci"
   | "pm_budget"
@@ -44,6 +45,7 @@ export const CREDIT_HOLDS: Record<CreditAction, number> = {
   generate_document: 50,
   revise_document: 8,
   analyze_document: 5,
+  audit_references: 10,
   pm_schedule: 6,
   pm_raci: 5,
   pm_budget: 5,
@@ -65,6 +67,7 @@ export const ACTION_LABELS: Record<string, { label: string; estimate: number }> 
   generate_document: { label: "Writing your document", estimate: 50 },
   revise_document: { label: "Revising your paper", estimate: 8 },
   analyze_document: { label: "Checking originality", estimate: 5 },
+  audit_references: { label: "Checking references", estimate: 10 },
   pm_schedule: { label: "Building your schedule", estimate: 6 },
   pm_raci: { label: "Mapping stakeholders", estimate: 5 },
   pm_budget: { label: "Estimating budget", estimate: 5 },

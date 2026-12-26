@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] Restore a homepage idea pick after email or Google sign-in and carry it into project setup; verified email-session and homepage-return paths in the browser.
+- [x] Let a data project continue without a dataset when the live catalogue search returns no options; verified finalisation with no dataset using a mocked empty catalogue response.
+
 - [x] Fix and verify the selected project-plan error disclosure and direct subscription-write exposure; 66 tests pass, direct account writes are denied, and protected server updates remain permitted.
 - [x] Admins can no longer redeem credit codes they created; verified with a signed-in admin attempt.
 - [x] Subscription price reductions wait for a different admin's approval; raises apply at once.

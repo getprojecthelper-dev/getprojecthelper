@@ -25,3 +25,12 @@ export function asDataset(value: unknown): SelectedDataset | null {
 export function datasetFacts(dataset: SelectedDataset): string {
   return [dataset.source, dataset.format, dataset.size].filter(Boolean).join(" · ");
 }
+
+/** An empty, settled search may be skipped; a selected dataset always takes priority. */
+export function canContinueWithoutDataset(
+  datasets: readonly unknown[] | null,
+  selected: unknown,
+  busy: boolean,
+) {
+  return !busy && selected === null && datasets?.length === 0;
+}

@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 
 import { supabase } from "@/integrations/supabase/client";
 import { useQueryClient } from "@tanstack/react-query";
-import { useRouter, useRouterState } from "@tanstack/react-router";
+import { useRouter, useRouterState, type AnyRouter } from "@tanstack/react-router";
 import {
   clearPasswordRecoveryPending,
   isPasswordRecoveryPending,
@@ -21,6 +21,26 @@ const AuthContext = createContext<AuthContextValue>({
   user: null,
   loading: true,
 });
+
+function pendingProjectPick() {
+  if (typeof window === "undefined") return null;
+  try {
+    const pick = window.sessionStorage.getItem("gph:pending-pick");
+    return pick?.trim() ? pick : null;
+  } catch {
+    return null;
+  }
+}
+
+function navigateAfterAuth(router: AnyRouter, replace: boolean) {
+  const pick = pendingProjectPick();
+  const options = replace ? { replace: true } : {};
+  if (pick) {
+    void router.navigate({ to: "/new-project", search: { pick }, ...options });
+  } else {
+    void router.navigate({ to: "/welcome", ...options });
+  }
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
@@ -47,10 +67,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (event !== "SIGNED_OUT") void queryClient.invalidateQueries();
       }
       if (event === "SIGNED_IN") {
-        // Leave public pages and deep links accessible while signed in.
+        // Leave public pages accessible, except when a saved idea is waiting
+        // for the visitor to finish signing in (including an OAuth return).
         const path = router.state.location.pathname;
-        if (path === "/auth" && !isPasswordRecoveryPending()) {
-          void router.navigate({ to: "/welcome" });
+        const hasPendingPick = pendingProjectPick() !== null;
+        if (
+          !isPasswordRecoveryPending() &&
+          (path === "/auth" || (path === "/" && hasPendingPick))
+        ) {
+          navigateAfterAuth(router, false);
         }
       }
     });
@@ -84,9 +109,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    // The login page is unnecessary with a session; the homepage stays public.
-    if (pathname === "/auth") {
-      void router.navigate({ to: "/welcome", replace: true });
+    // The login page is unnecessary with a session; the homepage stays public
+    // unless an idea was picked just before sign-in and is ready to restore.
+    if (pathname === "/auth" || (pathname === "/" && pendingProjectPick())) {
+      navigateAfterAuth(router, true);
     }
   }, [loading, pathname, router, session]);
 

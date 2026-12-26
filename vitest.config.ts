@@ -7,6 +7,7 @@ export default defineConfig({
     include: [
       "src/hooks/use-auth.test.tsx",
       "src/lib/checkout-contact.test.ts",
+      "src/lib/dataset-selection.test.ts",
       "src/lib/plans.test.ts",
       "src/lib/pm.functions.test.ts",
       "src/lib/subscription-plan-prices.functions.test.ts",

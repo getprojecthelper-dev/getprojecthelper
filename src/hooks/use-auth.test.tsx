@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Session } from "@supabase/supabase-js";
 
 const state = vi.hoisted(() => ({
@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   invalidate: vi.fn(),
   invalidateQueries: vi.fn(),
   pendingRecovery: false,
+  pendingPick: null as string | null,
   listener: undefined as ((event: string, session: Session | null) => void) | undefined,
   session: { user: { id: "test-user" } } as Session,
 }));
@@ -61,6 +62,14 @@ describe("signed-in navigation", () => {
     state.effects = [];
     state.listener = undefined;
     state.pendingRecovery = false;
+    state.pendingPick = null;
+    vi.stubGlobal("window", {
+      sessionStorage: { getItem: () => state.pendingPick },
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it.each(["/", "/pricing", "/premade", "/welcome"])(
@@ -82,6 +91,37 @@ describe("signed-in navigation", () => {
     state.navigate.mockClear();
     state.listener?.("SIGNED_IN", state.session);
     expect(state.navigate).toHaveBeenCalledWith({ to: "/welcome" });
+  });
+
+  it("restores a picked idea instead of opening the workspace after sign-up", () => {
+    const pick = JSON.stringify({ title: "Air quality analysis", summary: "Compare sensors" });
+    state.pendingPick = pick;
+    runProvider("/auth");
+    expect(state.navigate).toHaveBeenCalledWith({
+      to: "/new-project",
+      search: { pick },
+      replace: true,
+    });
+  });
+
+  it("restores a picked idea after a new sign-in", () => {
+    const pick = JSON.stringify({ title: "Air quality analysis" });
+    state.pendingPick = pick;
+    runProvider("/auth");
+    state.navigate.mockClear();
+    state.listener?.("SIGNED_IN", state.session);
+    expect(state.navigate).toHaveBeenCalledWith({ to: "/new-project", search: { pick } });
+  });
+
+  it("restores a picked idea when OAuth returns to the homepage", () => {
+    const pick = JSON.stringify({ title: "Air quality analysis" });
+    state.pendingPick = pick;
+    runProvider("/");
+    expect(state.navigate).toHaveBeenCalledWith({
+      to: "/new-project",
+      search: { pick },
+      replace: true,
+    });
   });
 
   it("prioritizes password recovery over workspace redirects", () => {

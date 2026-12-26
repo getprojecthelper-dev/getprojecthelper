@@ -10,11 +10,8 @@ import {
   ExternalLink,
   Loader2,
   Plus,
-  RefreshCw,
   Sparkles,
   Target,
-  TrendingUp,
-  Trophy,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -125,27 +122,10 @@ const CODE_LEVELS: {
   },
 ];
 
-const difficultyTone = (value: string) => {
-  const key = value.toLowerCase();
-  if (key.includes("easy") || key.includes("beginner"))
-    return "border-success/30 bg-success/10 text-success";
-  if (key.includes("hard") || key.includes("advanced"))
-    return "border-destructive/30 bg-destructive/10 text-destructive";
-  return "border-info/30 bg-info/10 text-info";
-};
-
 const marketLabel = (score: number) =>
   score >= 80 ? "High demand" : score >= 60 ? "Solid demand" : "Niche demand";
 
-const marketTone = (score: number) =>
-  score >= 80
-    ? "border-success/30 bg-success/10 text-success"
-    : score >= 60
-      ? "border-warning/30 bg-warning/10 text-warning"
-      : "border-border bg-muted/50 text-muted-foreground";
-
-const marketBar = (score: number) =>
-  score >= 80 ? "bg-success" : score >= 60 ? "bg-warning" : "bg-muted-foreground/50";
+const marketTier = (score: number) => (score >= 80 ? "high" : score >= 60 ? "solid" : "niche");
 
 function NewProject() {
   const { idea: initialIdea, pick: initialPick } = Route.useSearch();
@@ -204,6 +184,14 @@ function NewProject() {
 
   const needsDataset = isDataDomain(domain);
   const canSkipDataset = canContinueWithoutDataset(datasets, dataset, busy);
+  const picks = pages[page] ?? [];
+  const topScore = Math.max(0, ...picks.map((p) => p.market_score ?? 0));
+  const topPick = picks.find((p) => p.market_score === topScore);
+  const picksRef = useRef<HTMLDivElement>(null);
+  // The controls sit below the cards, so bring a new set into view from its top.
+  useEffect(() => {
+    if (step === 1) picksRef.current?.scrollIntoView({ block: "start" });
+  }, [step, page]);
   const seen = Object.values(pages)
     .flat()
     .map((p) => p.title);
@@ -410,11 +398,18 @@ function NewProject() {
     <div className="workspace-home-surface landing-editorial workspace-builder min-h-[calc(100vh-7rem)] w-full">
       <main className="mx-auto w-full max-w-[76rem] px-5 py-7 sm:px-8 lg:px-10 lg:py-9">
         <header className="workspace-builder__header">
-          <h1 className="mt-2 font-display text-[clamp(2.2rem,4vw,3.5rem)] font-semibold leading-[1.02] tracking-[-.065em]">
-            Start with your idea.
+          <h1
+            className={cn(
+              "mt-2 font-display font-semibold leading-[1.02] tracking-[-.065em]",
+              step === 1 ? "text-[clamp(1.9rem,3vw,2.5rem)]" : "text-[clamp(2.2rem,4vw,3.5rem)]",
+            )}
+          >
+            {step === 1 ? "Pick a project to build" : "Start with your idea."}
           </h1>
           <p className="mt-3 max-w-2xl text-base leading-7 text-muted-foreground">
-            We’ll help shape it into a project plan, then guide you through the build.
+            {step === 1
+              ? "Choose the one you’d most like to work on. Next, we’ll look for research to support it."
+              : "We’ll help shape it into a project plan, then guide you through the build."}
           </p>
         </header>
 
@@ -717,144 +712,93 @@ function NewProject() {
         ) : null}
 
         {step === 1 ? (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <p className="text-sm text-muted-foreground">
-                Suggested projects — page {page}. Not a fit? Load the next set.
-              </p>
-              <div className="flex gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={busy || page === 1}
-                  onClick={() => void loadPage(page - 1)}
-                >
-                  Previous
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => void loadPage(page + 1)}
-                >
-                  {busy ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <RefreshCw className="h-4 w-4" />
-                  )}
-                  Next 4
-                </Button>
-              </div>
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-2">
-              {(() => {
-                const list = pages[page] ?? [];
-                const best = list.reduce(
-                  (top, p) => ((p.market_score ?? 0) > (top?.market_score ?? -1) ? p : top),
-                  null as SuggestedProject | null,
-                );
-                return list.map((project) => {
-                  const score = project.market_score ?? 0;
-                  const isTop = best?.title === project.title && score > 0;
-                  return (
-                    <div
-                      key={project.title}
-                      className={cn(
-                        "workspace-builder__project-option panel relative flex flex-col gap-3 p-5",
-                        isTop && "border-success/40 ring-1 ring-success/30",
-                      )}
-                    >
-                      {isTop ? (
-                        <span className="absolute -top-2.5 left-5 inline-flex items-center gap-1 rounded-full border border-success/40 bg-success/15 px-2 py-0.5 text-[11px] font-semibold text-success">
-                          <Trophy className="h-3 w-3" /> Highest market potential
-                        </span>
-                      ) : null}
-                      <div>
-                        <h2 className="font-display text-lg">{project.title}</h2>
-                        <span
-                          className={cn(
-                            "mt-1 inline-flex rounded-full border px-2 py-0.5 text-xs font-medium",
-                            difficultyTone(project.difficulty),
-                          )}
-                        >
-                          {project.difficulty}
-                        </span>
-                      </div>
-                      <p className="text-sm text-muted-foreground">{project.description}</p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {project.tech_stack.map((tech) => (
-                          <span
-                            key={tech}
-                            className="rounded-full border border-border bg-muted/50 px-2 py-0.5 text-xs"
-                          >
-                            {tech}
-                          </span>
-                        ))}
-                      </div>
-
-                      {score > 0 ? (
-                        <div className="rounded-xl border border-border bg-muted/30 p-3">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                              <TrendingUp className="h-3.5 w-3.5" /> Market potential
-                            </span>
-                            <span
-                              className={cn(
-                                "rounded-full border px-2 py-0.5 text-xs font-medium",
-                                marketTone(score),
-                              )}
-                            >
-                              {marketLabel(score)} · {score}/100
-                            </span>
-                          </div>
-                          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                            <div
-                              className={cn("h-full rounded-full transition-all", marketBar(score))}
-                              style={{ width: `${score}%` }}
-                            />
-                          </div>
-                          {project.market_reason ? (
-                            <p className="mt-2 text-xs text-muted-foreground">
-                              {project.market_reason}
-                            </p>
-                          ) : null}
-                          {project.market_signals?.length ? (
-                            <div className="mt-2 flex flex-wrap gap-1.5">
-                              {project.market_signals.map((signal) => (
-                                <span
-                                  key={signal}
-                                  className="rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[11px] text-primary"
-                                >
-                                  {signal}
-                                </span>
-                              ))}
-                            </div>
-                          ) : null}
-                        </div>
-                      ) : null}
-
-                      <Button
-                        className="mt-auto"
-                        onClick={() => void pickProject(project)}
-                        disabled={busy}
-                      >
-                        Create this project <ArrowRight className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  );
-                });
-              })()}
-              {busy && !pages[page] ? (
-                <div className="panel flex items-center gap-2 p-6 text-sm text-muted-foreground">
-                  <Loader2 className="h-4 w-4 animate-spin" /> Finding projects for your idea…
-                </div>
+          <div ref={picksRef} className="workspace-builder__picks">
+            <div className="workspace-builder__picks-bar">
+              <Button variant="outline" size="sm" disabled={busy} onClick={() => setStep(0)}>
+                <ArrowLeft className="h-4 w-4" /> Edit your idea
+              </Button>
+              {picks.some((p) => p.market_score > 0) ? (
+                <p>Demand scores are AI estimates, so use them as a guide.</p>
               ) : null}
             </div>
 
+            {busy ? (
+              <p className="workspace-builder__picks-status" role="status">
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                {picks.length ? "Finding 4 more projects…" : "Finding projects for you…"}
+              </p>
+            ) : picks.length === 0 ? (
+              <div className="workspace-builder__picks-status" role="alert">
+                <p>No projects were found this time.</p>
+                <Button size="sm" onClick={() => void loadPage(page, true)}>
+                  Try again
+                </Button>
+              </div>
+            ) : null}
+
+            <ul className={cn("workspace-builder__pick-list", busy && "is-loading")}>
+              {picks.map((project) => {
+                const score = project.market_score ?? 0;
+                const isTop = topScore > 0 && project === topPick;
+                return (
+                  <li
+                    key={project.title}
+                    className={cn("workspace-builder__pick", isTop && "is-top")}
+                  >
+                    <p className="workspace-builder__pick-meta">
+                      <span>{project.difficulty}</span>
+                      {isTop ? <strong>Highest demand here</strong> : null}
+                    </p>
+                    <h2>{project.title}</h2>
+                    <p className="workspace-builder__pick-description">{project.description}</p>
+                    <dl className="workspace-builder__pick-facts">
+                      <div>
+                        <dt>You’ll use</dt>
+                        <dd>{project.tech_stack.join(", ")}</dd>
+                      </div>
+                      {project.market_signals?.length ? (
+                        <div>
+                          <dt>You’ll show</dt>
+                          <dd>{project.market_signals.join(", ")}</dd>
+                        </div>
+                      ) : null}
+                      {score > 0 ? (
+                        <div>
+                          <dt>Demand</dt>
+                          <dd>
+                            <span className={`workspace-builder__demand is-${marketTier(score)}`}>
+                              <span aria-hidden="true">
+                                <i style={{ width: `${score}%` }} />
+                              </span>
+                              {marketLabel(score)}, {score}/100
+                            </span>
+                            {project.market_reason ? (
+                              <span className="workspace-builder__demand-reason">
+                                {project.market_reason}
+                              </span>
+                            ) : null}
+                          </dd>
+                        </div>
+                      ) : null}
+                    </dl>
+                    <Button
+                      variant={isTop ? "default" : "outline"}
+                      className="workspace-builder__pick-action"
+                      onClick={() => pickProject(project)}
+                      disabled={busy}
+                      aria-label={`Choose ${project.title}`}
+                    >
+                      Choose this project <ArrowRight className="h-4 w-4" />
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+
             <nav
               aria-label="Suggestion pages"
-              className="flex flex-wrap items-center justify-center gap-2 pt-2"
+              hidden={!picks.length}
+              className="workspace-builder__picks-nav"
             >
               <Button
                 variant="outline"
@@ -882,11 +826,12 @@ function NewProject() {
                 ))}
               <Button
                 size="sm"
+                variant="outline"
                 disabled={busy || page >= 20}
                 onClick={() => void loadPage(page + 1)}
               >
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                {pages[page + 1] ? "Next page" : "Show 4 new ideas"}
+                {pages[page + 1] ? "Next" : "None of these? Show 4 more"}
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </nav>

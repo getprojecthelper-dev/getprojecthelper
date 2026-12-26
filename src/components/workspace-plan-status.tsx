@@ -32,7 +32,7 @@ export function WorkspacePlanStatus({ justPaid }: { justPaid: boolean }) {
 
   if (justPaid && !paid) {
     return (
-      <div className="panel mt-4 flex items-center gap-3 p-4 text-sm">
+      <div className="panel flex items-center gap-3 p-4 text-sm">
         <Loader2 className="h-4 w-4 animate-spin text-primary" />
         Payment received — activating your plan…
       </div>
@@ -41,7 +41,7 @@ export function WorkspacePlanStatus({ justPaid }: { justPaid: boolean }) {
 
   const ends = data.periodEnd ? new Date(data.periodEnd).toLocaleDateString() : null;
   return (
-    <div className="panel mt-4 flex flex-wrap items-center justify-between gap-3 p-4">
+    <div className="panel flex flex-wrap items-center justify-between gap-3 p-4">
       <div className="flex items-center gap-3">
         <CheckCircle2 className={paid ? "h-5 w-5 text-primary" : "h-5 w-5 text-muted-foreground"} />
         <div>

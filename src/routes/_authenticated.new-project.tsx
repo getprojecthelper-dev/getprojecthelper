@@ -36,12 +36,7 @@ import { DOMAINS } from "@/lib/project-domain";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/new-project")({
-  validateSearch: (
-    search: Record<string, unknown>,
-  ): { idea?: string; pick?: string; start?: "suggest" | "job" } => ({
-    ...(search["start"] === "suggest" || search["start"] === "job"
-      ? { start: search["start"] }
-      : {}),
+  validateSearch: (search: Record<string, unknown>): { idea?: string; pick?: string } => ({
     ...(typeof search["idea"] === "string" ? { idea: search["idea"].slice(0, 600) } : {}),
     // The router parses JSON-looking values, so a pick may arrive as an object.
     ...(typeof search["pick"] === "string"
@@ -133,7 +128,7 @@ const marketLabel = (score: number) =>
 const marketTier = (score: number) => (score >= 80 ? "high" : score >= 60 ? "solid" : "niche");
 
 function NewProject() {
-  const { idea: initialIdea, pick: initialPick, start } = Route.useSearch();
+  const { idea: initialIdea, pick: initialPick } = Route.useSearch();
   const navigate = useNavigate();
   const suggest = withMeter("suggest_projects", useServerFn(suggestProjects));
   const datasetSearch = withMeter("find_datasets", useServerFn(findDatasets));
@@ -141,7 +136,7 @@ function NewProject() {
   const create = withMeter("create_project", useServerFn(createGuidedProject));
 
   const [step, setStep] = useState(0);
-  const [mode, setMode] = useState<"idea" | "suggest" | "job">(start ?? "idea");
+  const [mode, setMode] = useState<"idea" | "suggest" | "job">("idea");
   const [difficulty, setDifficulty] = useState<Difficulty>("intermediate");
   const [idea, setIdea] = useState(initialIdea ?? "");
   const ideaRef = useRef<HTMLTextAreaElement>(null);

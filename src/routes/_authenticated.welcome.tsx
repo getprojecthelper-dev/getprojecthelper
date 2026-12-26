@@ -1,26 +1,32 @@
 import "@/components/workspace-home.css";
 import { createFileRoute, Link, useRouterState } from "@tanstack/react-router";
-import { ArrowRight, ChevronDown } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronRight } from "lucide-react";
 
 import { MaterialIcon } from "@/components/material-icon";
+import { useAuth } from "@/hooks/use-auth";
+import { useIsAdmin } from "@/hooks/use-is-admin";
+import { usePremadeAvailability } from "@/hooks/use-site-availability";
 import { useProjectsOverview, type ProjectOverview } from "@/lib/db";
+import { canOpenPremade } from "@/lib/site-availability";
 import { WorkspacePlanStatus } from "@/components/workspace-plan-status";
-import { StartProject, TopicList } from "@/components/workspace-start";
 
 /** The places a project's work happens, named the same everywhere on this page. */
 const PROJECT_TOOLS = [
   {
     title: "Documentation",
+    detail: "Write reports and papers",
     icon: "description",
     to: "/projects/$projectId/documents",
   },
   {
     title: "Viva practice",
+    detail: "Rehearse questions and answers",
     icon: "record_voice_over",
     to: "/projects/$projectId/review",
   },
   {
     title: "AI Mentor",
+    detail: "Ask for help when you’re stuck",
     icon: "support_agent",
     to: "/projects/$projectId/mentor",
   },
@@ -48,43 +54,50 @@ export const Route = createFileRoute("/_authenticated/welcome")({
   component: WelcomePage,
 });
 
+function ProgressBar({ value }: { value: number }) {
+  return (
+    <span className="workspace-home__bar" aria-hidden="true">
+      <span style={{ width: `${Math.min(100, value)}%` }} />
+    </span>
+  );
+}
+
 function CurrentProject({ overview }: { overview: ProjectOverview }) {
   const { project, progress, resumeSection, buildTotal, buildConfirmed } = overview;
   const params = { projectId: project.id };
   return (
     <section className="workspace-home__current" aria-labelledby="current-project">
-      <h1 id="current-project">{project.name}</h1>
-      {buildTotal ? (
-        <div className="workspace-home__steps" aria-hidden="true">
-          {Array.from({ length: buildTotal }, (_, index) => (
-            <span
-              key={index}
-              className={
-                index < buildConfirmed ? "is-done" : index === buildConfirmed ? "is-next" : ""
-              }
-            />
-          ))}
+      <div className="workspace-home__current-main">
+        <div className="min-w-0">
+          <h2 id="current-project">{project.name}</h2>
+          <p className="workspace-home__next">
+            {resumeSection && buildTotal ? (
+              <>
+                Next step: <strong>{resumeSection.title}</strong>
+              </>
+            ) : (
+              "Open your build plan to see the first step."
+            )}
+          </p>
         </div>
-      ) : null}
-      <div className="workspace-home__next">
-        <p>
-          <strong>
-            {resumeSection && buildTotal ? resumeSection.title : "Open your build plan"}
-          </strong>
-          <span>
-            {buildTotal
-              ? `Your next step. ${buildConfirmed} of ${buildTotal} done.`
-              : "See the steps for this project."}
-          </span>
-        </p>
         <Link to="/projects/$projectId/build" params={params} className="workspace-home__action">
-          {progress > 0 ? "Continue building" : "Start building"}
+          {progress > 0 ? "Continue building" : "Start building"} <ArrowRight aria-hidden="true" />
         </Link>
+        <div className="workspace-home__progress">
+          <ProgressBar value={progress} />
+          <span>
+            {buildTotal ? `${buildConfirmed} of ${buildTotal} steps done` : `${progress}% done`}
+          </span>
+        </div>
       </div>
-      <nav className="workspace-home__tools" aria-label={`Tools for ${project.name}`}>
+      <nav className="workspace-home__shortcuts" aria-label={`Tools for ${project.name}`}>
         {PROJECT_TOOLS.map((tool) => (
           <Link key={tool.to} to={tool.to} params={params}>
-            {tool.title}
+            <MaterialIcon name={tool.icon} />
+            <span className="min-w-0">
+              <span className="workspace-home__label">{tool.title}</span>
+              <span className="workspace-home__detail">{tool.detail}</span>
+            </span>
           </Link>
         ))}
       </nav>
@@ -92,39 +105,82 @@ function CurrentProject({ overview }: { overview: ProjectOverview }) {
   );
 }
 
-function OtherProjects({
-  list,
-  total,
-  hasCurrent,
-}: {
-  list: ProjectOverview[];
-  total: number;
-  hasCurrent: boolean;
-}) {
+function OtherProjects({ list, total }: { list: ProjectOverview[]; total: number }) {
   return (
     <section aria-labelledby="other-projects">
-      <div className="workspace-home__list-head">
-        <h2 id="other-projects">{hasCurrent ? "Your other projects" : "Finished"}</h2>
-        <Link to="/dashboard" className="workspace-home__all">
-          See all {total}
-        </Link>
+      <div className="workspace-home__section-head">
+        <h2 id="other-projects">Your other projects</h2>
+        <Link to="/dashboard">See all {total} projects</Link>
       </div>
-      {list.map((o) => (
-        <Link
-          key={o.project.id}
-          to="/projects/$projectId/build"
-          params={{ projectId: o.project.id }}
-          className="workspace-home__row"
-        >
-          <strong>{o.project.name}</strong>
-          <span>
-            {o.progress >= 100 ? "Finished" : (o.resumeSection?.title ?? "Open your build plan")}
-          </span>
-          <span>
-            {o.buildTotal ? `${o.buildConfirmed} of ${o.buildTotal} steps` : `${o.progress}%`}
+      <div className="workspace-home__rows">
+        {list.map((o) => (
+          <Link
+            key={o.project.id}
+            to="/projects/$projectId/build"
+            params={{ projectId: o.project.id }}
+            className="workspace-home__row"
+          >
+            <span className="min-w-0">
+              <span className="workspace-home__label">{o.project.name}</span>
+              <span className="workspace-home__detail">
+                {o.progress >= 100
+                  ? "Finished"
+                  : o.resumeSection
+                    ? `Next step: ${o.resumeSection.title}`
+                    : "Open your build plan"}
+              </span>
+            </span>
+            <span className="workspace-home__progress">
+              <ProgressBar value={o.progress} />
+              <span>{o.progress}%</span>
+            </span>
+            <ChevronRight aria-hidden="true" />
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function StartSomething({ first }: { first: boolean }) {
+  const availability = usePremadeAvailability();
+  const { isAdmin } = useIsAdmin();
+  const buyOpen = canOpenPremade(availability.data === true, isAdmin);
+  const buy = (detail: string) => (
+    <>
+      <MaterialIcon name={buyOpen ? "shopping_bag" : "lock"} />
+      <span className="min-w-0">
+        <span className="workspace-home__label">Buy a ready-made project</span>
+        <span className="workspace-home__detail">{detail}</span>
+      </span>
+    </>
+  );
+
+  return (
+    <section aria-labelledby="start-project">
+      <div className="workspace-home__section-head">
+        <h2 id="start-project">{first ? "Choose how to start" : "Start a new project"}</h2>
+      </div>
+      <div className="workspace-home__choices">
+        <Link to="/new-project" className="workspace-home__choice">
+          <MaterialIcon name="add_circle" />
+          <span className="min-w-0">
+            <span className="workspace-home__label">Build your own</span>
+            <span className="workspace-home__detail">
+              Start from an idea, a suggestion or a job description.
+            </span>
           </span>
         </Link>
-      ))}
+        {buyOpen ? (
+          <Link to="/premade" className="workspace-home__choice">
+            {buy("Pay once and follow a guided project.")}
+          </Link>
+        ) : (
+          <div className="workspace-home__choice is-closed">
+            {buy("Not open yet. You can build your own for now.")}
+          </div>
+        )}
+      </div>
     </section>
   );
 }
@@ -169,12 +225,14 @@ function WorkspaceTools({ overviews }: { overviews: ProjectOverview[] }) {
 
 function WelcomePage() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const { session } = useAuth();
   const justPaid =
     typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).get("plan") === "success";
+  const fullName = String(session?.user.user_metadata?.["full_name"] ?? "").trim();
+  const firstName = fullName.split(/\s+/)[0];
   const { data, isLoading, isError, refetch } = useProjectsOverview();
   const overviews = data ?? [];
-  const isNew = !isLoading && !isError && !overviews.length;
   const current = overviews.find((o) => o.progress < 100);
   const others = [
     ...overviews.filter((o) => o !== current && o.progress < 100),
@@ -185,6 +243,7 @@ function WelcomePage() {
     <div className="welcome-screen workspace-home-surface landing-editorial min-h-[calc(100vh-4rem)] w-full">
       <div className="workspace-home-layout mx-auto grid w-full max-w-none grid-cols-1 gap-5 px-4 py-6 sm:px-6 sm:py-9 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-10 xl:px-10">
         <aside className="workspace-home-sidebar" aria-label="Workspace sidebar">
+          <p className="workspace-home-sidebar__label">Workspace</p>
           <nav className="workspace-home-sidebar__nav" aria-label="Workspace navigation">
             {NAV.map((item) => (
               <Link
@@ -201,7 +260,18 @@ function WelcomePage() {
           <WorkspaceTools overviews={overviews} />
         </aside>
         <main className="workspace-home min-w-0">
-          {isNew || current ? null : <h1>Your projects</h1>}
+          <header className="workspace-home__header">
+            <h1>{firstName ? `Good to see you, ${firstName}` : "Good to see you"}</h1>
+            <p>
+              {current
+                ? "Here’s where you left off."
+                : overviews.length
+                  ? "Everything here is finished. Ready for the next one?"
+                  : isLoading || isError
+                    ? "Your projects and tools are here."
+                    : "Start your first project and we’ll guide you through each step."}
+            </p>
+          </header>
 
           {justPaid ? <WorkspacePlanStatus justPaid /> : null}
 
@@ -219,11 +289,8 @@ function WelcomePage() {
           ) : null}
 
           {current ? <CurrentProject overview={current} /> : null}
-          {others.length ? (
-            <OtherProjects list={others} total={overviews.length} hasCurrent={Boolean(current)} />
-          ) : null}
-          <StartProject first={isNew} />
-          {isNew ? <TopicList /> : null}
+          {others.length ? <OtherProjects list={others} total={overviews.length} /> : null}
+          <StartSomething first={!isLoading && !isError && !overviews.length} />
           {justPaid ? null : <WorkspacePlanStatus justPaid={false} />}
         </main>
       </div>

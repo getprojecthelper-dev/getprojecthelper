@@ -202,7 +202,7 @@ const oneTimePlanOrderSchema = z.object({
   id: z.string().uuid(), user_id: z.string().uuid(), plan_id: z.enum(["starter", "student", "professional"]),
   environment: z.enum(["sandbox", "live"]), amount_minor: z.number().int().positive(),
   currency: z.enum(["INR", "USD"]), provider_order_id: z.string().nullable(), provider_payment_id: z.string().nullable(),
-  status: z.enum(["pending", "paid"]), subscription_id: z.string().uuid().nullable(),
+  status: z.enum(["pending", "paid", "refunded"]), subscription_id: z.string().uuid().nullable(),
 });
 export async function confirmOneTimePlanOrder(id: string, deadline?: number) {
   const db = await adminDb();
@@ -210,6 +210,7 @@ export async function confirmOneTimePlanOrder(id: string, deadline?: number) {
   if (error) throw error;
   if (!raw) return { paid: false };
   const stored = oneTimePlanOrderSchema.parse(raw);
+  if (stored.status === "refunded") return { paid: false };
   if (stored.status === "paid") return { paid: true, subscriptionId: stored.subscription_id };
   if (!stored.provider_order_id || stored.environment !== razorpayConfig().environment) return { paid: false };
   const options = deadline ? { deadline } : {};
@@ -234,4 +235,30 @@ export async function confirmOneTimePlanOrder(id: string, deadline?: number) {
   });
   if (fulfilError) throw fulfilError;
   return { paid: true, subscriptionId };
+}
+
+const refundedPaymentSchema = z.object({ id: z.string(), order_id: z.string().nullable(), amount: z.number().int(), amount_refunded: z.number().int().nullable(), currency: z.string() });
+const disputeSchema = z.object({ id: z.string(), payment_id: z.string(), status: z.string() });
+/** Money returned in full, or lost in a dispute, ends the one-time plan and removes the
+ * credits that purchase added. The signed event is only a hint: Razorpay is read again here. */
+export async function revokeRefundedPlanOrder(id: string, deadline?: number, disputeId?: string) {
+  const db = await adminDb();
+  const { data: raw, error } = await db.from("razorpay_plan_orders").select("*").eq("id", id).maybeSingle();
+  if (error) throw error;
+  if (!raw) return { revoked: false };
+  const stored = oneTimePlanOrderSchema.parse(raw);
+  if (stored.status !== "paid" || !stored.provider_payment_id || !stored.provider_order_id) return { revoked: false };
+  if (stored.environment !== razorpayConfig().environment) return { revoked: false };
+  const options = deadline ? { deadline } : {};
+  const payment = refundedPaymentSchema.parse(await razorpay(`payments/${stored.provider_payment_id}`, options));
+  if (payment.id !== stored.provider_payment_id || payment.order_id !== stored.provider_order_id) throw new Error("Refund could not be verified.");
+  let reason: "refund" | "dispute" | null = (payment.amount_refunded ?? 0) >= stored.amount_minor ? "refund" : null;
+  if (!reason && disputeId) {
+    const dispute = disputeSchema.parse(await razorpay(`disputes/${disputeId}`, options));
+    if (dispute.id === disputeId && dispute.payment_id === stored.provider_payment_id && dispute.status === "lost") reason = "dispute";
+  }
+  if (!reason) return { revoked: false };
+  const { error: revokeError } = await db.rpc("revoke_razorpay_plan_order", { _id: stored.id, _payment_id: stored.provider_payment_id, _reason: reason });
+  if (revokeError) throw revokeError;
+  return { revoked: true };
 }

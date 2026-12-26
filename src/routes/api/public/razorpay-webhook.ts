@@ -8,6 +8,7 @@ const eventSchema = z.object({
     payment: z.object({ entity: z.object({ order_id: z.string().max(100).nullable().optional() }) }).optional(),
     order: z.object({ entity: z.object({ id: z.string().max(100) }) }).optional(),
     subscription: z.object({ entity: z.object({ id: z.string().max(100) }) }).optional(),
+    dispute: z.object({ entity: z.object({ id: z.string().max(100) }) }).optional(),
   }),
 });
 function isValidWebhookSignature(body: Buffer, signature: string) {
@@ -31,7 +32,7 @@ export const Route = createFileRoute("/api/public/razorpay-webhook")({
     try {
       // The signed event is a lookup hint only. Granting access still requires
       // an authenticated Razorpay API read and exact amount/currency/payment checks.
-      const { adminDb, confirmOrder, confirmOneTimePlanOrder, syncSubscription } = await import("@/lib/razorpay.server");
+      const { adminDb, confirmOrder, confirmOneTimePlanOrder, revokeRefundedPlanOrder, syncSubscription } = await import("@/lib/razorpay.server");
       const db = await adminDb();
       const subId = parsed.payload.subscription?.entity.id;
       if (subId && parsed.event.startsWith("subscription.")) {
@@ -45,7 +46,11 @@ export const Route = createFileRoute("/api/public/razorpay-webhook")({
           else {
             const { data: planOrder, error: planError } = await db.from("razorpay_plan_orders").select("id").eq("provider_order_id", id).maybeSingle();
             if (planError) throw planError;
-            if (planOrder) await confirmOneTimePlanOrder(planOrder.id, deadline);
+            if (planOrder) {
+              const returned = parsed.event.startsWith("refund.") || parsed.event === "payment.refunded" || parsed.event.startsWith("payment.dispute.");
+              if (returned) await revokeRefundedPlanOrder(planOrder.id, deadline, parsed.payload.dispute?.entity.id);
+              else await confirmOneTimePlanOrder(planOrder.id, deadline);
+            }
           }
         }
       }

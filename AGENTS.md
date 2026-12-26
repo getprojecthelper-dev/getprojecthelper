@@ -33,3 +33,4 @@
 - Shared PM insert failures return a generic retry message, never destination names or raw database errors, to keep storage internals private.
 - Subscription price reductions go through `subscription_plan_price_requests` and apply only via the service-role approval function, which rejects the requester as approver; raises upsert directly. Keeps a single admin from cutting a price and buying at it.
 - Completed projects are read-only in the database (project row and every `project_id` child table, admin-owned projects exempt), and `holdCredits` refuses AI work on them before reserving credits so nobody is charged for a save that will be rejected.
+- One-time plan refunds and lost disputes are confirmed by a fresh Razorpay read, then revoked atomically by `revoke_razorpay_plan_order` (plan ended, purchase's credits removed); refunded orders never fulfil again, so returned money cannot fund AI work.

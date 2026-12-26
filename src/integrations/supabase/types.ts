@@ -918,6 +918,8 @@ export type Database = {
           plan_id: string
           provider_order_id: string | null
           provider_payment_id: string | null
+          refund_reason: string | null
+          refunded_at: string | null
           status: string
           subscription_id: string | null
           user_id: string
@@ -934,6 +936,8 @@ export type Database = {
           plan_id: string
           provider_order_id?: string | null
           provider_payment_id?: string | null
+          refund_reason?: string | null
+          refunded_at?: string | null
           status?: string
           subscription_id?: string | null
           user_id: string
@@ -949,6 +953,8 @@ export type Database = {
           plan_id?: string
           provider_order_id?: string | null
           provider_payment_id?: string | null
+          refund_reason?: string | null
+          refunded_at?: string | null
           status?: string
           subscription_id?: string | null
           user_id?: string
@@ -1904,6 +1910,10 @@ export type Database = {
       reset_plan_credits: {
         Args: { _credits: number; _ref: string; _user_id: string }
         Returns: undefined
+      }
+      revoke_razorpay_plan_order: {
+        Args: { _id: string; _payment_id: string; _reason: string }
+        Returns: number
       }
       settle_credit_hold: {
         Args: { _actual: number; _hold_id: string }

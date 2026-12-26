@@ -49,3 +49,6 @@
 - [ ] Verify signup OTP delivery and acceptance with a real inbox after publishing (requires a user-controlled email recipient).
 - [x] Fix Gmail test-email bounces by aligning the visible sender with the verified mail domain and publishing the correction.
 - [x] Sent a fresh corrected-sender test to shantanududhankar670@gmail.com at 17:30 UTC on December 11; accepted with no subsequent bounce, unlike the earlier tests. Inbox placement is not recorded by delivery events.
+
+- [x] Remove one-time plan access and credits when Razorpay confirms a full refund or lost dispute.
+- [ ] Confirm refund notifications reach the app with a real refunded test payment (needs the refund and dispute events switched on in the Razorpay webhook settings).

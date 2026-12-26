@@ -1,7 +1,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 const { db, from, rpc } = vi.hoisted(() => { const from = vi.fn(), rpc = vi.fn(); return { from, rpc, db: { from, rpc } }; });
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: db }));
-import { confirmOrder, configuredRazorpayEnvironment, paymentEnvironment, razorpayConfig, syncSubscription } from "./razorpay.server";
+import { confirmOrder, confirmOneTimePlanOrder, revokeRefundedPlanOrder, configuredRazorpayEnvironment, paymentEnvironment, razorpayConfig, syncSubscription } from "./razorpay.server";
 const stored = { id: "app-order", user_id: "owner", provider_order_id: "order_test", status: "pending", amount_minor: 19900, currency: "INR", environment: "sandbox", project_id: null, listing_snapshot: { title: "Project", description: "Description", domain: "software" } };
 function query(row: unknown) {
   const q = { select: vi.fn(), eq: vi.fn(), maybeSingle: vi.fn() };
@@ -69,5 +69,32 @@ describe("subscription credit settlement", () => {
     await syncSubscription("sub_test");
     expect(planQuery.eq).toHaveBeenCalledWith("id", "plan_student");
     expect(rpc).toHaveBeenCalledWith("sync_razorpay_subscription_v2", expect.objectContaining({ _id: "sub_test", _paid_count: 1, _credits: 1000, _status: "active" }));
+  });
+});
+
+describe("refunded one-time plan payments", () => {
+  const planOrder = { id: "11111111-1111-4111-8111-111111111111", user_id: "22222222-2222-4222-8222-222222222222", plan_id: "student", environment: "sandbox", amount_minor: 39900, currency: "INR", provider_order_id: "order_plan", provider_payment_id: "pay_plan", status: "paid", subscription_id: "33333333-3333-4333-8333-333333333333" };
+  const payment = { id: "pay_plan", order_id: "order_plan", amount: 39900, amount_refunded: 39900, currency: "INR" };
+  beforeEach(() => { from.mockReturnValue(query(planOrder)); rpc.mockResolvedValue({ data: 0, error: null }); });
+  it("ends the plan and removes its credits once Razorpay confirms a full refund", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json(payment)));
+    expect(await revokeRefundedPlanOrder(planOrder.id)).toEqual({ revoked: true });
+    expect(rpc).toHaveBeenCalledWith("revoke_razorpay_plan_order", { _id: planOrder.id, _payment_id: "pay_plan", _reason: "refund" });
+  });
+  it("keeps the plan when Razorpay reports no full refund", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json({ ...payment, amount_refunded: 0 })));
+    expect(await revokeRefundedPlanOrder(planOrder.id)).toEqual({ revoked: false });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+  it("ends the plan when Razorpay confirms a lost dispute for the same payment", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json({ ...payment, amount_refunded: 0 })).mockResolvedValueOnce(Response.json({ id: "disp_1", payment_id: "pay_plan", status: "lost" })));
+    expect(await revokeRefundedPlanOrder(planOrder.id, undefined, "disp_1")).toEqual({ revoked: true });
+    expect(rpc).toHaveBeenCalledWith("revoke_razorpay_plan_order", expect.objectContaining({ _reason: "dispute" }));
+  });
+  it("never grants credits again for a refunded order", async () => {
+    from.mockReturnValue(query({ ...planOrder, status: "refunded" }));
+    const fetcher = vi.fn(); vi.stubGlobal("fetch", fetcher);
+    expect(await confirmOneTimePlanOrder(planOrder.id)).toEqual({ paid: false });
+    expect(fetcher).not.toHaveBeenCalled(); expect(rpc).not.toHaveBeenCalled();
   });
 });

@@ -1,3 +1,4 @@
+import "@/components/mentor.css";
 import { createFileRoute, Outlet, useParams } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 
@@ -89,27 +90,28 @@ function MentorLayout() {
 
 
   return (
-    <section className="flex h-[calc(100dvh-4rem)] min-h-0 w-full flex-col overflow-hidden md:flex-row">
+    <section className="mentor-screen mentor-page">
       {/* Desktop conversation history — resizable so users can choose how much room it takes. */}
       <div
-        className="relative hidden shrink-0 border-r border-border/60 bg-card/30 md:block"
+        className="relative hidden shrink-0 border-r border-border md:block"
         style={{ width }}
       >
         <MentorThreadList
           projectId={projectId}
-          className="h-full w-full rounded-none border-0 bg-transparent p-3"
+          className="h-full w-full"
         />
         <button
           type="button"
           aria-label="Resize conversation history"
           onMouseDown={startResize}
-          className="absolute inset-y-0 right-0 z-10 w-1.5 translate-x-1/2 cursor-col-resize bg-transparent active:bg-primary/60"
+          className="absolute inset-y-0 right-0 z-10 w-1.5 translate-x-1/2 cursor-col-resize bg-transparent transition-colors hover:bg-primary/30 active:bg-primary/60"
         />
       </div>
       {/* Mobile conversation history — compact horizontal strip. */}
       <MentorThreadList
         projectId={projectId}
-        className="max-h-44 shrink-0 rounded-none border-0 border-b border-border/60 bg-transparent md:hidden"
+        strip
+        className="shrink-0"
       />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <Outlet />

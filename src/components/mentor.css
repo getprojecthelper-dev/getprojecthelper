@@ -1,0 +1,614 @@
+/* AI Mentor: the same light surfaces, blue and Poppins as the Welcome page. */
+.mentor-screen {
+  --radius: 0.625rem;
+  --background: #f8fafd;
+  --foreground: #202124;
+  --card: #ffffff;
+  --card-foreground: #202124;
+  --popover: #ffffff;
+  --popover-foreground: #202124;
+  --primary: #1a73e8;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f3f4;
+  --secondary-foreground: #3c4043;
+  --muted: #f1f3f4;
+  --muted-foreground: #5f6368;
+  --accent: #e8f0fe;
+  --accent-foreground: #174ea6;
+  --border: #dadfe6;
+  --input: #dadfe6;
+  --ring: #1a73e8;
+  --mentor-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  background: var(--background);
+  color: var(--foreground);
+  font-family: "Poppins", ui-sans-serif, system-ui, sans-serif;
+}
+
+.mentor-screen :is(h1, h2, h3, h4) {
+  font-family: inherit;
+  letter-spacing: -0.01em;
+}
+
+.mentor-screen :is(a, button):focus-visible {
+  outline: 2px solid #1a73e8;
+  outline-offset: 2px;
+}
+
+/* Below the 4.5rem top bar and its hairline, so the page itself never scrolls. */
+.mentor-page {
+  display: flex;
+  width: 100%;
+  height: calc(100dvh - 4.5rem - 1px);
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Conversations */
+.mentor-threads {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  background: #f1f5fb;
+  padding: 1rem;
+}
+
+.mentor-threads__new {
+  display: inline-flex;
+  min-height: 2.5rem;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 1px solid #dadfe6;
+  border-radius: 0.625rem;
+  background: #fff;
+  padding: 0 0.75rem;
+  color: #1765cc;
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background-color 150ms var(--mentor-ease),
+    border-color 150ms var(--mentor-ease),
+    transform 150ms var(--mentor-ease);
+}
+
+.mentor-threads__new:hover {
+  border-color: #a8c7fa;
+  background: #f3f7fe;
+}
+
+.mentor-threads__new:active {
+  transform: scale(0.98);
+}
+
+.mentor-threads__new:disabled {
+  opacity: 0.6;
+}
+
+.mentor-threads__new svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.mentor-threads__label {
+  margin: 1.5rem 0.75rem 0.5rem;
+  color: #5f6368;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.mentor-threads__list {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.125rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.mentor-thread {
+  display: flex;
+  min-height: 2.25rem;
+  flex: 0 0 auto;
+  align-items: center;
+  border-radius: 0.5rem;
+  color: #3c4043;
+  transition: background-color 150ms var(--mentor-ease);
+}
+
+.mentor-thread:hover {
+  background: #e7edf6;
+}
+
+.mentor-thread.is-active {
+  background: #d3e3fd;
+  color: #0842a0;
+}
+
+.mentor-thread > a {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  border-radius: inherit;
+  padding: 0.5rem 0.25rem 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mentor-thread :is(a, button):focus-visible {
+  outline-offset: -2px;
+}
+
+.mentor-thread > button {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 0.5rem;
+  color: #5f6368;
+  transition:
+    color 150ms var(--mentor-ease),
+    opacity 150ms var(--mentor-ease);
+}
+
+.mentor-thread > button:hover {
+  color: #b3261e;
+}
+
+.mentor-thread > button svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* With a mouse, delete shows up for the row being pointed at or tabbed into. */
+@media (hover: hover) {
+  .mentor-thread > button {
+    opacity: 0;
+  }
+
+  .mentor-thread:hover > button,
+  .mentor-thread > button:focus-visible {
+    opacity: 1;
+  }
+}
+
+.mentor-threads__empty {
+  padding: 0.5rem 0.75rem;
+  color: #5f6368;
+  font-size: 0.8125rem;
+}
+
+/* Phones: one row that scrolls sideways, leaving the height to the chat. */
+.mentor-threads--strip {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 0.5rem 1rem;
+}
+
+.mentor-threads--strip .mentor-threads__label {
+  display: none;
+}
+
+.mentor-threads--strip .mentor-threads__list {
+  min-width: 0;
+  flex-direction: row;
+  gap: 0.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.mentor-threads--strip .mentor-thread {
+  max-width: 14rem;
+}
+
+/* The strip and the sidebar are the same list, so only one of them ever shows. */
+@media (min-width: 768px) {
+  .mentor-page {
+    flex-direction: row;
+  }
+
+  .mentor-threads--strip {
+    display: none;
+  }
+}
+
+/* Chat */
+.mentor-chat {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+  container-type: inline-size;
+}
+
+.mentor-chat__column {
+  width: 100%;
+  max-width: 50rem;
+  margin-inline: auto;
+}
+
+/* An empty chat starts at its heading; only a real conversation sticks to the bottom. */
+.mentor-chat__start {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 1.5rem 1.25rem;
+}
+
+.mentor-chat__start > * {
+  width: 100%;
+  max-width: 47.5rem;
+  margin: auto;
+}
+
+.mentor-chat__start > .mentor-chat__status {
+  justify-content: center;
+}
+
+.mentor-composer > .mentor-chat__column {
+  max-width: 47.5rem;
+}
+
+.mentor-chat__status {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: #5f6368;
+  font-size: 0.875rem;
+}
+
+.mentor-chat__status img {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.mentor-chat__dots {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+.mentor-chat__dots > span {
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 50%;
+  background: #1a73e8;
+}
+
+/* The open project file */
+.mentor-open {
+  display: grid;
+  gap: 1.5rem;
+  text-align: left;
+}
+
+.mentor-open__mark {
+  width: 3rem;
+  height: 3rem;
+}
+
+.mentor-open h2 {
+  margin-top: 1rem;
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.mentor-open__intro {
+  max-width: 36rem;
+  margin-top: 0.5rem;
+  color: #56606f;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.mentor-open__plan {
+  display: grid;
+  gap: 0.75rem;
+  border: 1px solid #c6dafc;
+  border-radius: 0.875rem;
+  background: #e8f0fe;
+  padding: 1rem 1.25rem;
+  color: #3c4654;
+  font-size: 0.875rem;
+}
+
+.mentor-open__plan-text {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.mentor-open__plan strong {
+  color: #202124;
+  font-weight: 600;
+}
+
+.mentor-open__questions {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.mentor-open__questions > button {
+  display: flex;
+  min-height: 3.5rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border: 1px solid #dadfe6;
+  border-radius: 0.875rem;
+  background: #fff;
+  padding: 0.75rem 1rem;
+  color: #202124;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.45;
+  text-align: left;
+  transition:
+    background-color 150ms var(--mentor-ease),
+    border-color 150ms var(--mentor-ease),
+    transform 150ms var(--mentor-ease);
+}
+
+.mentor-open__questions > button:hover {
+  border-color: #a8c7fa;
+  background: #f3f7fe;
+}
+
+.mentor-open__questions > button:active {
+  transform: scale(0.98);
+}
+
+.mentor-open__questions svg {
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 auto;
+  color: #1765cc;
+  transition: transform 180ms var(--mentor-ease);
+}
+
+@container (min-width: 36rem) {
+  .mentor-open__questions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 30rem) {
+  .mentor-open {
+    gap: 1rem;
+  }
+
+  /* The owl is already in the bar above, so the space goes to the questions. */
+  .mentor-open__mark {
+    display: none;
+  }
+
+  .mentor-open h2 {
+    margin-top: 0;
+    font-size: 1.25rem;
+  }
+
+  .mentor-open__intro {
+    font-size: 0.875rem;
+  }
+
+  .mentor-open__questions > button {
+    min-height: 2.75rem;
+    padding-block: 0.5rem;
+  }
+
+  .mentor-composer__keys {
+    display: none;
+  }
+
+  .mentor-composer__reading .mentor-composer__project {
+    max-width: 8.5rem;
+  }
+}
+
+/* Messages */
+.mentor-chat__message {
+  font-size: 0.9375rem;
+  line-height: 1.7;
+}
+
+.is-user > .mentor-chat__message {
+  border-radius: 0.875rem;
+  background: #d3e3fd;
+  color: #202124;
+}
+
+/* Composer: what the mentor is reading sits right above the question. */
+.mentor-composer {
+  flex: 0 0 auto;
+  padding: 0.75rem 1.25rem 1rem;
+}
+
+.mentor-composer__reading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  color: #5f6368;
+  font-size: 0.8125rem;
+}
+
+.mentor-composer__project {
+  display: inline-flex;
+  max-width: min(18rem, 100%);
+  min-height: 1.75rem;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 0.5rem;
+  background: #e8f0fe;
+  padding: 0 0.625rem;
+  color: #174ea6;
+  font-weight: 500;
+}
+
+.mentor-composer__project > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mentor-composer__project > button {
+  display: grid;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-right: -0.375rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 0.375rem;
+}
+
+.mentor-composer__project > button:hover {
+  background: #d3e3fd;
+}
+
+.mentor-composer__project svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.mentor-composer__tool {
+  display: inline-flex;
+  min-height: 1.75rem;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: 0.5rem;
+  padding: 0 0.5rem;
+  color: #1765cc;
+  font-weight: 500;
+  transition: background-color 150ms var(--mentor-ease);
+}
+
+.mentor-composer__tool:hover {
+  background: #e8f0fe;
+}
+
+.mentor-composer__tool:disabled {
+  opacity: 0.5;
+}
+
+.mentor-composer__tool--quiet {
+  margin-left: auto;
+  color: #5f6368;
+}
+
+.mentor-composer__tool svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.mentor-composer [data-slot="input-group"] {
+  border-color: #c9d1dc;
+  border-radius: 0.875rem;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+}
+
+.mentor-composer [data-slot="input-group"]:has(textarea:focus-visible) {
+  border-color: #1a73e8;
+  box-shadow: 0 0 0 1px #1a73e8;
+}
+
+.mentor-composer textarea {
+  font-size: 0.9375rem;
+}
+
+.mentor-composer button[type="submit"],
+.mentor-composer__send {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.5rem;
+  box-shadow: none;
+}
+
+.mentor-composer__keys {
+  color: #5f6368;
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.mentor-composer__keys kbd {
+  border: 1px solid #dadfe6;
+  border-radius: 0.25rem;
+  background: #f8fafd;
+  padding: 0.0625rem 0.3125rem;
+  font: inherit;
+}
+
+/* One entrance: the project first, then its questions. */
+@media (prefers-reduced-motion: no-preference) {
+  .mentor-open > *,
+  .mentor-open__questions > button {
+    animation: mentor-rise 420ms var(--mentor-ease) backwards;
+  }
+
+  .mentor-open > :nth-child(2) {
+    animation-delay: 80ms;
+  }
+
+  .mentor-open__questions > button {
+    animation-delay: calc(160ms + var(--question) * 50ms);
+  }
+
+  .mentor-open > .mentor-open__questions {
+    animation: none;
+  }
+
+  .mentor-open__questions > button:hover svg {
+    transform: translateX(3px);
+  }
+
+  /* Loops only while the mentor is working on an answer. */
+  .mentor-chat__dots > span {
+    animation: mentor-think 1.2s ease-in-out infinite;
+  }
+
+  .mentor-chat__dots > :nth-child(2) {
+    animation-delay: 150ms;
+  }
+
+  .mentor-chat__dots > :nth-child(3) {
+    animation-delay: 300ms;
+  }
+}
+
+@keyframes mentor-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes mentor-think {
+  0%,
+  60%,
+  100% {
+    opacity: 0.3;
+  }
+
+  30% {
+    opacity: 1;
+  }
+}

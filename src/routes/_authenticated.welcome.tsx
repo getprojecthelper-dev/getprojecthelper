@@ -1,7 +1,7 @@
 import "@/components/workspace-home.css";
 import { createFileRoute, Link, useRouterState } from "@tanstack/react-router";
 import { ArrowRight, ChevronDown, ChevronRight } from "lucide-react";
-import { Fragment, type CSSProperties } from "react";
+import { Fragment, useState, type CSSProperties } from "react";
 
 import { MaterialIcon } from "@/components/material-icon";
 import { MAX_TRACK_STEPS, StepTrack } from "@/components/step-track";
@@ -210,39 +210,78 @@ function StartSomething({ first }: { first: boolean }) {
   );
 }
 
-/** Each tool opens a list of projects, so a click never lands in the wrong one. */
-function WorkspaceTools({ overviews }: { overviews: ProjectOverview[] }) {
-  if (!overviews.length) return null;
+/** Opens the tool for the current project; the arrow lists the others when there are any. */
+function SidebarTool({
+  tool,
+  current,
+  others,
+}: {
+  tool: (typeof PROJECT_TOOLS)[number];
+  current: ProjectOverview;
+  others: ProjectOverview[];
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className={`workspace-home-sidebar__tool ${open ? "is-open" : ""}`}>
+      <div className="workspace-home-sidebar__tool-row">
+        <Link
+          to={tool.to}
+          params={{ projectId: current.project.id }}
+          title={`${tool.title} for ${current.project.name}`}
+        >
+          <MaterialIcon name={tool.icon} />
+          <span>{tool.title}</span>
+        </Link>
+        {others.length ? (
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-label={`${tool.title} for another project`}
+            onClick={() => setOpen((value) => !value)}
+          >
+            <ChevronDown className="workspace-home-sidebar__tool-chevron" aria-hidden="true" />
+          </button>
+        ) : null}
+      </div>
+      {open ? (
+        <div className="workspace-home-sidebar__tool-projects">
+          {others.slice(0, 5).map(({ project }) => (
+            <Link
+              key={project.id}
+              to={tool.to}
+              params={{ projectId: project.id }}
+              className="workspace-home-sidebar__tool-project"
+              title={project.name}
+            >
+              <span>{project.name}</span>
+            </Link>
+          ))}
+          {others.length > 5 ? (
+            <Link to="/dashboard" className="workspace-home-sidebar__tool-project">
+              <span>All projects</span>
+              <ArrowRight aria-hidden="true" />
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function WorkspaceTools({
+  overviews,
+  current = overviews[0],
+}: {
+  overviews: ProjectOverview[];
+  current: ProjectOverview | undefined;
+}) {
+  if (!current) return null;
+  const others = overviews.filter((o) => o !== current);
   return (
     <div className="workspace-home-sidebar__tools">
       <p className="workspace-home-sidebar__label">Project tools</p>
       {PROJECT_TOOLS.map((tool) => (
-        <details className="workspace-home-sidebar__tool" key={tool.to}>
-          <summary>
-            <MaterialIcon name={tool.icon} />
-            <span>{tool.title}</span>
-            <ChevronDown className="workspace-home-sidebar__tool-chevron" aria-hidden="true" />
-          </summary>
-          <div className="workspace-home-sidebar__tool-projects">
-            {overviews.slice(0, 5).map(({ project }) => (
-              <Link
-                key={project.id}
-                to={tool.to}
-                params={{ projectId: project.id }}
-                className="workspace-home-sidebar__tool-project"
-                title={project.name}
-              >
-                <span>{project.name}</span>
-              </Link>
-            ))}
-            {overviews.length > 5 ? (
-              <Link to="/dashboard" className="workspace-home-sidebar__tool-project">
-                <span>All projects</span>
-                <ArrowRight aria-hidden="true" />
-              </Link>
-            ) : null}
-          </div>
-        </details>
+        <SidebarTool key={tool.to} tool={tool} current={current} others={others} />
       ))}
     </div>
   );
@@ -287,7 +326,7 @@ function WelcomePage() {
               </Link>
             ))}
           </nav>
-          <WorkspaceTools overviews={overviews} />
+          <WorkspaceTools overviews={overviews} current={current} />
         </aside>
         <main className="workspace-home min-w-0">
           <header className="workspace-home__header">

@@ -715,33 +715,48 @@
   margin-top: 0.2rem;
 }
 
-.workspace-home-sidebar__tool > summary {
+.workspace-home-sidebar__tool-row {
   display: flex;
   min-height: 2.6rem;
-  align-items: center;
-  gap: 0.6rem;
+  align-items: stretch;
   border: 1px solid transparent;
   border-radius: 0.65rem;
-  padding: 0 0.65rem;
   color: #334155;
-  cursor: pointer;
   font-size: 0.82rem;
   font-weight: 550;
-  list-style: none;
 }
 
-.workspace-home-sidebar__tool > summary::-webkit-details-marker {
-  display: none;
+.workspace-home-sidebar__tool-row > a {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 0.6rem;
+  border-radius: inherit;
+  padding: 0 0.65rem;
 }
 
-.workspace-home-sidebar__tool > summary:hover,
-.workspace-home-sidebar__tool[open] > summary {
+.workspace-home-sidebar__tool-row > button {
+  display: grid;
+  width: 2.25rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: inherit;
+}
+
+.workspace-home-sidebar__tool-row:hover,
+.workspace-home-sidebar__tool.is-open > .workspace-home-sidebar__tool-row {
   border-color: #bfdbfe;
   background: #fff;
   color: #0757ad;
 }
 
-.workspace-home-sidebar__tool > summary > .material-symbols-rounded {
+.workspace-home-sidebar__tool-row > :is(a, button):focus-visible {
+  outline: 2px solid #1a73e8;
+  outline-offset: -2px;
+}
+
+.workspace-home-sidebar__tool-row .material-symbols-rounded {
   color: #0866e8;
   font-size: 1.1rem;
 }
@@ -749,13 +764,11 @@
 .workspace-home-sidebar__tool-chevron {
   width: 0.85rem;
   height: 0.85rem;
-  flex: 0 0 auto;
-  margin-left: auto;
   color: #64748b;
   transition: transform 150ms ease;
 }
 
-.workspace-home-sidebar__tool[open] .workspace-home-sidebar__tool-chevron {
+.workspace-home-sidebar__tool.is-open .workspace-home-sidebar__tool-chevron {
   transform: rotate(180deg);
 }
 

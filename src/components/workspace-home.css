@@ -394,7 +394,7 @@ a.workspace-home__choice:hover {
   font-size: 0.875rem;
 }
 
-.welcome-screen .workspace-home-sidebar__tool > summary {
+.welcome-screen .workspace-home-sidebar__tool-row {
   font-size: 0.8125rem;
   font-weight: 500;
 }
@@ -476,7 +476,7 @@ a.workspace-home__choice:active {
     animation: home-fill 500ms var(--home-ease) 480ms backwards;
   }
 
-  .welcome-screen .workspace-home-sidebar__tool[open] > .workspace-home-sidebar__tool-projects {
+  .welcome-screen .workspace-home-sidebar__tool-projects {
     animation: home-rise 200ms var(--home-ease);
   }
 }

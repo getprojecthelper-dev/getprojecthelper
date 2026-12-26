@@ -1,0 +1,629 @@
+/* Viva rehearsal. Colours and type come from .mentor-screen in mentor.css. */
+.viva {
+  /* Fills the project layout's own padding, so none of its dark canvas shows. */
+  min-height: calc(100dvh - 4.5rem - 1px);
+  margin: -1.5rem -1.25rem;
+  /* Leaves room for the floating mentor button. */
+  padding: 2.25rem 1.5rem 6.5rem;
+  /* Never scrolls sideways. Clip, not hidden, so the question list can stay sticky. */
+  overflow-x: clip;
+}
+
+.viva__inner {
+  max-width: 72rem;
+  margin-inline: auto;
+}
+
+.viva__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.25rem 2.5rem;
+  margin-bottom: 2rem;
+}
+
+.viva__header h1 {
+  font-size: clamp(1.75rem, 3.4vw, 2.375rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.viva__header > :first-child {
+  min-width: 0;
+  max-width: 44rem;
+  overflow-wrap: anywhere;
+}
+
+.viva__header h1 + p {
+  margin-top: 0.5rem;
+  color: #56606f;
+  font-size: 1rem;
+}
+
+.viva__score {
+  display: grid;
+  width: min(18rem, 100%);
+  gap: 0.5rem;
+  color: #3c4654;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.viva__score > p {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.viva__score strong {
+  color: #202124;
+  font-weight: 600;
+}
+
+/* The step track again, but each mark is a question, so any of them can fill. */
+.viva__marks {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.viva__marks > span {
+  height: 0.625rem;
+  min-width: 0;
+  flex: 1;
+  border-radius: 0.25rem;
+  background: #cfdcf3;
+  transition: background-color 300ms var(--mentor-ease);
+}
+
+.viva__marks > .is-attempted {
+  background: #188038;
+}
+
+.viva__marks > .is-viewed {
+  background: #f9ab00;
+}
+
+.viva__marks > .is-improve {
+  background: #d93025;
+}
+
+.viva__marks > .is-current {
+  box-shadow:
+    0 0 0 2px #f8faff,
+    0 0 0 4px #1a73e8;
+}
+
+.viva__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 21rem;
+  align-items: start;
+  gap: 2.5rem;
+}
+
+/* The question being asked */
+.viva-card {
+  overflow: hidden;
+  border: 1px solid #c6dafc;
+  border-radius: 1.25rem;
+  background: #fff;
+}
+
+.viva-card__ask {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+  gap: 1.25rem;
+  background: #e8f0fe;
+  padding: 1.75rem;
+}
+
+.viva-card__ask img {
+  width: 3.5rem;
+  height: 3.5rem;
+}
+
+.viva-card__ask p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 1rem;
+  color: #3c4654;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.viva-card h2 {
+  font-size: clamp(1.25rem, 2.3vw, 1.625rem);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.viva-card h2:focus {
+  outline: none;
+}
+
+.viva-card__ask h2 {
+  margin-top: 0.25rem;
+}
+
+.viva-card__ask blockquote {
+  margin-top: 0.75rem;
+  border-radius: 0.625rem;
+  background: #fff;
+  padding: 0.75rem 1rem;
+  color: #202124;
+  font-size: 1rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.viva-card__answer {
+  padding: 1.5rem 1.75rem;
+}
+
+.viva-card__answer label {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.viva-card__answer textarea {
+  display: block;
+  width: 100%;
+  min-height: 9rem;
+  resize: vertical;
+  border: 1px solid #c9d1dc;
+  border-radius: 0.625rem;
+  background: #fff;
+  padding: 0.75rem 1rem;
+  color: #202124;
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+.viva-card__answer textarea::placeholder {
+  color: #5f6368;
+}
+
+.viva-card__answer textarea:focus-visible {
+  border-color: #1a73e8;
+  outline: 1px solid #1a73e8;
+}
+
+.viva-card__note {
+  margin-top: 0.5rem;
+  color: #5f6368;
+  font-size: 0.8125rem;
+}
+
+.viva-card__problem {
+  margin-top: 1rem;
+  border: 1px solid #f2b8b5;
+  border-radius: 0.625rem;
+  padding: 0.75rem 1rem;
+  color: #b3261e;
+  font-size: 0.9375rem;
+}
+
+/* The score, then why */
+.viva-result {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1.5rem;
+  margin-top: 1.25rem;
+  border-top: 1px solid #e3e8ef;
+  padding-top: 1.25rem;
+  color: #3c4654;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.viva-result__score {
+  color: #5f6368;
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.viva-result__score strong {
+  color: #1765cc;
+  font-size: 3rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.viva-result__verdict {
+  color: #202124;
+  font-weight: 500;
+}
+
+.viva-result h3,
+.viva-card__record h3 {
+  color: #202124;
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.viva-result h3 {
+  margin-top: 0.75rem;
+}
+
+.viva-result ul {
+  list-style: disc;
+  padding-left: 1.125rem;
+}
+
+.viva-card__reveals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+  margin-top: 0.75rem;
+}
+
+.viva-card__reveal:disabled {
+  opacity: 0.6;
+}
+
+.viva-card__reveal {
+  min-height: 2.5rem;
+  border-radius: 0.5rem;
+  color: #1765cc;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.viva-card__reveal:hover {
+  text-decoration: underline;
+}
+
+.viva-card__record {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  border-radius: 0.625rem;
+  background: #f1f5fb;
+  padding: 1rem;
+  color: #3c4654;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.viva-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  border-top: 1px solid #e3e8ef;
+  padding: 1.25rem 1.75rem;
+}
+
+.viva-button {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 1px solid #dadfe6;
+  border-radius: 0.625rem;
+  background: #fff;
+  padding: 0 1.25rem;
+  color: #3c4043;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  transition:
+    background-color 150ms var(--mentor-ease),
+    border-color 150ms var(--mentor-ease),
+    transform 150ms var(--mentor-ease);
+}
+
+.viva-button:hover {
+  border-color: #a8c7fa;
+  background: #f3f7fe;
+}
+
+.viva-button--primary,
+.viva-button--primary:hover {
+  border-color: transparent;
+  background: #1a73e8;
+  color: #fff;
+}
+
+.viva-button--primary:hover {
+  background: #1557b0;
+}
+
+.viva-button:active {
+  transform: scale(0.98);
+}
+
+.viva-button:disabled {
+  opacity: 0.5;
+}
+
+.viva-button svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.viva-card--done {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  background: #e8f0fe;
+  padding: 1.75rem;
+}
+
+.viva-card--done img {
+  width: 3.5rem;
+  height: 3.5rem;
+}
+
+.viva-card--done p {
+  max-width: 32rem;
+  margin-bottom: 0.5rem;
+  color: #3c4654;
+}
+
+/* Every question, by topic. Stays beside the card and scrolls on its own. */
+.viva-side {
+  position: sticky;
+  top: 5.5rem;
+}
+
+.viva-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0 0.75rem 1rem;
+  color: #3c4654;
+  font-size: 0.8125rem;
+}
+
+.viva-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.viva-legend .viva-mark {
+  width: 1rem;
+  height: 1rem;
+}
+
+.viva-list {
+  /* Holds the screen-reader labels inside, or they stretch the page below the list. */
+  position: relative;
+  display: grid;
+  max-height: max(18rem, calc(100dvh - 26rem));
+  gap: 1rem;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.viva-list h2 {
+  margin: 0 0.75rem 0.5rem;
+  color: #5f6368;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.viva-list ul {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.viva-list button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  gap: 0.75rem;
+  border-radius: 0.625rem;
+  padding: 0.5rem 0.75rem;
+  color: #3c4043;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  text-align: left;
+  overflow-wrap: anywhere;
+  transition: background-color 150ms var(--mentor-ease);
+}
+
+.viva-list button:hover {
+  background: #e7edf6;
+}
+
+.viva-list button.is-current {
+  background: #d3e3fd;
+  color: #0842a0;
+}
+
+.viva-list button:focus-visible {
+  outline-offset: -2px;
+}
+
+.viva-list__question {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.viva-list__score {
+  display: block;
+  color: #56606f;
+  font-size: 0.8125rem;
+}
+
+.viva-mark {
+  display: grid;
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+  place-items: center;
+  border: 1.5px solid #8a94a3;
+  border-radius: 50%;
+  color: #3c4654;
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.viva-mark.is-attempted {
+  border-color: #188038;
+  background: #188038;
+  color: #fff;
+}
+
+.viva-mark.is-viewed {
+  border-color: #f9ab00;
+  background: #f9ab00;
+  color: #202124;
+}
+
+.viva-mark.is-improve {
+  border-color: #d93025;
+  background: #d93025;
+  color: #fff;
+}
+
+.viva-mark svg {
+  width: 0.75rem;
+  height: 0.75rem;
+  stroke-width: 3;
+}
+
+.viva__problem {
+  margin-bottom: 1.5rem;
+  border: 1px solid #dadfe6;
+  border-radius: 0.875rem;
+  background: #fff;
+  padding: 1rem 1.25rem;
+  color: #56606f;
+  font-size: 0.9375rem;
+}
+
+.viva__problem button {
+  margin-left: 0.5rem;
+  color: #1765cc;
+  font-weight: 500;
+  text-decoration: underline;
+}
+
+@media (max-width: 1023px) {
+  .viva__layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+
+  /* No room beside the card: every question becomes a numbered button above it. */
+  .viva-side {
+    position: static;
+    order: -1;
+    min-width: 0;
+  }
+
+  .viva__marks,
+  .viva-list h2 {
+    display: none;
+  }
+
+  .viva-legend {
+    margin: 0 0 0.5rem;
+  }
+
+  .viva-list {
+    display: flex;
+    max-height: none;
+    flex-wrap: wrap;
+    gap: 0;
+    overflow: visible;
+  }
+
+  .viva-list > div,
+  .viva-list ul {
+    display: contents;
+  }
+
+  .viva-list button {
+    display: grid;
+    width: 2.5rem;
+    height: 2.5rem;
+    grid-template-columns: auto;
+    place-content: center;
+    padding: 0;
+  }
+
+  .viva-list .viva-mark {
+    width: 1.875rem;
+    height: 1.875rem;
+  }
+
+  .viva-list__text {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+}
+
+@media (max-width: 639px) {
+  .viva {
+    padding: 1.5rem 1rem 6.5rem;
+  }
+
+  .viva__header {
+    margin-bottom: 1.25rem;
+  }
+
+  .viva-card__ask {
+    grid-template-columns: 2.5rem minmax(0, 1fr);
+    gap: 0.875rem;
+    padding: 1.25rem;
+  }
+
+  .viva-card__ask img {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+
+  .viva-card__answer {
+    padding: 1.25rem;
+  }
+
+  .viva-result {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+
+  .viva-card__actions {
+    display: grid;
+    padding: 1rem 1.25rem;
+  }
+
+  /* The main choice reads first once the buttons stack. */
+  .viva-card__actions .viva-button--primary {
+    order: -1;
+  }
+}
+
+/* A new question rises in; checking the record unfolds from its button. */
+@media (prefers-reduced-motion: no-preference) {
+  .viva-card {
+    animation: mentor-rise 420ms var(--mentor-ease) backwards;
+  }
+
+  .viva-result,
+  .viva-card__record {
+    animation: mentor-rise 200ms var(--mentor-ease);
+  }
+}

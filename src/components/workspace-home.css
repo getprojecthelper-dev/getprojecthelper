@@ -7,14 +7,16 @@
 }
 
 .workspace-home__header h1 {
-  font-size: clamp(1.75rem, 3vw, 2.25rem);
-  font-weight: 650;
-  letter-spacing: -0.045em;
-  line-height: 1.15;
+  font-size: clamp(1.75rem, 3.4vw, 2.375rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 .workspace-home__header p {
-  margin-top: 0.35rem;
+  margin-top: 0.5rem;
   color: #56606f;
   font-size: 1rem;
 }
@@ -25,18 +27,19 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 0.5rem 1rem;
-  margin-bottom: 0.8rem;
+  margin-bottom: 0.75rem;
 }
 
 .workspace-home__section-head h2 {
-  font-size: 1.15rem;
-  font-weight: 650;
-  letter-spacing: -0.025em;
+  font-size: 1.25rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
 }
 
 .workspace-home__section-head a {
   color: #1765cc;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 
@@ -59,39 +62,68 @@
 
 .workspace-home__current-main {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 1.25rem 2rem;
+  gap: 1rem;
   background: #e8f0fe;
-  padding: clamp(1.25rem, 3vw, 1.9rem);
+  padding: 1.5rem;
+}
+
+.workspace-home__current-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1.5rem;
+}
+
+.workspace-home__current-head p {
+  color: #3c4654;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .workspace-home__current h2 {
-  font-size: clamp(1.3rem, 2.4vw, 1.65rem);
-  font-weight: 650;
-  letter-spacing: -0.035em;
-  line-height: 1.25;
+  font-size: clamp(1.25rem, 2.3vw, 1.625rem);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
   overflow-wrap: anywhere;
 }
 
+/* The step and the button that opens it, together */
 .workspace-home__next {
-  margin-top: 0.4rem;
-  color: #3c4654;
-  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  margin-top: 0.25rem;
+  border-radius: 0.875rem;
+  background: #fff;
+  padding: 1.25rem;
 }
 
-.workspace-home__next strong {
+.workspace-home__next p {
+  color: #56606f;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.workspace-home__next h3 {
   color: #202124;
-  font-weight: 650;
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .workspace-home__progress {
   display: flex;
-  grid-column: 1 / -1;
   align-items: center;
   gap: 0.9rem;
   color: #3c4654;
-  font-size: 0.88rem;
+  font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -122,9 +154,11 @@
   background: #1a73e8;
   padding: 0 1.35rem;
   color: #fff;
-  font-weight: 650;
+  font-weight: 600;
   white-space: nowrap;
-  transition: background 150ms ease;
+  transition:
+    background-color 150ms var(--home-ease),
+    transform 150ms var(--home-ease);
 }
 
 .workspace-home__action:hover {
@@ -143,6 +177,11 @@
 
 .workspace-home__shortcuts > a + a {
   border-left: 1px solid #e3e8ef;
+}
+
+/* The first icon lines up with the project name above it. */
+.workspace-home .workspace-home__shortcuts > a {
+  padding-inline: 1.5rem 1rem;
 }
 
 .workspace-home__shortcuts > a,
@@ -175,15 +214,16 @@ a.workspace-home__choice:hover,
 .workspace-home__label {
   display: block;
   color: #202124;
-  font-size: 0.95rem;
-  font-weight: 650;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.4;
 }
 
 .workspace-home__detail {
   display: block;
-  margin-top: 0.1rem;
+  margin-top: 0.125rem;
   color: #56606f;
-  font-size: 0.85rem;
+  font-size: 0.8125rem;
   line-height: 1.4;
 }
 
@@ -266,7 +306,7 @@ a.workspace-home__choice:hover {
 .workspace-home__message button {
   margin-left: 0.5rem;
   color: #1765cc;
-  font-weight: 650;
+  font-weight: 600;
   text-decoration: underline;
 }
 
@@ -291,15 +331,22 @@ a.workspace-home__choice:hover {
     gap: 1.75rem;
   }
 
-  .workspace-home__current-main,
   .workspace-home__shortcuts,
   .workspace-home__choices {
     grid-template-columns: 1fr;
   }
 
-  /* Progress reads before the button once they stack. */
-  .workspace-home__current-main .workspace-home__action {
-    order: 1;
+  .workspace-home__current-main {
+    padding: 1.25rem;
+  }
+
+  .workspace-home .workspace-home__shortcuts > a {
+    padding-inline: 1.25rem;
+  }
+
+  .workspace-home__next {
+    display: grid;
+    padding: 1rem;
   }
 
   .workspace-home__shortcuts > a + a {
@@ -320,5 +367,136 @@ a.workspace-home__choice:hover {
   .workspace-home__row > svg {
     grid-column: 2;
     grid-row: 1 / 3;
+  }
+}
+
+/* Type for this page only: Poppins throughout, with size doing the work of hierarchy. */
+.welcome-screen {
+  --font-display: "Poppins", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
+  --home-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  font-family: var(--font-sans);
+}
+
+.welcome-screen :is(h1, h2) {
+  font-family: var(--font-display);
+}
+
+.welcome-screen .workspace-home-sidebar .workspace-home-sidebar__label {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.25;
+  text-transform: none;
+}
+
+.welcome-screen .workspace-home-sidebar .workspace-home-sidebar__link {
+  font-size: 0.875rem;
+}
+
+.welcome-screen .workspace-home-sidebar__tool > summary {
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.welcome-screen .workspace-home-sidebar__tool-project {
+  font-size: 0.8125rem;
+}
+
+/* The plan card sits flat like every other card here. */
+.welcome-screen .workspace-home .panel {
+  border-color: #dadfe6;
+  border-radius: 1rem;
+  box-shadow: none;
+}
+
+/* Feedback */
+.workspace-home__action:active,
+a.workspace-home__choice:active {
+  transform: scale(0.98);
+}
+
+.workspace-home a.workspace-home__choice {
+  transition:
+    background-color 150ms var(--home-ease),
+    border-color 150ms var(--home-ease),
+    transform 150ms var(--home-ease);
+}
+
+.workspace-home__action svg,
+.workspace-home__row > svg,
+.workspace-home__choice .material-symbols-rounded {
+  transition: transform 180ms var(--home-ease);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .workspace-home__action:hover svg,
+  .workspace-home__row:hover > svg {
+    transform: translateX(3px);
+  }
+
+  a.workspace-home__choice[href="/new-project"]:hover .material-symbols-rounded {
+    transform: rotate(90deg);
+  }
+
+  a.workspace-home__choice[href="/premade"]:hover .material-symbols-rounded {
+    transform: translateY(-2px);
+  }
+}
+
+/* One entrance: the heading sets itself, the sections follow, then the track fills. */
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-home__header h1 > span {
+    display: inline-block;
+    animation: home-word 480ms var(--home-ease) calc(var(--word) * 50ms) backwards;
+  }
+
+  .workspace-home__header p {
+    animation: home-rise 420ms var(--home-ease) 160ms backwards;
+  }
+
+  .workspace-home > :not(header) {
+    animation: home-rise 420ms var(--home-ease) backwards;
+  }
+
+  .workspace-home > :nth-child(2) {
+    animation-delay: 120ms;
+  }
+
+  .workspace-home > :nth-child(3) {
+    animation-delay: 180ms;
+  }
+
+  .workspace-home > :nth-child(n + 4) {
+    animation-delay: 240ms;
+  }
+
+  .workspace-home__bar > span {
+    transform-origin: left;
+    animation: home-fill 500ms var(--home-ease) 480ms backwards;
+  }
+
+  .welcome-screen .workspace-home-sidebar__tool[open] > .workspace-home-sidebar__tool-projects {
+    animation: home-rise 200ms var(--home-ease);
+  }
+}
+
+@keyframes home-word {
+  from {
+    opacity: 0;
+    transform: translateY(0.35em);
+  }
+}
+
+@keyframes home-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes home-fill {
+  from {
+    transform: scaleX(0);
   }
 }

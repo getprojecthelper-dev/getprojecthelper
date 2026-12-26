@@ -3,14 +3,13 @@
  * an older one. Each conversation has its own URL.
  */
 
+import "@/components/mentor.css";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { MessageSquare, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
-import { Button } from "@/components/ui/button";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   createMentorThread,
   deleteMentorThread,
@@ -31,9 +30,12 @@ export function useMentorThreads(projectId: string) {
 
 export function MentorThreadList({
   projectId,
+  strip = false,
   className,
 }: {
   projectId: string;
+  /** Lay the conversations out in one sideways-scrolling row, for phones. */
+  strip?: boolean;
   className?: string;
 }) {
   const queryClient = useQueryClient();
@@ -71,61 +73,49 @@ export function MentorThreadList({
 
   return (
     <aside
-      className={cn(
-        "flex min-h-0 flex-col rounded-2xl border border-border bg-card/60 p-3",
-        className,
-      )}
+      aria-label="Conversations"
+      className={cn("mentor-threads", strip && "mentor-threads--strip", className)}
     >
-      <Button
-        size="sm"
-        className="mb-3 w-full"
+      <button
+        type="button"
+        className="mentor-threads__new"
         onClick={() => newChat.mutate()}
         disabled={newChat.isPending}
       >
-        <Plus className="mr-1.5 h-4 w-4" />
+        <Plus aria-hidden="true" />
         New chat
-      </Button>
+      </button>
 
-      <p className="px-1 pb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-        Conversation history
-      </p>
+      <p className="mentor-threads__label">Conversations</p>
 
-      <ScrollArea className="min-h-0 flex-1">
-        <div className="space-y-1 pr-2">
-          {(threads.data ?? []).map((thread) => (
-            <div
-              key={thread.id}
-              className={cn(
-                "flex items-center gap-1 rounded-lg px-1",
-                thread.id === activeId && "bg-accent",
-              )}
+      <div className="mentor-threads__list">
+        {(threads.data ?? []).map((thread) => (
+          <div
+            key={thread.id}
+            className={cn("mentor-thread", thread.id === activeId && "is-active")}
+          >
+            <Link
+              to="/projects/$projectId/mentor/$threadId"
+              params={{ projectId, threadId: thread.id }}
+              title={thread.title}
+              aria-current={thread.id === activeId ? "page" : undefined}
             >
-              <Link
-                to="/projects/$projectId/mentor/$threadId"
-                params={{ projectId, threadId: thread.id }}
-                className="flex min-w-0 flex-1 items-center gap-2 py-2 text-sm"
-              >
-                <MessageSquare className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                <span className="min-w-0 flex-1 truncate">{thread.title}</span>
-              </Link>
-              <button
-                type="button"
-                aria-label={`Delete ${thread.title}`}
-                onClick={() => drop.mutate(thread.id)}
-                className="shrink-0 rounded p-1 text-muted-foreground opacity-60"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          ))}
+              {thread.title}
+            </Link>
+            <button
+              type="button"
+              aria-label={`Delete ${thread.title}`}
+              onClick={() => drop.mutate(thread.id)}
+            >
+              <Trash2 aria-hidden="true" />
+            </button>
+          </div>
+        ))}
 
-          {threads.data && threads.data.length === 0 ? (
-            <p className="px-1 py-4 text-xs text-muted-foreground">
-              No saved conversations yet.
-            </p>
-          ) : null}
-        </div>
-      </ScrollArea>
+        {threads.data && threads.data.length === 0 ? (
+          <p className="mentor-threads__empty">No saved conversations yet</p>
+        ) : null}
+      </div>
     </aside>
   );
 }

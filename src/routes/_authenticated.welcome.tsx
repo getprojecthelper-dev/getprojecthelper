@@ -1,9 +1,10 @@
 import "@/components/workspace-home.css";
 import { createFileRoute, Link, useRouterState } from "@tanstack/react-router";
 import { ArrowRight, ChevronDown, ChevronRight } from "lucide-react";
+import { Fragment, type CSSProperties } from "react";
 
 import { MaterialIcon } from "@/components/material-icon";
-import { useAuth } from "@/hooks/use-auth";
+import { MAX_TRACK_STEPS, StepTrack } from "@/components/step-track";
 import { useIsAdmin } from "@/hooks/use-is-admin";
 import { usePremadeAvailability } from "@/hooks/use-site-availability";
 import { useProjectsOverview, type ProjectOverview } from "@/lib/db";
@@ -20,13 +21,13 @@ const PROJECT_TOOLS = [
   },
   {
     title: "Viva practice",
-    detail: "Rehearse questions and answers",
+    detail: "Rehearse likely questions",
     icon: "record_voice_over",
     to: "/projects/$projectId/review",
   },
   {
     title: "AI Mentor",
-    detail: "Ask for help when you’re stuck",
+    detail: "Get help when you’re stuck",
     icon: "support_agent",
     to: "/projects/$projectId/mentor",
   },
@@ -62,32 +63,56 @@ function ProgressBar({ value }: { value: number }) {
   );
 }
 
+/** The page heading, set word by word so it can rise into place. */
+function PageHeading({ text }: { text: string }) {
+  return (
+    <h1 key={text}>
+      {text.split(/\s+/).map((word, index) => (
+        <Fragment key={index}>
+          {index ? " " : null}
+          <span style={{ "--word": Math.min(index, 6) } as CSSProperties}>{word}</span>
+        </Fragment>
+      ))}
+    </h1>
+  );
+}
+
 function CurrentProject({ overview }: { overview: ProjectOverview }) {
   const { project, progress, resumeSection, buildTotal, buildConfirmed } = overview;
   const params = { projectId: project.id };
+  const step = buildTotal ? resumeSection : null;
   return (
     <section className="workspace-home__current" aria-labelledby="current-project">
       <div className="workspace-home__current-main">
-        <div className="min-w-0">
+        <div className="workspace-home__current-head">
           <h2 id="current-project">{project.name}</h2>
-          <p className="workspace-home__next">
-            {resumeSection && buildTotal ? (
-              <>
-                Next step: <strong>{resumeSection.title}</strong>
-              </>
-            ) : (
-              "Open your build plan to see the first step."
-            )}
+          <p>
+            {buildTotal ? `${buildConfirmed} of ${buildTotal} steps done` : `${progress}% done`}
           </p>
         </div>
-        <Link to="/projects/$projectId/build" params={params} className="workspace-home__action">
-          {progress > 0 ? "Continue building" : "Start building"} <ArrowRight aria-hidden="true" />
-        </Link>
         <div className="workspace-home__progress">
-          <ProgressBar value={progress} />
-          <span>
-            {buildTotal ? `${buildConfirmed} of ${buildTotal} steps done` : `${progress}% done`}
-          </span>
+          {buildTotal && buildTotal <= MAX_TRACK_STEPS ? (
+            <StepTrack done={buildConfirmed} total={buildTotal} />
+          ) : (
+            <ProgressBar value={progress} />
+          )}
+        </div>
+        <div className="workspace-home__next">
+          <div className="min-w-0">
+            {step ? (
+              <>
+                <p>Step {step.position + 1}</p>
+                <h3>{step.title}</h3>
+                {step.question ? <p>{step.question}</p> : null}
+              </>
+            ) : (
+              <h3>Open your build plan to see the first step</h3>
+            )}
+          </div>
+          <Link to="/projects/$projectId/build" params={params} className="workspace-home__action">
+            {progress > 0 ? "Continue building" : "Start building"}{" "}
+            <ArrowRight aria-hidden="true" />
+          </Link>
         </div>
       </div>
       <nav className="workspace-home__shortcuts" aria-label={`Tools for ${project.name}`}>
@@ -225,12 +250,9 @@ function WorkspaceTools({ overviews }: { overviews: ProjectOverview[] }) {
 
 function WelcomePage() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const { session } = useAuth();
   const justPaid =
     typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).get("plan") === "success";
-  const fullName = String(session?.user.user_metadata?.["full_name"] ?? "").trim();
-  const firstName = fullName.split(/\s+/)[0];
   const { data, isLoading, isError, refetch } = useProjectsOverview();
   const overviews = data ?? [];
   const current = overviews.find((o) => o.progress < 100);
@@ -238,6 +260,14 @@ function WelcomePage() {
     ...overviews.filter((o) => o !== current && o.progress < 100),
     ...overviews.filter((o) => o.progress >= 100),
   ].slice(0, 4);
+  const nextStep = current?.buildTotal ? current.resumeSection?.title : undefined;
+  const heading = current
+    ? `Next up: ${nextStep ?? "your build plan"}`
+    : overviews.length
+      ? "Start your next project"
+      : isLoading || isError
+        ? "Your projects"
+        : "Start your first project";
 
   return (
     <div className="welcome-screen workspace-home-surface landing-editorial min-h-[calc(100vh-4rem)] w-full">
@@ -261,19 +291,21 @@ function WelcomePage() {
         </aside>
         <main className="workspace-home min-w-0">
           <header className="workspace-home__header">
-            <h1>{firstName ? `Good to see you, ${firstName}` : "Good to see you"}</h1>
+            <PageHeading text={heading} />
             <p>
               {current
-                ? "Here’s where you left off."
+                ? `Continue ${current.project.name}, or start something new.`
                 : overviews.length
-                  ? "Everything here is finished. Ready for the next one?"
+                  ? "Everything here is finished."
                   : isLoading || isError
                     ? "Your projects and tools are here."
-                    : "Start your first project and we’ll guide you through each step."}
+                    : "We’ll guide you through each step."}
             </p>
           </header>
 
           {justPaid ? <WorkspacePlanStatus justPaid /> : null}
+
+          <StartSomething first={!isLoading && !isError && !overviews.length} />
 
           {isLoading ? (
             <p className="workspace-home__message" role="status">
@@ -290,7 +322,6 @@ function WelcomePage() {
 
           {current ? <CurrentProject overview={current} /> : null}
           {others.length ? <OtherProjects list={others} total={overviews.length} /> : null}
-          <StartSomething first={!isLoading && !isError && !overviews.length} />
           {justPaid ? null : <WorkspacePlanStatus justPaid={false} />}
         </main>
       </div>

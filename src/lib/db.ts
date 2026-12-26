@@ -146,7 +146,7 @@ export interface ProjectOverview {
   buildTotal: number;
   buildConfirmed: number;
   /** Section the student should resume from, if any. */
-  resumeSection: { id: string; title: string; position: number } | null;
+  resumeSection: { id: string; title: string; position: number; question: string | null } | null;
 }
 
 /** Lightweight cross-project metrics used by the dashboard KPI cards. */
@@ -176,7 +176,7 @@ export function useProjectsOverview() {
         supabase.from("risks").select("project_id,status,severity").eq("user_id", uid),
         supabase
           .from("build_sections")
-          .select("id,project_id,title,status,position")
+          .select("id,project_id,title,status,position,question")
           .eq("user_id", uid)
           .order("position"),
       ]);
@@ -214,7 +214,9 @@ export function useProjectsOverview() {
           health: computeHealth(signals, progress).score,
           buildTotal: sections.length,
           buildConfirmed: confirmed,
-          resumeSection: next ? { id: next.id, title: next.title, position: next.position } : null,
+          resumeSection: next
+            ? { id: next.id, title: next.title, position: next.position, question: next.question }
+            : null,
         };
       });
     },

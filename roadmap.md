@@ -52,3 +52,4 @@
 
 - [x] Remove one-time plan access and credits when Razorpay confirms a full refund or lost dispute.
 - [ ] Confirm refund notifications reach the app with a real refunded test payment (needs the refund and dispute events switched on in the Razorpay webhook settings).
+- [x] Fix the remaining security issues: project items tied to their owner, private content hidden from direct admin reads, fixed sign-up dates, server-only AI usage records, homepage-only listings for visitors.

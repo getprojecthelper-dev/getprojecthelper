@@ -16,6 +16,7 @@ export default defineConfig({
       "src/lib/turnstile.server.test.ts",
       "src/lib/turnstile.functions.test.ts",
       "src/lib/signup-email.test.tsx",
+      "src/lib/reference-audit.test.ts",
     ],
   },
 });

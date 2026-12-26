@@ -53,10 +53,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { DocumentEditor } from "@/components/document-editor";
 import { PaperSheet } from "@/components/paper-sheet";
+import { ReferenceAuditPanel } from "@/components/reference-audit-panel";
 import { editorHtmlToSections, parseRichHtml, sectionsToEditorHtml } from "@/lib/rich-text";
 import { buildDocx } from "@/lib/doc-docx";
 import { isTwoColumn } from "@/lib/paper-layout";
 import { formatReference, referenceStyle, storedReferences } from "@/lib/references";
+import { auditFingerprint, storedAudit, type ReferenceAudit } from "@/lib/reference-audit";
 import { useProjects } from "@/lib/db";
 import {
   DEFAULT_PAGES,
@@ -75,6 +77,8 @@ import {
 } from "@/lib/doc-templates";
 import {
   analyzeDocument,
+  applyReferenceFixes,
+  auditReferences,
   deleteDocument,
   generateDocument,
   listDocuments,
@@ -946,6 +950,9 @@ function DocumentViewer({
   const save = useServerFn(updateDocument);
   const revise = withMeter("revise_document", useServerFn(reviseDocument));
   const analyze = withMeter("analyze_document", useServerFn(analyzeDocument));
+  const auditRefs = withMeter("audit_references", useServerFn(auditReferences));
+  const fixRefs = useServerFn(applyReferenceFixes);
+  const [refAudit, setRefAudit] = useState<ReferenceAudit | null>(() => storedAudit(initial.meta));
 
   const apply = (next: GeneratedDocument) => {
     setDoc(next);
@@ -990,6 +997,27 @@ function DocumentViewer({
       toast.error(e instanceof Error ? e.message : "The check couldn't be completed."),
   });
 
+  const checkRefs = useMutation({
+    mutationFn: () => auditRefs({ data: { id: doc.id } }),
+    onSuccess: (result) => {
+      setRefAudit(result);
+      onSaved();
+    },
+    onError: (e: unknown) =>
+      toast.error(e instanceof Error ? e.message : "The references couldn't be checked."),
+  });
+
+  const correctRefs = useMutation({
+    mutationFn: () => fixRefs({ data: { id: doc.id } }),
+    onSuccess: (next) => {
+      apply(next);
+      setRefAudit(storedAudit(next.meta));
+      toast.success("References corrected.");
+    },
+    onError: (e: unknown) =>
+      toast.error(e instanceof Error ? e.message : "The references couldn't be corrected."),
+  });
+
   const fileNameBase =
     title
       .trim()
@@ -1008,9 +1036,8 @@ function DocumentViewer({
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  const referenceLines = storedReferences(doc.meta).map((ref) =>
-    formatReference(ref, referenceStyle(doc.format)),
-  );
+  const references = storedReferences(doc.meta);
+  const referenceLines = references.map((ref) => formatReference(ref, referenceStyle(doc.format)));
   const fullText = [
     title,
     ...doc.authors.map((author) =>
@@ -1178,6 +1205,7 @@ function DocumentViewer({
               <TabsTrigger value="paper">Paper</TabsTrigger>
               <TabsTrigger value="edit">Edit</TabsTrigger>
               <TabsTrigger value="latex">LaTeX</TabsTrigger>
+              <TabsTrigger value="references">References</TabsTrigger>
               <TabsTrigger value="score">Score</TabsTrigger>
             </TabsList>
             <div className="flex flex-wrap gap-2">
@@ -1331,6 +1359,27 @@ function DocumentViewer({
             ) : (
               <p className="text-sm text-muted-foreground">No LaTeX source was generated.</p>
             )}
+          </TabsContent>
+
+          <TabsContent
+            value="references"
+            className="documents-viewer__tab-panel mt-0 min-h-0 flex-1 overflow-auto px-6 py-5 sm:px-8"
+          >
+            <ReferenceAuditPanel
+              title={title}
+              references={references}
+              style={referenceStyle(doc.format)}
+              audit={refAudit}
+              stale={
+                refAudit !== null &&
+                refAudit.fingerprint !== auditFingerprint(doc.sections, references)
+              }
+              unsaved={dirty}
+              checking={checkRefs.isPending}
+              applying={correctRefs.isPending}
+              onCheck={() => checkRefs.mutate()}
+              onApply={() => correctRefs.mutate()}
+            />
           </TabsContent>
 
           {/* Explicit originality / AI score check */}

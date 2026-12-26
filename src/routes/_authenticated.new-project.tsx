@@ -400,7 +400,7 @@ function NewProject() {
         <header className="workspace-builder__header">
           <h1
             className={cn(
-              "mt-2 font-display font-semibold leading-[1.02] tracking-[-.065em]",
+              "mt-2 font-display font-semibold leading-[1.1] tracking-[-.035em]",
               step === 1 ? "text-[clamp(1.9rem,3vw,2.5rem)]" : "text-[clamp(2.2rem,4vw,3.5rem)]",
             )}
           >
@@ -745,11 +745,26 @@ function NewProject() {
                     key={project.title}
                     className={cn("workspace-builder__pick", isTop && "is-top")}
                   >
-                    <p className="workspace-builder__pick-meta">
-                      <span>{project.difficulty}</span>
-                      {isTop ? <strong>Highest demand here</strong> : null}
-                    </p>
-                    <h2>{project.title}</h2>
+                    <div className="workspace-builder__pick-head">
+                      <div className="min-w-0">
+                        <p className="workspace-builder__pick-meta">
+                          <span>{project.difficulty}</span>
+                          {isTop ? <strong>Highest demand here</strong> : null}
+                        </p>
+                        <h2>{project.title}</h2>
+                      </div>
+                      {score > 0 ? (
+                        <p className={`workspace-builder__demand is-${marketTier(score)}`}>
+                          <span>
+                            <strong>{score}</strong>/100
+                          </span>
+                          <span className="workspace-builder__demand-bar" aria-hidden="true">
+                            <i style={{ width: `${score}%` }} />
+                          </span>
+                          <span>{marketLabel(score)}</span>
+                        </p>
+                      ) : null}
+                    </div>
                     <p className="workspace-builder__pick-description">{project.description}</p>
                     <dl className="workspace-builder__pick-facts">
                       <div>
@@ -762,22 +777,10 @@ function NewProject() {
                           <dd>{project.market_signals.join(", ")}</dd>
                         </div>
                       ) : null}
-                      {score > 0 ? (
+                      {score > 0 && project.market_reason ? (
                         <div>
-                          <dt>Demand</dt>
-                          <dd>
-                            <span className={`workspace-builder__demand is-${marketTier(score)}`}>
-                              <span aria-hidden="true">
-                                <i style={{ width: `${score}%` }} />
-                              </span>
-                              {marketLabel(score)}, {score}/100
-                            </span>
-                            {project.market_reason ? (
-                              <span className="workspace-builder__demand-reason">
-                                {project.market_reason}
-                              </span>
-                            ) : null}
-                          </dd>
+                          <dt>Why now</dt>
+                          <dd className="is-reason">{project.market_reason}</dd>
                         </div>
                       ) : null}
                     </dl>

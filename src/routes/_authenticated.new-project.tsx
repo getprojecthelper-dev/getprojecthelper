@@ -34,6 +34,7 @@ import {
   type SuggestedProject,
 } from "@/lib/builder.functions";
 import { domainBuildsCode } from "@/lib/domain-playbooks";
+import { canContinueWithoutDataset } from "@/lib/dataset";
 import { DOMAINS } from "@/lib/project-domain";
 import { cn } from "@/lib/utils";
 
@@ -202,6 +203,7 @@ function NewProject() {
   const [busy, setBusy] = useState(false);
 
   const needsDataset = isDataDomain(domain);
+  const canSkipDataset = canContinueWithoutDataset(datasets, dataset, busy);
   const seen = Object.values(pages)
     .flat()
     .map((p) => p.title);
@@ -251,13 +253,12 @@ function NewProject() {
   useEffect(() => {
     if (pickApplied.current) return;
     let raw = initialPick ?? null;
-    if (!raw) {
-      try {
-        raw = window.sessionStorage.getItem("gph:pending-pick");
-        if (raw) window.sessionStorage.removeItem("gph:pending-pick");
-      } catch {
-        raw = null;
-      }
+    try {
+      const pending = window.sessionStorage.getItem("gph:pending-pick");
+      if (!raw) raw = pending;
+      if (pending) window.sessionStorage.removeItem("gph:pending-pick");
+    } catch {
+      /* storage unavailable */
     }
     if (!raw) return;
     pickApplied.current = true;
@@ -1108,8 +1109,8 @@ function NewProject() {
             {!busy && datasets && datasets.length === 0 ? (
               <div className="panel p-6 text-sm text-muted-foreground">
                 {datasetPage === 1
-                  ? "Sorry, we couldn't find a live dataset for this project right now."
-                  : "No more datasets found for this project. Go back to an earlier page to choose one."}
+                  ? "Sorry, we couldn't find a live dataset for this project right now. You can continue without one and add it later."
+                  : "No more datasets found for this project. Go back to an earlier page to choose one, or continue without a dataset."}
               </div>
             ) : null}
 
@@ -1157,8 +1158,9 @@ function NewProject() {
               <Button variant="ghost" onClick={() => setStep(2)}>
                 Back to papers
               </Button>
-              <Button disabled={!dataset} onClick={() => setStep(4)}>
-                Continue <ArrowRight className="h-4 w-4" />
+              <Button disabled={!dataset && !canSkipDataset} onClick={() => setStep(4)}>
+                {dataset ? "Continue" : "Continue without a dataset"}{" "}
+                <ArrowRight className="h-4 w-4" />
               </Button>
             </div>
           </div>

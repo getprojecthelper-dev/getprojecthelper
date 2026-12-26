@@ -105,7 +105,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
+        id: "brand-fonts",
+        media: "print",
         href: "https://fonts.googleapis.com/css2?family=Sora:wght@300..700&family=Manrope:wght@300..700&display=swap",
+      },
+      {
+        rel: "stylesheet",
+        id: "icon-fonts",
+        media: "print",
+        href: "https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,0..1,0&display=swap",
       },
       {
         rel: "stylesheet",
@@ -148,6 +156,19 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 function RootShell({ children }: { children: ReactNode }) {
+  useEffect(() => {
+    // Fetch optional font styles early, but never hold the first paint for them.
+    const cleanups = ["brand-fonts", "icon-fonts"].map((id) => {
+      const link = document.getElementById(id);
+      if (!(link instanceof HTMLLinkElement)) return () => {};
+      const activate = () => { link.media = "all"; };
+      if (link.sheet) activate();
+      else link.addEventListener("load", activate, { once: true });
+      return () => link.removeEventListener("load", activate);
+    });
+    return () => cleanups.forEach((cleanup) => cleanup());
+  }, []);
+
   return (
     <html lang="en" style={{ colorScheme: "light" }}>
       <head>

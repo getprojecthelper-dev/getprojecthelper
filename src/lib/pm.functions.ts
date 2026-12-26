@@ -52,7 +52,7 @@ const projectSource = async (supabase: AnySupabase, projectId: string) => {
 const insertPmRows = async (supabase: AnySupabase, table: string, rows: Record<string, unknown>[]) => {
   if (!rows.length) return [];
   const { data, error } = await (supabase.from(table) as any).insert(rows).select("*");
-  if (error) throw new Error(`Failed to save ${table}: ${error.message}`);
+  if (error) throw new Error("The generated project plan could not be saved. Please try again.");
   return (data ?? []) as Record<string, unknown>[];
 };
 

@@ -54,7 +54,7 @@ export async function generateJson<T>(req: JsonRequest): Promise<T> {
 
   // Reserve an estimated cost before the run; settled against real tokens below.
   const { holdCredits, releaseCredits, settleCredits } = await import("@/lib/credits.server");
-  const holdId = req.usage ? await holdCredits(req.usage.userId, req.usage.feature) : null;
+  const holdId = req.usage ? await holdCredits(req.usage.userId, req.usage.feature, req.usage.projectId) : null;
 
   const release = async () => {
     if (holdId) await releaseCredits(holdId);

@@ -1,5 +1,16 @@
 # Roadmap
 
+- [x] Restore a homepage idea pick after email or Google sign-in and carry it into project setup; verified email-session and homepage-return paths in the browser.
+- [x] Let a data project continue without a dataset when the live catalogue search returns no options; verified finalisation with no dataset using a mocked empty catalogue response.
+
+- [x] Fix and verify the selected project-plan error disclosure and direct subscription-write exposure; 66 tests pass, direct account writes are denied, and protected server updates remain permitted.
+- [x] Admins can no longer redeem credit codes they created; verified with a signed-in admin attempt.
+- [x] Subscription price reductions wait for a different admin's approval; raises apply at once.
+- [x] Completed projects and their contents are read-only until reopened within the active-project limit.
+- [ ] Verify the completed-project lock with a non-admin account (no completed projects exist yet and the test account is an exempt admin).
+
+- [x] Remove remote-font blocking from homepage first paint; verified the headline paints with both font styles pending, styles activate on completion, and the interactive preview remains usable.
+
 - [x] Refresh login/sign-up branding and OTP guidance; keep human verification mandatory and retryable.
 - [x] Rename all account emails to Get Project Helper and improve the OTP/reset drafts.
 

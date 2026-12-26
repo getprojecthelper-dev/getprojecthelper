@@ -13,10 +13,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MaterialIcon } from "@/components/material-icon";
-import { useAuth } from "@/hooks/use-auth";
 import { lovable } from "@/integrations/lovable/index";
 import { supabase } from "@/integrations/supabase/client";
-import { isPasswordRecoveryPending } from "@/lib/password-recovery";
 import { TurnstileWidget } from "@/components/turnstile-widget";
 import { submitVerifiedAuth } from "@/lib/turnstile.functions";
 import { PASSWORD_MAX_LENGTH } from "@/lib/password-policy";
@@ -76,7 +74,6 @@ const credentials = z.object({
 function AuthPage() {
   const { mode } = Route.useSearch();
   const navigate = useNavigate();
-  const { session, loading } = useAuth();
   const [busy, setBusy] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -95,15 +92,6 @@ function AuthPage() {
   // Decided after hydration so the server and browser render the same markup.
   const [showLocalNote, setShowLocalNote] = useState(false);
   useEffect(() => setShowLocalNote(isLocalPreview), [isLocalPreview]);
-
-  useEffect(() => {
-    if (!loading && session) {
-      void navigate({
-        to: isPasswordRecoveryPending() ? "/reset-password" : "/welcome",
-        replace: true,
-      });
-    }
-  }, [loading, session, navigate]);
 
   useEffect(() => {
     setPendingVerification(false);
@@ -218,7 +206,7 @@ function AuthPage() {
       if (!result.session) throw new Error("Your email is verified. Please log in to continue.");
       const { error } = await supabase.auth.setSession(result.session);
       if (error) throw error;
-      // AuthProvider receives the verified session and opens the workspace.
+      // AuthProvider receives the verified session and continues the sign-in flow.
     } catch (error) {
       const message = error instanceof Error ? error.message : "We couldn't verify that code.";
       setNotice(message);
@@ -311,7 +299,7 @@ function AuthPage() {
       const { data, error } = await supabase.auth.getSession();
       if (error) throw error;
       if (!data.session) throw new Error("Google did not return a valid session.");
-      // AuthProvider receives the confirmed session and moves the user to the dashboard.
+      // AuthProvider receives the confirmed session and continues the sign-in flow.
     } catch (error) {
       setBusy(false);
       toast.error(

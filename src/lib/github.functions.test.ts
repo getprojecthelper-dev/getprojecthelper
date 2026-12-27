@@ -1,0 +1,142 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { github, sync, upsert, update } = vi.hoisted(() => ({
+  github: {
+    authorizeUrl: vi.fn(),
+    commitFiles: vi.fn(),
+    createRepo: vi.fn(),
+    createState: vi.fn(),
+    exchangeCode: vi.fn(),
+    findRepo: vi.fn(),
+    githubConfigured: vi.fn(),
+    readState: vi.fn(),
+    revokeToken: vi.fn(),
+  },
+  sync: vi.fn(),
+  upsert: vi.fn(),
+  update: vi.fn(),
+}));
+vi.mock("@tanstack/react-start", () => ({
+  createServerFn: () => ({
+    middleware: () => ({ inputValidator: () => ({ handler: (handler: unknown) => handler }) }),
+  }),
+}));
+vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
+vi.mock("@/lib/github.server", () => github);
+vi.mock("@/lib/project-workspace.server", () => ({ syncProjectWorkspace: sync }));
+vi.mock("@/integrations/supabase/client.server", () => ({
+  supabaseAdmin: { from: () => ({ upsert, update: () => ({ eq: update }) }) },
+}));
+
+import { finishGithubPublish, getGithubPublish, startGithubPublish } from "./github.functions";
+
+type Handler<T> = (input: { data: unknown; context: unknown }) => Promise<T>;
+const saved = {
+  github_repo_id: 7,
+  full_name: "sam/demo",
+  html_url: "https://github.com/sam/demo",
+  is_private: true,
+  published_at: null,
+};
+const repo = { id: 7, full_name: "sam/demo", html_url: saved.html_url, private: true };
+
+let rows: Record<string, { data: unknown; error?: unknown }>;
+const supabase = {
+  from: (table: string) => {
+    const query = {
+      select: () => query,
+      eq: () => query,
+      order: async () => rows[table],
+      maybeSingle: async () => rows[table],
+    };
+    return query;
+  },
+};
+const context = { userId: "u1", supabase };
+const start = (isPrivate = false) =>
+  (startGithubPublish as unknown as Handler<{ url: string }>)({
+    data: { projectId: "p1", isPrivate },
+    context,
+  });
+const finish = () =>
+  (finishGithubPublish as unknown as Handler<{ changed: boolean }>)({
+    data: { code: "c", state: "s" },
+    context,
+  });
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  rows = {
+    projects: { data: { name: "Demo", description: "About\n it" } },
+    project_github_repos: { data: null },
+    project_workspace_entries: { data: [{ path: "a.py", type: "file", content: "print(1)" }] },
+  };
+  github.githubConfigured.mockReturnValue(true);
+  github.readState.mockReturnValue({ userId: "u1", projectId: "p1", isPrivate: false });
+  github.exchangeCode.mockResolvedValue("token");
+  github.createRepo.mockResolvedValue(repo);
+  github.commitFiles.mockResolvedValue({ changed: true });
+  upsert.mockResolvedValue({ error: null });
+  update.mockResolvedValue({ error: null });
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
+describe("publishing to GitHub", () => {
+  it("stays hidden until the keys and the table exist", async () => {
+    const info = getGithubPublish as unknown as Handler<{ available: boolean }>;
+    const input = { data: { projectId: "p1" }, context };
+    expect((await info(input)).available).toBe(true);
+    rows["project_github_repos"] = { data: null, error: { code: "42P01" } };
+    expect((await info(input)).available).toBe(false);
+    github.githubConfigured.mockReturnValue(false);
+    expect((await info(input)).available).toBe(false);
+  });
+
+  it("stops before GitHub for other people's projects, leaked keys and blank projects", async () => {
+    rows["projects"] = { data: null };
+    await expect(start()).rejects.toThrow(/owner/);
+    rows["projects"] = { data: { name: "Demo", description: null } };
+    rows["project_workspace_entries"] = {
+      data: [{ path: "a.py", type: "file", content: `AKIA${"A".repeat(16)}` }],
+    };
+    await expect(start()).rejects.toThrow(/a\.py/);
+    rows["project_workspace_entries"] = { data: [{ path: "a.py", type: "file", content: "" }] };
+    await expect(start()).rejects.toThrow(/Build a step/);
+    expect(github.createState).not.toHaveBeenCalled();
+  });
+
+  it("keeps the visibility of a repository that already exists", async () => {
+    rows["project_github_repos"] = { data: saved };
+    await start(false);
+    expect(github.createState).toHaveBeenCalledWith(expect.objectContaining({ isPrivate: true }));
+  });
+
+  it("still publishes a completed project, whose files can no longer sync", async () => {
+    sync.mockRejectedValue(new Error("read only"));
+    await expect(finish()).resolves.toMatchObject({ changed: true });
+  });
+
+  it("creates the repository once, saves the link first and revokes access", async () => {
+    await finish();
+    expect(github.createRepo).toHaveBeenCalledWith("token", "demo", "About it", false);
+    expect(upsert.mock.invocationCallOrder[0]).toBeLessThan(
+      github.commitFiles.mock.invocationCallOrder[0]!,
+    );
+    expect(github.revokeToken).toHaveBeenCalledWith("token");
+  });
+
+  it("updates the same repository next time", async () => {
+    rows["project_github_repos"] = { data: saved };
+    github.findRepo.mockResolvedValue(repo);
+    await finish();
+    expect(github.createRepo).not.toHaveBeenCalled();
+    expect(github.commitFiles.mock.calls[0]![3]).toBe("Update project files");
+  });
+
+  it("revokes access when the upload fails, and does not mark it published", async () => {
+    github.commitFiles.mockRejectedValue(new Error("down"));
+    await expect(finish()).rejects.toThrow("down");
+    expect(github.revokeToken).toHaveBeenCalledWith("token");
+    expect(update).not.toHaveBeenCalled();
+  });
+});

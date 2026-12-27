@@ -204,6 +204,13 @@
       "when": 1798309189910,
       "tag": "0028_tighten_project_and_admin_access",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798378032182,
+      "tag": "0029_project_github_repos",
+      "breakpoints": true
     }
   ]
 }

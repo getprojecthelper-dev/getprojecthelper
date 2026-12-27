@@ -22,6 +22,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthenticatedCreditsRouteImport } from './routes/_authenticated.credits'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated.dashboard'
 import { Route as AuthenticatedGetuseradminRouteImport } from './routes/_authenticated.getuseradmin'
+import { Route as AuthenticatedGithubRouteImport } from './routes/_authenticated.github'
 import { Route as AuthenticatedNewProjectRouteImport } from './routes/_authenticated.new-project'
 import { Route as AuthenticatedPremadeRouteImport } from './routes/_authenticated.premade'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated.settings'
@@ -31,6 +32,7 @@ import { Route as AuthenticatedCheckoutSuccessRouteImport } from './routes/_auth
 import { Route as AuthenticatedPremadeIndexRouteImport } from './routes/_authenticated.premade.index'
 import { Route as AuthenticatedPremadeProjectIdRouteImport } from './routes/_authenticated.premade.$projectId'
 import { Route as AuthenticatedProjectsProjectIdRouteImport } from './routes/_authenticated.projects.$projectId'
+import { Route as ApiPublicGithubCallbackRouteImport } from './routes/api/public/github-callback'
 import { Route as ApiPublicRazorpayWebhookRouteImport } from './routes/api/public/razorpay-webhook'
 import { Route as AuthenticatedProjectsProjectIdIndexRouteImport } from './routes/_authenticated.projects.$projectId.index'
 import { Route as AuthenticatedProjectsProjectIdBudgetRouteImport } from './routes/_authenticated.projects.$projectId.budget'
@@ -118,6 +120,11 @@ const AuthenticatedGetuseradminRoute =
     path: '/getuseradmin',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedGithubRoute = AuthenticatedGithubRouteImport.update({
+  id: '/github',
+  path: '/github',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 const AuthenticatedNewProjectRoute = AuthenticatedNewProjectRouteImport.update({
   id: '/new-project',
   path: '/new-project',
@@ -167,6 +174,11 @@ const AuthenticatedProjectsProjectIdRoute =
     path: '/projects/$projectId',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const ApiPublicGithubCallbackRoute = ApiPublicGithubCallbackRouteImport.update({
+  id: '/api/public/github-callback',
+  path: '/api/public/github-callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicRazorpayWebhookRoute =
   ApiPublicRazorpayWebhookRouteImport.update({
     id: '/api/public/razorpay-webhook',
@@ -305,6 +317,7 @@ export interface FileRoutesByFullPath {
   '/credits': typeof AuthenticatedCreditsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/getuseradmin': typeof AuthenticatedGetuseradminRoute
+  '/github': typeof AuthenticatedGithubRoute
   '/new-project': typeof AuthenticatedNewProjectRoute
   '/premade': typeof AuthenticatedPremadeRouteWithChildren
   '/settings': typeof AuthenticatedSettingsRoute
@@ -313,6 +326,7 @@ export interface FileRoutesByFullPath {
   '/checkout/success': typeof AuthenticatedCheckoutSuccessRoute
   '/premade/$projectId': typeof AuthenticatedPremadeProjectIdRoute
   '/projects/$projectId': typeof AuthenticatedProjectsProjectIdRouteWithChildren
+  '/api/public/github-callback': typeof ApiPublicGithubCallbackRoute
   '/api/public/razorpay-webhook': typeof ApiPublicRazorpayWebhookRoute
   '/premade/': typeof AuthenticatedPremadeIndexRoute
   '/projects/$projectId/budget': typeof AuthenticatedProjectsProjectIdBudgetRoute
@@ -349,12 +363,14 @@ export interface FileRoutesByTo {
   '/credits': typeof AuthenticatedCreditsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/getuseradmin': typeof AuthenticatedGetuseradminRoute
+  '/github': typeof AuthenticatedGithubRoute
   '/new-project': typeof AuthenticatedNewProjectRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/welcome': typeof AuthenticatedWelcomeRoute
   '/api/chat': typeof ApiChatRoute
   '/checkout/success': typeof AuthenticatedCheckoutSuccessRoute
   '/premade/$projectId': typeof AuthenticatedPremadeProjectIdRoute
+  '/api/public/github-callback': typeof ApiPublicGithubCallbackRoute
   '/api/public/razorpay-webhook': typeof ApiPublicRazorpayWebhookRoute
   '/premade': typeof AuthenticatedPremadeIndexRoute
   '/projects/$projectId/budget': typeof AuthenticatedProjectsProjectIdBudgetRoute
@@ -392,6 +408,7 @@ export interface FileRoutesById {
   '/_authenticated/credits': typeof AuthenticatedCreditsRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/getuseradmin': typeof AuthenticatedGetuseradminRoute
+  '/_authenticated/github': typeof AuthenticatedGithubRoute
   '/_authenticated/new-project': typeof AuthenticatedNewProjectRoute
   '/_authenticated/premade': typeof AuthenticatedPremadeRouteWithChildren
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
@@ -400,6 +417,7 @@ export interface FileRoutesById {
   '/_authenticated/checkout/success': typeof AuthenticatedCheckoutSuccessRoute
   '/_authenticated/premade/$projectId': typeof AuthenticatedPremadeProjectIdRoute
   '/_authenticated/projects/$projectId': typeof AuthenticatedProjectsProjectIdRouteWithChildren
+  '/api/public/github-callback': typeof ApiPublicGithubCallbackRoute
   '/api/public/razorpay-webhook': typeof ApiPublicRazorpayWebhookRoute
   '/_authenticated/premade/': typeof AuthenticatedPremadeIndexRoute
   '/_authenticated/projects/$projectId/budget': typeof AuthenticatedProjectsProjectIdBudgetRoute
@@ -438,6 +456,7 @@ export interface FileRouteTypes {
     | '/credits'
     | '/dashboard'
     | '/getuseradmin'
+    | '/github'
     | '/new-project'
     | '/premade'
     | '/settings'
@@ -446,6 +465,7 @@ export interface FileRouteTypes {
     | '/checkout/success'
     | '/premade/$projectId'
     | '/projects/$projectId'
+    | '/api/public/github-callback'
     | '/api/public/razorpay-webhook'
     | '/premade/'
     | '/projects/$projectId/budget'
@@ -482,12 +502,14 @@ export interface FileRouteTypes {
     | '/credits'
     | '/dashboard'
     | '/getuseradmin'
+    | '/github'
     | '/new-project'
     | '/settings'
     | '/welcome'
     | '/api/chat'
     | '/checkout/success'
     | '/premade/$projectId'
+    | '/api/public/github-callback'
     | '/api/public/razorpay-webhook'
     | '/premade'
     | '/projects/$projectId/budget'
@@ -524,6 +546,7 @@ export interface FileRouteTypes {
     | '/_authenticated/credits'
     | '/_authenticated/dashboard'
     | '/_authenticated/getuseradmin'
+    | '/_authenticated/github'
     | '/_authenticated/new-project'
     | '/_authenticated/premade'
     | '/_authenticated/settings'
@@ -532,6 +555,7 @@ export interface FileRouteTypes {
     | '/_authenticated/checkout/success'
     | '/_authenticated/premade/$projectId'
     | '/_authenticated/projects/$projectId'
+    | '/api/public/github-callback'
     | '/api/public/razorpay-webhook'
     | '/_authenticated/premade/'
     | '/_authenticated/projects/$projectId/budget'
@@ -568,6 +592,7 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
   ApiChatRoute: typeof ApiChatRoute
+  ApiPublicGithubCallbackRoute: typeof ApiPublicGithubCallbackRoute
   ApiPublicRazorpayWebhookRoute: typeof ApiPublicRazorpayWebhookRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
@@ -667,6 +692,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedGetuseradminRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/github': {
+      id: '/_authenticated/github'
+      path: '/github'
+      fullPath: '/github'
+      preLoaderRoute: typeof AuthenticatedGithubRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/new-project': {
       id: '/_authenticated/new-project'
       path: '/new-project'
@@ -729,6 +761,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/projects/$projectId'
       preLoaderRoute: typeof AuthenticatedProjectsProjectIdRouteImport
       parentRoute: typeof AuthenticatedRoute
+    }
+    '/api/public/github-callback': {
+      id: '/api/public/github-callback'
+      path: '/api/public/github-callback'
+      fullPath: '/api/public/github-callback'
+      preLoaderRoute: typeof ApiPublicGithubCallbackRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/public/razorpay-webhook': {
       id: '/api/public/razorpay-webhook'
@@ -972,6 +1011,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedCreditsRoute: typeof AuthenticatedCreditsRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedGetuseradminRoute: typeof AuthenticatedGetuseradminRoute
+  AuthenticatedGithubRoute: typeof AuthenticatedGithubRoute
   AuthenticatedNewProjectRoute: typeof AuthenticatedNewProjectRoute
   AuthenticatedPremadeRoute: typeof AuthenticatedPremadeRouteWithChildren
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
@@ -984,6 +1024,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedCreditsRoute: AuthenticatedCreditsRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedGetuseradminRoute: AuthenticatedGetuseradminRoute,
+  AuthenticatedGithubRoute: AuthenticatedGithubRoute,
   AuthenticatedNewProjectRoute: AuthenticatedNewProjectRoute,
   AuthenticatedPremadeRoute: AuthenticatedPremadeRouteWithChildren,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
@@ -1009,6 +1050,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
   ApiChatRoute: ApiChatRoute,
+  ApiPublicGithubCallbackRoute: ApiPublicGithubCallbackRoute,
   ApiPublicRazorpayWebhookRoute: ApiPublicRazorpayWebhookRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,

@@ -24,6 +24,9 @@ export default defineConfig({
       "src/lib/reference-audit.test.ts",
       "src/lib/viva.test.ts",
       "src/lib/viva.functions.test.ts",
+      "src/lib/github-publish.test.ts",
+      "src/lib/github.server.test.ts",
+      "src/lib/github.functions.test.ts",
     ],
   },
 });

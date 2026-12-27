@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { GithubPublish } from "@/components/github-publish";
 import { Button } from "@/components/ui/button";
 import { loadProjectWorkspace, saveWorkspaceFile } from "@/lib/project-workspace.functions";
 import { checkCode, type CodeCheck } from "@/lib/code-checks";
@@ -275,6 +276,15 @@ export function LiveCodeEditor({
           )}
           <span>Download project</span>
         </Button>
+        {workspace.data?.canEdit ? (
+          <GithubPublish
+            projectId={projectId}
+            hasFiles={entries.some((entry) => entry.type === "file")}
+            unsaved={Object.keys(drafts).some(
+              (path) => drafts[path] !== entries.find((e) => e.path === path)?.content,
+            )}
+          />
+        ) : null}
         <span className="text-xs text-muted-foreground">{dirty ? "Unsaved" : "Saved"}</span>
         <Button
           size="icon"

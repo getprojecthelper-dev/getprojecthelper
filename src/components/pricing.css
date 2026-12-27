@@ -1,0 +1,250 @@
+/* The public pricing page. The credits page styles the same cards itself. */
+.pricing-page {
+  background:
+    radial-gradient(ellipse at 92% 0%, rgb(66 133 244 / 0.12), transparent 34%),
+    linear-gradient(125deg, #e8f0fe 0%, #eef1ff 54%, #e9f6ef 100%);
+  color: #111;
+  color-scheme: light;
+}
+.pricing-header {
+  display: flex;
+  min-height: 76px;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #d7e2f2;
+  background: #fff;
+  gap: 16px;
+  padding: 0 max(32px, calc((100% - 90rem) / 2));
+}
+.pricing-brand {
+  display: flex;
+  align-items: center;
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 600;
+  gap: 8px;
+  letter-spacing: -0.03em;
+}
+.pricing-header nav {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.pricing-signin {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.pricing-signin:hover {
+  color: #1769df;
+}
+.pricing-page .pricing-start {
+  min-height: 44px;
+  border-radius: 10px;
+  background: #1769df;
+  box-shadow: none;
+  color: #fff;
+  font-weight: 600;
+  padding-inline: 20px;
+}
+.pricing-page .pricing-start:hover {
+  background: #0f58bf;
+}
+.pricing-content {
+  max-width: 94rem;
+  margin: 0 auto;
+  padding: 40px 32px 64px;
+}
+.pricing-content h1 {
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 3.4vw, 2.5rem);
+  font-weight: 600;
+  letter-spacing: -0.05em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.pricing-lead {
+  color: #52525b;
+  font-size: 1rem;
+  line-height: 1.5;
+  margin-top: 8px;
+}
+
+/* Plans, side by side so they can be compared */
+.pricing-page .pricing-plan-grid {
+  gap: 16px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.pricing-page .pricing-plan-card {
+  overflow: hidden;
+  border: 1px solid #fff;
+  border-radius: 1rem;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: #fff;
+  box-shadow: none;
+  color: #111;
+  padding: 0 20px 20px;
+  transform: none;
+}
+.pricing-page .pricing-plan-card[data-plan="student"] {
+  border-color: #1769df;
+  box-shadow: 0 0 0 1px #1769df;
+}
+.pricing-page .pricing-plan-card .feature-art {
+  width: calc(100% + 40px);
+  max-width: none;
+  border-radius: 0;
+  margin: 0 -20px 20px;
+}
+.pricing-page .pricing-plan-badge {
+  /* Shares the plan name's line, clear of the picture. */
+  position: static;
+  align-self: flex-end;
+  border: 0;
+  line-height: 20px;
+  margin-bottom: -28px;
+  background: #172033;
+  box-shadow: none;
+  color: #fff;
+  font-weight: 600;
+  padding: 4px 12px;
+}
+.pricing-page .pricing-plan-card[data-plan="student"] .pricing-plan-badge {
+  background: #1769df;
+}
+.pricing-page .pricing-plan-name {
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.pricing-page .pricing-plan-tagline {
+  min-height: 2.75rem;
+  color: #52525b;
+  margin-top: 4px;
+}
+.pricing-page .pricing-plan-price {
+  color: #111;
+  margin-top: 12px;
+}
+.pricing-page .pricing-plan-price .font-display {
+  font-size: 2.25rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+.pricing-page .pricing-plan-period {
+  color: #52525b;
+}
+.pricing-page .pricing-plan-feature,
+.pricing-page .pricing-plan-card--featured .pricing-plan-feature {
+  color: #3f4756;
+}
+.pricing-page .pricing-plan-feature svg,
+.pricing-page .pricing-plan-card--featured .pricing-plan-feature svg {
+  color: #1e8e3e;
+}
+/* The first two lines are the allowances people compare. */
+.pricing-page .pricing-plan-feature:nth-child(-n + 2) {
+  color: #111;
+  font-weight: 600;
+}
+.pricing-page .pricing-plan-action {
+  min-height: 44px;
+  border: 1px solid #b9cdec;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: none;
+  color: #0f58bf;
+  font-weight: 600;
+}
+.pricing-page .pricing-plan-action:disabled {
+  border-color: #dfe5ee;
+  color: #52525b;
+  opacity: 1;
+}
+.pricing-page .pricing-plan-action:hover:not(:disabled) {
+  background: #edf4ff;
+  color: #0f58bf;
+}
+.pricing-page .pricing-plan-card[data-plan="student"] .pricing-plan-action {
+  border-color: #1769df;
+  background: #1769df;
+  color: #fff;
+}
+.pricing-page .pricing-plan-card[data-plan="student"] .pricing-plan-action:hover:not(:disabled) {
+  background: #0f58bf;
+}
+.pricing-page .pricing-plan-card .pricing-plan-action--quiet.pricing-plan-action--quiet {
+  border-color: transparent;
+  background: transparent;
+  color: #0f58bf;
+}
+.pricing-page .pricing-currency-disclaimer {
+  max-width: 80ch;
+  color: #52525b;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  text-align: left;
+}
+.pricing-page .text-muted-foreground {
+  color: #52525b;
+}
+
+.pricing-questions {
+  margin-top: 56px;
+}
+.pricing-questions h2 {
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 2.6vw, 2rem);
+  font-weight: 600;
+  letter-spacing: -0.05em;
+  line-height: 1.2;
+}
+.pricing-code {
+  border-radius: 1rem;
+  background: #fde49b;
+  margin-top: 20px;
+  padding: 24px;
+}
+.pricing-code h3 {
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.pricing-code p {
+  color: #3d3a2e;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  margin: 4px 0 16px;
+}
+
+@media (max-width: 1119px) {
+  .pricing-page .pricing-plan-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pricing-page .pricing-plan-tagline {
+    min-height: 0;
+  }
+}
+@media (max-width: 639px) {
+  .pricing-header {
+    padding-inline: 20px;
+  }
+  .pricing-header nav {
+    gap: 16px;
+  }
+  .pricing-brand {
+    font-size: 1rem;
+  }
+  .pricing-brand img {
+    width: 32px;
+    height: 32px;
+  }
+  .pricing-content {
+    padding: 32px 20px 48px;
+  }
+  .pricing-page .pricing-plan-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

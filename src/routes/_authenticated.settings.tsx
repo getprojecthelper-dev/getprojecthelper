@@ -5,7 +5,6 @@ import { LoaderCircle, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,6 +21,8 @@ import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { deleteMyAccount } from "@/lib/account.functions";
 import { signOutAndRedirect } from "@/lib/sign-out";
+
+import "@/components/settings.css";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({
@@ -44,6 +45,8 @@ function SettingsPage() {
   const deleteAccount = useServerFn(deleteMyAccount);
   const [name, setName] = useState((user?.user_metadata?.["full_name"] as string) ?? "");
   const [avatarUrl, setAvatarUrl] = useState("");
+  // Follows the field on blur, so half-typed addresses are never requested.
+  const [avatarPreview, setAvatarPreview] = useState("");
   const [conciseGuidance, setConciseGuidance] = useState(true);
   const [busy, setBusy] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -61,6 +64,7 @@ function SettingsPage() {
         if (!data) return;
         setName(data.full_name ?? "");
         setAvatarUrl(data.avatar_url ?? "");
+        setAvatarPreview(data.avatar_url ?? "");
         const preferences = data.preferences as { concise_guidance?: boolean } | null;
         setConciseGuidance(preferences?.concise_guidance ?? true);
       });
@@ -109,91 +113,112 @@ function SettingsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-secondary/30 px-5 py-10">
-      <div className="mx-auto max-w-2xl space-y-6">
-        <PageHeader title="Account settings" description="Your Project Helper account details." />
+    <main className="settings-page">
+      <h1>Account settings</h1>
 
-        <div className="panel space-y-4 p-6">
-          <div className="space-y-2">
-            <Label htmlFor="email">Email</Label>
-            <Input id="email" value={user?.email ?? ""} readOnly disabled />
+      <section className="settings-card" aria-labelledby="settings-profile-title">
+        <div className="settings-row">
+          <div className="settings-row__intro">
+            <h2 id="settings-profile-title">Profile</h2>
+            <p>Your name and picture in Project Helper.</p>
+            <span className="settings-avatar" aria-hidden="true">
+              {avatarPreview.startsWith("https://") ? (
+                <img
+                  src={avatarPreview}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarPreview("")}
+                />
+              ) : (
+                (name.trim() || user?.email || "?").charAt(0).toUpperCase()
+              )}
+            </span>
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="avatar">Avatar image URL</Label>
-            <Input
-              id="avatar"
-              type="url"
-              value={avatarUrl}
-              onChange={(e) => setAvatarUrl(e.target.value)}
-              placeholder="https://example.com/photo.jpg"
-            />
+          <div className="settings-fields">
+            <div>
+              <Label htmlFor="name">Display name</Label>
+              <Input
+                id="name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Your name"
+              />
+            </div>
+            <div>
+              <Label htmlFor="email">Email</Label>
+              <Input id="email" value={user?.email ?? ""} readOnly disabled />
+            </div>
+            <div>
+              <Label htmlFor="avatar">Avatar image URL</Label>
+              <Input
+                id="avatar"
+                type="url"
+                value={avatarUrl}
+                onChange={(e) => setAvatarUrl(e.target.value)}
+                onBlur={() => setAvatarPreview(avatarUrl.trim())}
+                placeholder="https://example.com/photo.jpg"
+              />
+            </div>
           </div>
-          <label className="flex items-start gap-3 rounded-md border border-border p-3">
+        </div>
+        <div className="settings-row">
+          <div className="settings-row__intro">
+            <h2>AI guidance</h2>
+            <p>How explanations are written for you.</p>
+          </div>
+          <label className="settings-check">
             <input
               type="checkbox"
               checked={conciseGuidance}
               onChange={(e) => setConciseGuidance(e.target.checked)}
-              className="mt-1 h-4 w-4 accent-primary"
             />
             <span>
-              <span className="block text-sm font-medium">Keep guidance concise</span>
-              <span className="block text-xs text-muted-foreground">
-                Prefer short explanations with one example and one analogy.
-              </span>
+              Keep guidance concise
+              <small>Prefer short explanations with one example and one analogy.</small>
             </span>
           </label>
-          <div className="space-y-2">
-            <Label htmlFor="name">Display name</Label>
-            <Input
-              id="name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Your name"
-            />
-          </div>
-          <Button disabled={busy} onClick={() => void save()}>
+        </div>
+        <div className="settings-card__footer">
+          <Button className="settings-save" disabled={busy} onClick={() => void save()}>
             {busy ? "Saving…" : "Save changes"}
           </Button>
         </div>
+      </section>
 
-        <div className="panel space-y-3 p-6">
-          <h2 className="font-display text-lg">Session</h2>
-          <p className="text-sm text-muted-foreground">
-            Signing out clears this session on this device.
-          </p>
-          <Button
-            variant="secondary"
-            onClick={() =>
-              void signOutAndRedirect(queryClient, () => navigate({ to: "/auth", replace: true }))
-            }
-          >
-            Sign out
-          </Button>
+      <section className="settings-card settings-action" aria-labelledby="settings-session-title">
+        <div>
+          <h2 id="settings-session-title">Session</h2>
+          <p>Signing out clears this session on this device.</p>
         </div>
-
-        <section
-          aria-labelledby="delete-account-title"
-          className="rounded-xl border border-destructive/35 bg-destructive/[0.035] p-6"
+        <Button
+          variant="outline"
+          onClick={() =>
+            void signOutAndRedirect(queryClient, () => navigate({ to: "/auth", replace: true }))
+          }
         >
-          <h2 id="delete-account-title" className="font-display text-lg">
-            Delete account
-          </h2>
-          <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">
-            Permanently remove your account, projects, documents, and saved project data.
-          </p>
-          <Button
-            type="button"
-            variant="destructive"
-            className="mt-4 gap-2"
-            onClick={() => {
-              setDeleteConfirmation("");
-              setDeleteOpen(true);
-            }}
-          >
-            <Trash2 className="h-4 w-4" /> Delete account
-          </Button>
-        </section>
-      </div>
+          Sign out
+        </Button>
+      </section>
+
+      <section
+        className="settings-card settings-action settings-action--danger"
+        aria-labelledby="delete-account-title"
+      >
+        <div>
+          <h2 id="delete-account-title">Delete account</h2>
+          <p>Permanently remove your account, projects, documents, and saved project data.</p>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            setDeleteConfirmation("");
+            setDeleteOpen(true);
+          }}
+        >
+          <Trash2 className="h-4 w-4" /> Delete account
+        </Button>
+      </section>
 
       <AlertDialog
         open={deleteOpen}
@@ -201,7 +226,7 @@ function SettingsPage() {
           if (!deleteBusy) setDeleteOpen(open);
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent className="settings-dialog">
           <AlertDialogHeader>
             <AlertDialogTitle>Delete your account permanently?</AlertDialogTitle>
             <AlertDialogDescription>
@@ -238,6 +263,6 @@ function SettingsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </main>
   );
 }

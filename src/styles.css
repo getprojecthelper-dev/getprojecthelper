@@ -907,6 +907,8 @@
 
 /* Public homepage: bright, spacious marketing surface, separate from the workspace. */
 .landing-editorial {
+  /* Keeps the footer's margin inside, so the dark body never shows below it. */
+  display: flow-root;
   --landing-paper: #f3f6fb;
   --landing-sheet: #ffffff;
   --landing-ink: #111111;
@@ -1281,71 +1283,6 @@
     radial-gradient(ellipse at 92% 0%, rgb(66 133 244 / 0.12), transparent 34%),
     linear-gradient(120deg, #edf4ff, #f0edff 58%, #eaf5ef);
 }
-.landing-faq__list {
-  border-top: 1px solid #dadce0;
-}
-.landing-faq__item {
-  border-bottom: 1px solid #dadce0;
-  transition: background-color 160ms ease;
-}
-.landing-faq__item[open] {
-  background: #f8faff;
-}
-.landing-faq__item summary {
-  position: relative;
-  padding: 1.3rem 3rem 1.3rem 0;
-  color: #202124;
-  cursor: pointer;
-  font-size: 1.05rem;
-  font-weight: 600;
-  line-height: 1.5;
-  list-style: none;
-}
-.landing-faq__item summary:hover {
-  color: #174ea6;
-}
-.landing-faq__item summary::-webkit-details-marker {
-  display: none;
-}
-.landing-faq__item summary::after {
-  display: grid;
-  position: absolute;
-  top: 50%;
-  right: 0.25rem;
-  width: 1.75rem;
-  height: 1.75rem;
-  place-items: center;
-  border-radius: 50%;
-  background: #f1f3f4;
-  color: #1a73e8;
-  content: "+";
-  font-size: 1.25rem;
-  font-weight: 400;
-  transform: translateY(-50%);
-  transition:
-    background-color 160ms ease,
-    transform 160ms ease;
-}
-.landing-faq__item summary:hover::after,
-.landing-faq__item[open] summary::after {
-  background: #e8f0fe;
-}
-.landing-faq__item[open] summary::after {
-  content: "−";
-  transform: translateY(-50%) rotate(180deg);
-}
-.landing-faq__item summary:focus-visible {
-  border-radius: 2px;
-  outline: 2px solid #1a73e8;
-  outline-offset: 3px;
-}
-.landing-faq__item p {
-  max-width: 48rem;
-  padding: 0 3rem 1.35rem 0;
-  color: #5f6368;
-  font-size: 1.05rem;
-  line-height: 1.7;
-}
 .landing-footer {
   position: relative;
   overflow: hidden;
@@ -1687,8 +1624,6 @@
   .landing-choice,
   .landing-product-card,
   .landing-choice__art,
-  .landing-faq__item,
-  .landing-faq__item summary::after,
   .roadmap-step {
     transition: none;
   }
@@ -2156,58 +2091,11 @@
   }
 }
 
-.pricing-page {
-  color-scheme: light;
-  color: #16243a;
-  background:
-    radial-gradient(ellipse at 8% 7%, rgb(66 133 244 / 0.1), transparent 33rem),
-    radial-gradient(ellipse at 93% 42%, rgb(52 168 83 / 0.055), transparent 30rem),
-    linear-gradient(150deg, #f5f8fd, #fff 48%, #f4f8fe);
-}
-.pricing-header {
-  border-color: rgb(210 222 239 / 0.8);
-  background: rgb(255 255 255 / 0.76);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
-  backdrop-filter: blur(18px) saturate(140%);
-}
-.pricing-page .pricing-back {
-  color: #40536e;
-}
-.pricing-page .pricing-back:hover {
-  background: #eaf1fb;
-  color: #152b4b;
-}
-.pricing-page .pricing-start,
-.pricing-page .pricing-plan-action {
-  border: 1px solid #1769df;
-  background: #1769df;
-  color: #fff;
-  box-shadow:
-    0 5px 14px rgb(23 105 223 / 0.16),
-    inset 0 1px 0 rgb(255 255 255 / 0.2);
-}
-.pricing-page .pricing-start:hover,
-.pricing-page .pricing-plan-action:hover:not(:disabled) {
-  background: #0f57bd;
-  color: #fff;
-}
-.pricing-page .pricing-intro .text-primary {
-  color: #1769df;
-}
-.pricing-page .pricing-intro h1 {
-  color: #13213a;
-}
-.pricing-page .pricing-intro > p:not(.pricing-region-note) {
-  color: #5d6b7d;
-}
 .pricing-currency-disclaimer {
   margin-top: 1rem;
   color: #617188;
   font-size: 0.75rem;
   text-align: center;
-}
-.pricing-region-note {
-  color: #42618c;
 }
 .pricing-plan-card {
   min-height: 100%;
@@ -2273,60 +2161,6 @@
 }
 .pricing-plan-card--featured .pricing-plan-feature svg {
   color: #81c995;
-}
-.pricing-page
-  .pricing-plan-card:not(.pricing-plan-card--featured)
-  .pricing-plan-action[data-variant="outline"] {
-  border-color: #c7d4e6;
-  background: rgb(255 255 255 / 0.75);
-  color: #1b4f91;
-  box-shadow: none;
-}
-.pricing-page
-  .pricing-plan-card:not(.pricing-plan-card--featured)
-  .pricing-plan-action[data-variant="outline"]:hover {
-  border-color: #8eb3e8;
-  background: #edf4ff;
-  color: #164b90;
-}
-.pricing-page .pricing-plan-card--featured .pricing-plan-action {
-  border-color: #fff;
-  background: #fff;
-  color: #17365f;
-  box-shadow: 0 4px 13px rgb(5 17 38 / 0.16);
-}
-.pricing-page .pricing-plan-card--featured .pricing-plan-action:hover:not(:disabled) {
-  background: #eaf2fc;
-  color: #102b50;
-}
-.pricing-page .pricing-plan-card .pricing-plan-action--quiet {
-  border-color: transparent;
-  background: transparent;
-  color: #5c6e84;
-  box-shadow: none;
-}
-.pricing-page .pricing-plan-card--featured .pricing-plan-action--quiet {
-  color: #d1dced;
-}
-.pricing-bonus,
-.pricing-faq-item {
-  border-color: rgb(255 255 255 / 0.95);
-  background: rgb(255 255 255 / 0.7);
-  color: #16243a;
-  box-shadow:
-    0 14px 38px -34px rgb(28 54 91 / 0.4),
-    inset 0 1px 0 #fff;
-  -webkit-backdrop-filter: blur(18px) saturate(135%);
-  backdrop-filter: blur(18px) saturate(135%);
-}
-.pricing-page .text-muted-foreground {
-  color: #617188;
-}
-.pricing-page .text-primary {
-  color: #1769df;
-}
-.pricing-faq h2 {
-  color: #15233b;
 }
 @media (prefers-reduced-motion: reduce) {
   .pricing-plan-card {

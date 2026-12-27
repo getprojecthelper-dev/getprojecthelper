@@ -5,6 +5,7 @@ import { Check } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { FeatureArt } from "@/components/homepage-features";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { useCurrency } from "@/hooks/use-currency";
@@ -17,6 +18,14 @@ import { cn } from "@/lib/utils";
 
 const RANK = { free: 0, starter: 1, student: 2, professional: 3 } as const;
 
+/** The picture above each plan on the public pricing page. */
+const PLAN_ART = {
+  free: "understand",
+  starter: "document",
+  student: "viva",
+  professional: "build",
+} as const;
+
 const countryName = (code: string) => {
   try {
     return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
@@ -25,7 +34,13 @@ const countryName = (code: string) => {
   }
 };
 
-export function PlanCards({ className }: { className?: string }) {
+export function PlanCards({
+  className,
+  illustrated = false,
+}: {
+  className?: string;
+  illustrated?: boolean;
+}) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const environment = usePaymentEnvironment();
@@ -100,7 +115,7 @@ export function PlanCards({ className }: { className?: string }) {
   return (
     <div className={className}>
       {mine?.provider === "legacy" && <p className="mb-5 text-sm text-muted-foreground">Your previous subscription remains active until its paid period ends. Use Previous billing support to cancel it; starting a new plan does not cancel it automatically.</p>}
-      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+      <div className="pricing-plan-grid grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         {PLANS.filter((plan) => plan.isPublic !== false || current.id === plan.id).map((plan) => {
           const isCurrent = Boolean(user) && current.id === plan.id;
           const currency = checkoutCurrency;
@@ -116,15 +131,21 @@ export function PlanCards({ className }: { className?: string }) {
                 minimumFractionDigits: currency === "USD" ? 2 : 0,
                 maximumFractionDigits: currency === "USD" ? 2 : 0,
               }).format(priceAmount ?? plan.inrPrice)
-            : "Free";
+            : illustrated
+              ? currency === "USD"
+                ? "$0"
+                : "₹0"
+              : "Free";
           return (
             <div
               key={plan.id}
+              data-plan={plan.id}
               className={cn(
                 "pricing-plan-card relative flex flex-col rounded-2xl border p-6",
                 plan.badge && "pricing-plan-card--featured",
               )}
             >
+              {illustrated && <FeatureArt id={PLAN_ART[plan.id]} />}
               {plan.badge && (
                 <span className="pricing-plan-badge absolute -top-3 left-6 rounded-full px-3 py-0.5 text-xs font-semibold">
                   {plan.badge}

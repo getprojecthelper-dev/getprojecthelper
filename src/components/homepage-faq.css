@@ -1,0 +1,98 @@
+.homepage-faq {
+  display: grid;
+  align-items: start;
+  color: #111;
+  gap: 32px 48px;
+  grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
+}
+.homepage-faq__art {
+  display: block;
+  width: 100%;
+  max-width: 26rem;
+  height: auto;
+  border-radius: 1rem;
+  background: #bcd4fd;
+  margin-top: 24px;
+}
+.homepage-faq__list {
+  display: grid;
+  gap: 8px;
+}
+.homepage-faq details {
+  border: 1px solid #fff;
+  border-radius: 1rem;
+  background: rgb(255 255 255 / 0.68);
+  transition:
+    background-color 180ms ease-out,
+    border-color 180ms ease-out;
+}
+.homepage-faq details:hover {
+  border-color: #c6d9f3;
+}
+.homepage-faq details[open] {
+  background: #fff;
+}
+.homepage-faq summary {
+  display: flex;
+  min-height: 60px;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 1rem;
+  cursor: pointer;
+  font-size: 1rem;
+  font-weight: 600;
+  gap: 16px;
+  line-height: 1.4;
+  list-style: none;
+  padding: 12px 20px 12px 24px;
+}
+.homepage-faq summary::-webkit-details-marker {
+  display: none;
+}
+.homepage-faq summary:focus-visible {
+  outline: 2px solid #1769df;
+  outline-offset: 2px;
+}
+.homepage-faq summary svg {
+  flex: none;
+  color: #1769df;
+  transition: transform 180ms ease-out;
+}
+.homepage-faq details[open] summary svg {
+  transform: rotate(45deg);
+}
+.homepage-faq details p {
+  max-width: 68ch;
+  color: #52525b;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  padding: 0 56px 20px 24px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .homepage-faq details[open] p {
+    animation: faq-answer 220ms ease-out;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .homepage-faq details,
+  .homepage-faq summary svg {
+    transition: none;
+  }
+}
+@keyframes faq-answer {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (max-width: 899px) {
+  .homepage-faq {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .homepage-faq__art {
+    display: none;
+  }
+  .homepage-faq details p {
+    padding-right: 24px;
+  }
+}

@@ -1,3 +1,5 @@
+import { HomepageFaq } from "@/components/homepage-faq";
+import { HomepageFeatures } from "@/components/homepage-features";
 import { HomepageRoadmap } from "@/components/homepage-roadmap";
 import { HeaderIdeaSearch } from "@/components/header-idea-search";
 import { HomepageLiveBuild } from "@/components/homepage-live-build";
@@ -156,6 +158,7 @@ function Landing() {
             </div>
           </div>
         </section>
+        <HomepageFeatures />
         <section
           id="how-it-works"
           className="landing-section landing-section--choices relative isolate overflow-hidden border-y px-5 py-14 text-[#111111] sm:px-8 sm:py-18"
@@ -408,44 +411,7 @@ function Landing() {
             )}
           </div>
         </section>
-        <section
-          id="faq"
-          aria-labelledby="landing-faq-title"
-          className="landing-faq border-b px-5 py-16 sm:px-8 sm:py-20 lg:py-24"
-        >
-          <div className="mx-auto grid max-w-[90rem] gap-10 lg:grid-cols-[minmax(18rem,0.72fr)_minmax(0,1.28fr)] lg:gap-24">
-            <div className="landing-scroll-reveal">
-              <p className="text-xs font-semibold uppercase tracking-[.16em] text-[#1a73e8]">FAQ</p>
-              <h2
-                id="landing-faq-title"
-                className="mt-4 max-w-md font-display text-4xl font-semibold leading-[1.02] tracking-[-.055em] sm:text-[3.25rem]"
-              >
-                Frequently asked questions
-              </h2>
-              <p className="mt-4 max-w-sm text-base leading-7 text-[#5f6368]">
-                A few quick answers about building, learning, and buying projects with GetProjectHelper.
-              </p>
-            </div>
-            <div className="landing-faq__list landing-scroll-reveal">
-              <details className="landing-faq__item" open>
-                <summary>What can I start with?</summary>
-                <p>Bring a job description, a college project idea, or a professional goal. If you are not sure what to build, ask AI to suggest an idea for a domain you choose.</p>
-              </details>
-              <details className="landing-faq__item">
-                <summary>What can GetProjectHelper help me create?</summary>
-                Build a guided project workspace with requirements, research, relevant datasets, project files, tasks, schedule and budget planning, code, testing and documentation. Available sections depend on the project. Documents can include a synopsis, project report, research paper, literature review and README.
-              </details>
-              <details className="landing-faq__item">
-                <summary>Do I need to be an experienced developer?</summary>
-                <p>No. Choose an appropriate code complexity, follow the implementation steps, review code explanations, and ask the AI Mentor questions about your project.</p>
-              </details>
-              <details className="landing-faq__item">
-                <summary>Can I start from a ready-made project?</summary>
-                <p>Yes. Browse the ready-made projects to find a starting point, then make it your own. Availability is shown on each project.</p>
-              </details>
-            </div>
-          </div>
-        </section>
+        <HomepageFaq />
       </main>
       <Footer
         getStarted={getStarted}

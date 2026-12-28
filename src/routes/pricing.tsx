@@ -27,7 +27,7 @@ export const Route = createFileRoute("/pricing")({
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://getprojecthelper.com/pricing" },
       { property: "og:site_name", content: "GetProjectHelper" },
-      { name: "twitter:card", content: "summary" },
+      { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "GetProjectHelper Pricing | Free, Starter, Student & Max" },
       {
         name: "twitter:description",

@@ -37,7 +37,7 @@ export const Route = createFileRoute("/$page")({
       { property: "og:type", content: "website" },
       { property: "og:url", content: `${BASE_URL}/${params.page}` },
       { property: "og:site_name", content: "GetProjectHelper" },
-      { name: "twitter:card", content: "summary" },
+      { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: title },
       { name: "twitter:description", content: description },
     ], links: [{ rel: "canonical", href: `${BASE_URL}/${params.page}` }] };

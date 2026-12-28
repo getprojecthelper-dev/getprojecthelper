@@ -12,7 +12,7 @@ export const Route = createFileRoute("/refund-policy")({
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://getprojecthelper.com/refund-policy" },
       { property: "og:site_name", content: "GetProjectHelper" },
-      { name: "twitter:card", content: "summary" },
+      { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "GetProjectHelper Refund Policy" },
       { name: "twitter:description", content: "How to request a refund for GetProjectHelper credit packs and ready-made project purchases." },
     ],

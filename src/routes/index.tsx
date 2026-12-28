@@ -66,7 +66,7 @@ export const Route = createFileRoute("/")({
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://getprojecthelper.com/" },
       { property: "og:site_name", content: "GetProjectHelper" },
-      { name: "twitter:card", content: "summary" },
+      { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "GetProjectHelper | AI Project Builder: Idea to Code & Docs" },
       { name: "twitter:description", content: "Build a project from your own idea, a job description or an AI suggestion. Get a guided plan, code and documents in one workspace. Start free." },
     ],

@@ -12,7 +12,7 @@ export const Route = createFileRoute("/terms")({
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://getprojecthelper.com/terms" },
       { property: "og:site_name", content: "GetProjectHelper" },
-      { name: "twitter:card", content: "summary" },
+      { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "GetProjectHelper Terms of Service" },
       { name: "twitter:description", content: "Terms for using the GetProjectHelper project workspace, catalog and payment services." },
     ],

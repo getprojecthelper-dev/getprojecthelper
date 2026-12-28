@@ -636,51 +636,6 @@ export type Database = {
         }
         Relationships: []
       }
-      project_github_repos: {
-        Row: {
-          created_at: string
-          full_name: string
-          github_repo_id: number
-          html_url: string
-          is_private: boolean
-          project_id: string
-          published_at: string | null
-          updated_at: string
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          full_name: string
-          github_repo_id: number
-          html_url: string
-          is_private: boolean
-          project_id: string
-          published_at?: string | null
-          updated_at?: string
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          full_name?: string
-          github_repo_id?: number
-          html_url?: string
-          is_private?: boolean
-          project_id?: string
-          published_at?: string | null
-          updated_at?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "project_github_repos_project_id_fkey"
-            columns: ["project_id"]
-            isOneToOne: true
-            referencedRelation: "projects"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       project_purchases: {
         Row: {
           amount_minor: number | null

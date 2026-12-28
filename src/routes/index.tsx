@@ -50,27 +50,37 @@ const COOKIE_CONSENT_KEY = "project-helper-cookie-consent";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "GetProjectHelper | AI Project Workspace & Builder" },
+      { title: "GetProjectHelper | AI Project Builder: Idea to Code & Docs" },
       {
         name: "description",
-        content: "Turn an idea or job description into a guided project plan, code workspace and documentation. Explore research tools and ready-made projects.",
+        content: "Build a project from your own idea, a job description or an AI suggestion. Get a guided plan, code and documents in one workspace. Start free.",
       },
       {
         property: "og:title",
-        content: "GetProjectHelper | AI Project Workspace & Builder",
+        content: "GetProjectHelper | AI Project Builder: Idea to Code & Docs",
       },
       {
         property: "og:description",
-        content: "Turn an idea or job description into a guided project plan, code workspace and documentation. Explore research tools and ready-made projects.",
+        content: "Build a project from your own idea, a job description or an AI suggestion. Get a guided plan, code and documents in one workspace. Start free.",
       },
       { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://www.getprojecthelper.com/" },
+      { property: "og:url", content: "https://getprojecthelper.com/" },
       { property: "og:site_name", content: "GetProjectHelper" },
       { name: "twitter:card", content: "summary" },
-      { name: "twitter:title", content: "GetProjectHelper | AI Project Workspace & Builder" },
-      { name: "twitter:description", content: "Turn an idea or job description into a guided project plan, code workspace and documentation. Explore research tools and ready-made projects." },
+      { name: "twitter:title", content: "GetProjectHelper | AI Project Builder: Idea to Code & Docs" },
+      { name: "twitter:description", content: "Build a project from your own idea, a job description or an AI suggestion. Get a guided plan, code and documents in one workspace. Start free." },
     ],
-    links: [{ rel: "canonical", href: "https://www.getprojecthelper.com/" }],
+    links: [{ rel: "canonical", href: "https://getprojecthelper.com/" }],
+    scripts: [{
+      type: "application/ld+json",
+      children: JSON.stringify({
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        name: "GetProjectHelper",
+        alternateName: "Get Project Helper",
+        url: "https://getprojecthelper.com/",
+      }),
+    }],
   }),
   component: Landing,
 });
@@ -439,7 +449,7 @@ function CookieNotice({
         <div>
           <h2 id="cookie-notice-title">Your cookie choice</h2>
           <p id="cookie-notice-description">
-            We use essential cookies to keep Project Helper working. You can also allow optional
+            We use essential cookies to keep GetProjectHelper working. You can also allow optional
             cookies that help us improve the website.
           </p>
         </div>

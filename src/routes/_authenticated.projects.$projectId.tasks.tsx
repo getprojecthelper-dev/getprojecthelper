@@ -21,9 +21,9 @@ import { useWorkspace } from "@/lib/use-workspace";
 export const Route = createFileRoute("/_authenticated/projects/$projectId/tasks")({
   head: () => ({
     meta: [
-      { title: "Plan & tasks — Project Helper" },
+      { title: "Plan & tasks — GetProjectHelper" },
       { name: "description", content: "Break your project plan into trackable tasks by stage." },
-      { property: "og:title", content: "Plan & tasks — Project Helper" },
+      { property: "og:title", content: "Plan & tasks — GetProjectHelper" },
       { property: "og:description", content: "Break your plan into trackable tasks." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

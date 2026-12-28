@@ -95,13 +95,13 @@ import { useProjectId } from "@/lib/use-workspace";
 export const Route = createFileRoute("/_authenticated/projects/$projectId/documents")({
   head: () => ({
     meta: [
-      { title: "Documentation Templates — Project Helper" },
+      { title: "Documentation Templates — GetProjectHelper" },
       {
         name: "description",
         content:
           "Pick a template — research paper, literature review, report or synopsis — and let AI draft it from your project data, readable and editable right here.",
       },
-      { property: "og:title", content: "Documentation Templates — Project Helper" },
+      { property: "og:title", content: "Documentation Templates — GetProjectHelper" },
       {
         property: "og:description",
         content:

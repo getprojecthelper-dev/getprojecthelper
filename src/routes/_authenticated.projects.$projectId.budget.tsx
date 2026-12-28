@@ -16,9 +16,9 @@ import { useWorkspace } from "@/lib/use-workspace";
 export const Route = createFileRoute("/_authenticated/projects/$projectId/budget")({
   head: () => ({
     meta: [
-      { title: "Budget — Project Helper" },
+      { title: "Budget — GetProjectHelper" },
       { name: "description", content: "Track planned versus actual project spend." },
-      { property: "og:title", content: "Budget — Project Helper" },
+      { property: "og:title", content: "Budget — GetProjectHelper" },
       { property: "og:description", content: "Track planned versus actual project spend." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

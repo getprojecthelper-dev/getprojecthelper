@@ -81,24 +81,24 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "GetProjectHelper | AI Project Workspace & Builder" },
+      { title: "GetProjectHelper | AI Project Builder: Idea to Code & Docs" },
       {
         name: "description",
         content:
-          "Turn an idea or job description into a guided project plan, code workspace and documentation. Explore research tools and ready-made projects.",
+          "Build a project from your own idea, a job description or an AI suggestion. Get a guided plan, code and documents in one workspace. Start free.",
       },
-      { property: "og:title", content: "GetProjectHelper | AI Project Workspace & Builder" },
+      { property: "og:title", content: "GetProjectHelper | AI Project Builder: Idea to Code & Docs" },
       {
         property: "og:description",
         content:
-          "Turn an idea or job description into a guided project plan, code workspace and documentation. Explore research tools and ready-made projects.",
+          "Build a project from your own idea, a job description or an AI suggestion. Get a guided plan, code and documents in one workspace. Start free.",
       },
       { property: "og:type", content: "website" },
       { property: "og:site_name", content: "GetProjectHelper" },
       { name: "twitter:card", content: "summary" },
       { name: "google-site-verification", content: "4AeM5-UuNkYo-z5rmQe8tum4__dV7MiX0QwUw_DO14U" },
-      { name: "twitter:title", content: "GetProjectHelper | AI Project Workspace & Builder" },
-      { name: "twitter:description", content: "Turn an idea or job description into a guided project plan, code workspace and documentation. Explore research tools and ready-made projects." },
+      { name: "twitter:title", content: "GetProjectHelper | AI Project Builder: Idea to Code & Docs" },
+      { name: "twitter:description", content: "Build a project from your own idea, a job description or an AI suggestion. Get a guided plan, code and documents in one workspace. Start free." },
     ],
     links: [
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
@@ -119,7 +119,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
-      { rel: "icon", href: "/favicon.png", type: "image/png" },
+      { rel: "icon", href: "/favicon-48.png", type: "image/png", sizes: "48x48" },
+      { rel: "icon", href: "/favicon-192.png", type: "image/png", sizes: "192x192" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png", sizes: "180x180" },
     ],
     scripts: [
       {
@@ -127,26 +129,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         children: JSON.stringify({
           "@context": "https://schema.org",
           "@type": "Organization",
-          "@id": "https://www.getprojecthelper.com/#organization",
+          "@id": "https://getprojecthelper.com/#organization",
           name: "GetProjectHelper",
-          url: "https://www.getprojecthelper.com",
-          logo: "https://www.getprojecthelper.com/favicon.png",
+          url: "https://getprojecthelper.com",
+          logo: "https://getprojecthelper.com/favicon.png",
         }),
       },
-      {
-        type: "application/ld+json",
-        children: JSON.stringify({
-          "@context": "https://schema.org",
-          "@type": "WebSite",
-          "@id": "https://www.getprojecthelper.com/#website",
-          name: "GetProjectHelper",
-          url: "https://www.getprojecthelper.com",
-          publisher: { "@id": "https://www.getprojecthelper.com/#organization" },
-          inLanguage: "en",
-          description:
-            "Turn an idea or job description into a guided project plan, code workspace and documentation. Explore research tools and ready-made projects.",
-        }),
-      },
+
     ],
   }),
   shellComponent: RootShell,

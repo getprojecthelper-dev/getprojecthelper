@@ -8,10 +8,10 @@ import { canOpenPremade } from "@/lib/site-availability";
 
 export const Route = createFileRoute("/_authenticated/premade")({
   head: () => ({ meta: [
-    { title: "Project Store — Project Helper" },
-    { name: "description", content: "Browse the Project Helper store when it opens." },
-    { property: "og:title", content: "Project Store — Project Helper" },
-    { property: "og:description", content: "Browse the Project Helper store when it opens." },
+    { title: "Project Store — GetProjectHelper" },
+    { name: "description", content: "Browse the GetProjectHelper store when it opens." },
+    { property: "og:title", content: "Project Store — GetProjectHelper" },
+    { property: "og:description", content: "Browse the GetProjectHelper store when it opens." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),

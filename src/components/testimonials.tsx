@@ -4,7 +4,7 @@ const REVIEWS = [
   {
     name: "Rohan Patel",
     role: "Computer Science student",
-    body: "Project Helper got my final-year project done weeks early. The step-by-step implementation is the part that actually saved me.",
+    body: "GetProjectHelper got my final-year project done weeks early. The step-by-step implementation is the part that actually saved me.",
   },
   {
     name: "Sneha Iyer",

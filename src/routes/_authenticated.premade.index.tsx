@@ -12,9 +12,9 @@ import { usePaymentEnvironment } from "@/lib/razorpay";
 export const Route = createFileRoute("/_authenticated/premade/")({
   head: () => ({
     meta: [
-      { title: "Buy Student Projects — Project Helper" },
+      { title: "Buy Student Projects — GetProjectHelper" },
       { name: "description", content: "Explore guided student projects available as one-time purchases." },
-      { property: "og:title", content: "Buy Student Projects — Project Helper" },
+      { property: "og:title", content: "Buy Student Projects — GetProjectHelper" },
       { property: "og:description", content: "Explore guided student projects available as one-time purchases." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

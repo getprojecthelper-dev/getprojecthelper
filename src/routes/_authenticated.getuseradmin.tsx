@@ -56,13 +56,13 @@ export const Route = createFileRoute("/_authenticated/getuseradmin")({
   }),
   head: () => ({
     meta: [
-      { title: "getuseradmin — Project Helper" },
+      { title: "getuseradmin — GetProjectHelper" },
       {
         name: "description",
         content:
-          "Registered users, AI credit consumption and subscription revenue for Project Helper.",
+          "Registered users, AI credit consumption and subscription revenue for GetProjectHelper.",
       },
-      { property: "og:title", content: "getuseradmin — Project Helper" },
+      { property: "og:title", content: "getuseradmin — GetProjectHelper" },
       { property: "og:description", content: "Users, AI credits and subscriptions at a glance." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

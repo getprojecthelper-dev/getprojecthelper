@@ -5,9 +5,9 @@ import { MentorChat } from "@/components/mentor-chat";
 export const Route = createFileRoute("/_authenticated/projects/$projectId/mentor/$threadId")({
   head: () => ({
     meta: [
-      { title: "Mentor conversation — Project Helper" },
+      { title: "Mentor conversation — GetProjectHelper" },
       { name: "description", content: "A private conversation with your project-aware AI mentor." },
-      { property: "og:title", content: "Mentor conversation — Project Helper" },
+      { property: "og:title", content: "Mentor conversation — GetProjectHelper" },
       { property: "og:description", content: "A private conversation with your project-aware AI mentor." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

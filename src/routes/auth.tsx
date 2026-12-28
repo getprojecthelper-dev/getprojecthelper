@@ -54,10 +54,10 @@ export const Route = createFileRoute("/auth")({
   validateSearch: searchSchema,
   head: () => ({
     meta: [
-      { title: "Sign in — Get Project Helper" },
-      { name: "description", content: "Log in or create your Get Project Helper account." },
-      { property: "og:title", content: "Sign in — Get Project Helper" },
-      { property: "og:description", content: "Log in or create your Get Project Helper account." },
+      { title: "Sign in — GetProjectHelper" },
+      { name: "description", content: "Log in or create your GetProjectHelper account." },
+      { property: "og:title", content: "Sign in — GetProjectHelper" },
+      { property: "og:description", content: "Log in or create your GetProjectHelper account." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "robots", content: "noindex, nofollow" },
@@ -329,7 +329,7 @@ function AuthPage() {
       </div>
       <section
         className="auth-promise relative hidden min-w-0 overflow-hidden px-10 py-10 text-auth-pine lg:flex lg:flex-col xl:px-[clamp(3rem,8vw,9rem)]"
-        aria-label="Project Helper overview"
+        aria-label="GetProjectHelper overview"
       >
         <header className="auth-promise-header relative z-10 flex items-center justify-between gap-6">
           <div className="flex items-center gap-3 font-display text-lg font-semibold tracking-[-.04em] text-auth-pine">

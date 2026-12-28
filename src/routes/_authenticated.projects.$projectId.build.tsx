@@ -82,12 +82,12 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/projects/$projectId/build")({
   head: () => ({
     meta: [
-      { title: "Implementation builder — Project Helper" },
+      { title: "Implementation builder — GetProjectHelper" },
       {
         name: "description",
         content: "Build your private project step by step with guided implementation.",
       },
-      { property: "og:title", content: "Implementation builder — Project Helper" },
+      { property: "og:title", content: "Implementation builder — GetProjectHelper" },
       {
         property: "og:description",
         content: "Build your private project step by step with guided implementation.",

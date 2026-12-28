@@ -15,9 +15,9 @@ import { useWorkspace } from "@/lib/use-workspace";
 export const Route = createFileRoute("/_authenticated/projects/$projectId/stakeholders")({
   head: () => ({
     meta: [
-      { title: "Stakeholders & RACI — Project Helper" },
+      { title: "Stakeholders & RACI — GetProjectHelper" },
       { name: "description", content: "Stakeholder analysis and editable RACI matrix." },
-      { property: "og:title", content: "Stakeholders & RACI — Project Helper" },
+      { property: "og:title", content: "Stakeholders & RACI — GetProjectHelper" },
       { property: "og:description", content: "Stakeholder analysis and RACI matrix." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

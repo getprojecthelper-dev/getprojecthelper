@@ -12,9 +12,9 @@ import { useWorkspace } from "@/lib/use-workspace";
 export const Route = createFileRoute("/_authenticated/projects/$projectId/experiments")({
   head: () => ({
     meta: [
-      { title: "Experiments — Project Helper" },
+      { title: "Experiments — GetProjectHelper" },
       { name: "description", content: "Log datasets, models, parameters and results for every run." },
-      { property: "og:title", content: "Experiments — Project Helper" },
+      { property: "og:title", content: "Experiments — GetProjectHelper" },
       { property: "og:description", content: "Track datasets, models, parameters and results." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

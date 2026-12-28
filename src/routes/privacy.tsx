@@ -10,13 +10,13 @@ export const Route = createFileRoute("/privacy")({
       { property: "og:title", content: "GetProjectHelper Privacy Notice" },
       { property: "og:description", content: "How GetProjectHelper collects, uses, protects and shares personal data." },
       { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://www.getprojecthelper.com/privacy" },
+      { property: "og:url", content: "https://getprojecthelper.com/privacy" },
       { property: "og:site_name", content: "GetProjectHelper" },
       { name: "twitter:card", content: "summary" },
       { name: "twitter:title", content: "GetProjectHelper Privacy Notice" },
       { name: "twitter:description", content: "How GetProjectHelper collects, uses, protects and shares personal data." },
     ],
-    links: [{ rel: "canonical", href: "https://www.getprojecthelper.com/privacy" }],
+    links: [{ rel: "canonical", href: "https://getprojecthelper.com/privacy" }],
   }),
   component: PrivacyPage,
 });
@@ -37,7 +37,7 @@ function PrivacyPage() {
           <li><strong>Technical data:</strong> IP address, device, browser, diagnostic logs and security events.</li>
           <li><strong>Support data:</strong> messages and information supplied when requesting help or exercising a right.</li>
         </ul>
-        <p>Payment card information is collected and processed by Razorpay rather than stored by Project Helper.</p>
+        <p>Payment card information is collected and processed by Razorpay rather than stored by GetProjectHelper.</p>
       </section>
       <section>
         <h2>3. Why we use data</h2>
@@ -61,11 +61,11 @@ function PrivacyPage() {
       </section>
       <section>
         <h2>8. Your rights</h2>
-        <p>Subject to applicable Indian law, including the Digital Personal Data Protection Act, 2023 as brought into force, you may request access to or correction and erasure of your personal data, withdraw consent where processing relies on it, raise a grievance and nominate another person to exercise relevant rights. Other local laws may provide additional rights. Requests can be made through the support channel published within Project Helper. We may verify your identity before acting on a request.</p>
+        <p>Subject to applicable Indian law, including the Digital Personal Data Protection Act, 2023 as brought into force, you may request access to or correction and erasure of your personal data, withdraw consent where processing relies on it, raise a grievance and nominate another person to exercise relevant rights. Other local laws may provide additional rights. Requests can be made through the support channel published within GetProjectHelper. We may verify your identity before acting on a request.</p>
       </section>
       <section>
         <h2>9. Cookies</h2>
-        <p>Project Helper uses essential browser storage and cookies for sign-in, security, preferences and core operation. If optional analytics or marketing cookies are introduced, we will provide appropriate information and choices. You can also control cookies through your browser, although blocking essential cookies may prevent sign-in or saved preferences.</p>
+        <p>GetProjectHelper uses essential browser storage and cookies for sign-in, security, preferences and core operation. If optional analytics or marketing cookies are introduced, we will provide appropriate information and choices. You can also control cookies through your browser, although blocking essential cookies may prevent sign-in or saved preferences.</p>
       </section>
       <section>
         <h2>10. Changes</h2>

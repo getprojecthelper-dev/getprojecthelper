@@ -16,9 +16,9 @@ import { useWorkspace } from "@/lib/use-workspace";
 export const Route = createFileRoute("/_authenticated/projects/$projectId/risks")({
   head: () => ({
     meta: [
-      { title: "Risk Register — Project Helper" },
+      { title: "Risk Register — GetProjectHelper" },
       { name: "description", content: "Risk heatmap and register for your project." },
-      { property: "og:title", content: "Risk Register — Project Helper" },
+      { property: "og:title", content: "Risk Register — GetProjectHelper" },
       { property: "og:description", content: "Risk heatmap and register." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

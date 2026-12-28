@@ -25,7 +25,7 @@ export const Route = createFileRoute("/pricing")({
           "Compare monthly AI credit allowances, active project limits and included project tools. Prices are shown in INR in India and USD elsewhere.",
       },
       { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://www.getprojecthelper.com/pricing" },
+      { property: "og:url", content: "https://getprojecthelper.com/pricing" },
       { property: "og:site_name", content: "GetProjectHelper" },
       { name: "twitter:card", content: "summary" },
       { name: "twitter:title", content: "GetProjectHelper Pricing | Free, Starter, Student & Max" },
@@ -34,7 +34,7 @@ export const Route = createFileRoute("/pricing")({
         content: "Compare monthly AI credits, project limits and tools for every plan.",
       },
     ],
-    links: [{ rel: "canonical", href: "https://www.getprojecthelper.com/pricing" }],
+    links: [{ rel: "canonical", href: "https://getprojecthelper.com/pricing" }],
   }),
   component: PricingPage,
 });

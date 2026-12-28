@@ -17,13 +17,13 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/credits")({
   head: () => ({
     meta: [
-      { title: "AI credits — Project Helper" },
+      { title: "AI credits — GetProjectHelper" },
       {
         name: "description",
         content:
-          "Track your AI credit balance, usage history and redeem referral codes in Project Helper.",
+          "Track your AI credit balance, usage history and redeem referral codes in GetProjectHelper.",
       },
-      { property: "og:title", content: "AI credits — Project Helper" },
+      { property: "og:title", content: "AI credits — GetProjectHelper" },
       { property: "og:description", content: "Your balance, usage history and monthly plans." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

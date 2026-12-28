@@ -12,9 +12,9 @@ export const Route = createFileRoute("/_authenticated/checkout/success")({
     project: typeof search["project"] === "string" ? search["project"] : "",
   }),
   head: () => ({ meta: [
-    { title: "Purchase complete — Project Helper" },
+    { title: "Purchase complete — GetProjectHelper" },
     { name: "description", content: "Your purchased project is being prepared." },
-    { property: "og:title", content: "Purchase complete — Project Helper" },
+    { property: "og:title", content: "Purchase complete — GetProjectHelper" },
     { property: "og:description", content: "Your purchased project is being prepared." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },

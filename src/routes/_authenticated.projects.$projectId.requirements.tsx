@@ -19,9 +19,9 @@ import { useWorkspace } from "@/lib/use-workspace";
 export const Route = createFileRoute("/_authenticated/projects/$projectId/requirements")({
   head: () => ({
     meta: [
-      { title: "Requirements — Project Helper" },
+      { title: "Requirements — GetProjectHelper" },
       { name: "description", content: "Capture functional and non-functional requirements with acceptance criteria." },
-      { property: "og:title", content: "Requirements — Project Helper" },
+      { property: "og:title", content: "Requirements — GetProjectHelper" },
       { property: "og:description", content: "Requirements with acceptance criteria and traceability." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

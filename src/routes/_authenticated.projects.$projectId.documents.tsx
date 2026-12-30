@@ -90,17 +90,18 @@ import {
 } from "@/lib/documents.functions";
 import { CREDIT_HOLDS, formatCredits } from "@/lib/credit-costs";
 import { useProjectId } from "@/lib/use-workspace";
+import { naturalWritingInstructions } from "@/lib/document-revision";
 
 export const Route = createFileRoute("/_authenticated/projects/$projectId/documents")({
   head: () => ({
     meta: [
-      { title: "Documentation Templates — Project Helper" },
+      { title: "Documentation Templates — GetProjectHelper" },
       {
         name: "description",
         content:
           "Pick a template — research paper, literature review, report or synopsis — and let AI draft it from your project data, readable and editable right here.",
       },
-      { property: "og:title", content: "Documentation Templates — Project Helper" },
+      { property: "og:title", content: "Documentation Templates — GetProjectHelper" },
       {
         property: "og:description",
         content:
@@ -979,6 +980,7 @@ function DocumentViewer({
       apply(next);
       setAskOpen(false);
       setInstructions("");
+      setAnalysis(null);
       toast.success("The paper has been revised.");
     },
     onError: (e: unknown) =>
@@ -1390,7 +1392,19 @@ function DocumentViewer({
                   to your project.
                 </p>
               </div>
-              <Button disabled={runScore.isPending} onClick={() => runScore.mutate()}>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  disabled={dirty || askAi.isPending || runScore.isPending}
+                  onClick={() => {
+                    setInstructions(naturalWritingInstructions(analysis));
+                    setFocusSection("");
+                    setAskOpen(true);
+                  }}
+                >
+                  <Wand2 className="mr-1 h-4 w-4" /> Reduce AI score
+                </Button>
+              <Button disabled={runScore.isPending || dirty || askAi.isPending} onClick={() => runScore.mutate()}>
                 {runScore.isPending ? (
                   <>
                     <Loader2 className="mr-1 h-4 w-4 animate-spin" /> Checking…
@@ -1401,7 +1415,14 @@ function DocumentViewer({
                   </>
                 )}
               </Button>
+              </div>
             </div>
+            <p className="text-xs text-muted-foreground">
+              Improve clarity and reduce repetitive phrasing while preserving facts and citations.
+              Review the instructions before applying. Revisions use AI credits; a lower score
+              is not guaranteed. Calculate the score again after revising.
+              {dirty ? " Save your changes first." : ""}
+            </p>
 
             {analysis ? (
               <div className="space-y-4">

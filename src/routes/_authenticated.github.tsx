@@ -26,7 +26,7 @@ export const Route = createFileRoute("/_authenticated/github")({
   }),
   head: () => ({
     meta: [
-      { title: "Publish to GitHub — Project Helper" },
+      { title: "Publish to GitHub — GetProjectHelper" },
       { name: "description", content: "Choose a project and publish it to GitHub." },
       { name: "robots", content: "noindex, nofollow" },
       { name: "referrer", content: "no-referrer" },

@@ -17,9 +17,9 @@ import { DOMAINS, getTemplate } from "@/lib/project-domain";
 export const Route = createFileRoute("/_authenticated/premade/$projectId")({
   head: () => ({
     meta: [
-      { title: "Project details — Project Helper" },
+      { title: "Project details — GetProjectHelper" },
       { name: "description", content: "Review this guided project before purchasing." },
-      { property: "og:title", content: "Project details — Project Helper" },
+      { property: "og:title", content: "Project details — GetProjectHelper" },
       { property: "og:description", content: "Review this guided project before purchasing." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

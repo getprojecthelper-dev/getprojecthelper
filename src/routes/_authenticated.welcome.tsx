@@ -43,10 +43,10 @@ const NAV = [
 export const Route = createFileRoute("/_authenticated/welcome")({
   head: () => ({
     meta: [
-      { title: "Welcome — Project Helper" },
-      { name: "description", content: "Choose what to do next in Project Helper." },
-      { property: "og:title", content: "Welcome — Project Helper" },
-      { property: "og:description", content: "Choose what to do next in Project Helper." },
+      { title: "Welcome — GetProjectHelper" },
+      { name: "description", content: "Choose what to do next in GetProjectHelper." },
+      { property: "og:title", content: "Welcome — GetProjectHelper" },
+      { property: "og:description", content: "Choose what to do next in GetProjectHelper." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex, nofollow" },

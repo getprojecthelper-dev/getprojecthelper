@@ -11,10 +11,10 @@ export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Workspace — Project Helper" },
-      { name: "description", content: "Your private Project Helper workspace." },
-      { property: "og:title", content: "Workspace — Project Helper" },
-      { property: "og:description", content: "Your private Project Helper workspace." },
+      { title: "Workspace — GetProjectHelper" },
+      { name: "description", content: "Your private GetProjectHelper workspace." },
+      { property: "og:title", content: "Workspace — GetProjectHelper" },
+      { property: "og:description", content: "Your private GetProjectHelper workspace." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex, nofollow" },

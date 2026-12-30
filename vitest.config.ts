@@ -22,6 +22,7 @@ export default defineConfig({
       "src/lib/turnstile.functions.test.ts",
       "src/lib/signup-email.test.tsx",
       "src/lib/reference-audit.test.ts",
+      "src/lib/document-revision.test.ts",
       "src/lib/viva.test.ts",
       "src/lib/viva.functions.test.ts",
       "src/lib/github-publish.test.ts",

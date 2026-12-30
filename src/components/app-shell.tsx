@@ -60,7 +60,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span className="workspace-topbar__mark icon-chip h-10 w-10 shrink-0">
                 <img src={brandMark} alt="" width={512} height={512} className="h-5 w-5" />
               </span>
-              <span className="truncate text-[1.12rem]">Project Helper</span>
+              <span className="truncate text-[1.12rem]">GetProjectHelper</span>
             </Link>
           </div>
           <div className="workspace-topbar__actions flex shrink-0 items-center gap-2 sm:gap-3">

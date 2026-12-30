@@ -5,7 +5,7 @@ import brandMark from "@/assets/mentor-mark.png";
 import { PublicFeedbackForm } from "@/components/public-feedback-form";
 import { PublicPage, publicPages } from "@/components/public-page";
 
-const BASE_URL = "https://www.getprojecthelper.com";
+const BASE_URL = "https://getprojecthelper.com";
 
 const feedbackPages = {
   contact: { title: "Contact us", description: "Have a question or need help? Send us a message and our team will review it.", kind: "contact" as const },
@@ -19,15 +19,25 @@ export const Route = createFileRoute("/$page")({
   },
   head: ({ params }) => {
     const page = feedbackPages[params.page as keyof typeof feedbackPages] ?? publicPages[params.page];
-    const title = `${page?.title ?? "Support"} | GetProjectHelper`;
-    const description = page?.description ?? "Get help with GetProjectHelper.";
+    const seo = {
+      "how-it-works": {
+        title: "How It Works: Idea to Finished Project | GetProjectHelper",
+        description: "Start with your own idea, a job description or an AI-suggested project, then follow guided steps for planning, research, code and documentation.",
+      },
+      "about-us": {
+        title: "About Us | GetProjectHelper",
+        description: "GetProjectHelper helps students, job seekers and independent builders plan, build and present practical projects in one workspace.",
+      },
+    }[params.page as "how-it-works" | "about-us"];
+    const title = seo?.title ?? `${(page?.title ?? "Support").replace(/GetProjectHelper/g, "").trim()} | GetProjectHelper`;
+    const description = seo?.description ?? page?.description ?? "Get help with GetProjectHelper.";
     return { meta: [
       { title }, { name: "description", content: description },
       { property: "og:title", content: title }, { property: "og:description", content: description },
       { property: "og:type", content: "website" },
       { property: "og:url", content: `${BASE_URL}/${params.page}` },
       { property: "og:site_name", content: "GetProjectHelper" },
-      { name: "twitter:card", content: "summary" },
+      { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: title },
       { name: "twitter:description", content: description },
     ], links: [{ rel: "canonical", href: `${BASE_URL}/${params.page}` }] };

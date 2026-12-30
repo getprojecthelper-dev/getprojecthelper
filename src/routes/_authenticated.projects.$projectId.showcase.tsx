@@ -10,9 +10,9 @@ import { useWorkspace } from "@/lib/use-workspace";
 export const Route = createFileRoute("/_authenticated/projects/$projectId/showcase")({
   head: () => ({
     meta: [
-      { title: "Showcase & viva — Project Helper" },
+      { title: "Showcase & viva — GetProjectHelper" },
       { name: "description", content: "Slide outline, portfolio summary and viva questions from your real project data." },
-      { property: "og:title", content: "Showcase & viva — Project Helper" },
+      { property: "og:title", content: "Showcase & viva — GetProjectHelper" },
       { property: "og:description", content: "Slide outline, portfolio summary and viva prep." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

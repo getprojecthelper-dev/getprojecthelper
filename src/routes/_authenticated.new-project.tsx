@@ -47,13 +47,13 @@ export const Route = createFileRoute("/_authenticated/new-project")({
   }),
   head: () => ({
     meta: [
-      { title: "Start a project — Project Helper" },
+      { title: "Start a project — GetProjectHelper" },
       {
         name: "description",
         content:
           "Describe your idea, pick a domain, choose from suggested projects and datasets, then build it section by section.",
       },
-      { property: "og:title", content: "Start a project — Project Helper" },
+      { property: "og:title", content: "Start a project — GetProjectHelper" },
       {
         property: "og:description",
         content:

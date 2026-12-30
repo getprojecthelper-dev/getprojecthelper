@@ -60,7 +60,7 @@ export function MaintenanceGate({ children }: { children: ReactNode }) {
         </div>
         <h1 className="mt-6 font-display text-3xl">We're under development</h1>
         <p className="mt-3 text-muted-foreground">
-          Project Helper is currently unavailable to the public while we build something better.
+          GetProjectHelper is currently unavailable to the public while we build something better.
           Please check back soon.
         </p>
         {checking ? (

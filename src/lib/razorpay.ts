@@ -51,7 +51,7 @@ export function useRazorpayCheckout() {
       } catch (error) { toast.error(error instanceof Error ? error.message : "Payment could not be checked."); }
       finally { checking = false; }
     };
-    const checkout = new Checkout({ ...options, name: "Project Helper", handler: (response: CheckoutResult) => void check(true, response), modal: { ondismiss: () => void check(false) } });
+    const checkout = new Checkout({ ...options, name: "GetProjectHelper", handler: (response: CheckoutResult) => void check(true, response), modal: { ondismiss: () => void check(false) } });
     checkout.on("payment.failed", response => toast.error(response.error?.description ?? "Payment failed. You can try again."));
     checkout.open();
   };

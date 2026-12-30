@@ -12,13 +12,13 @@ const STORAGE_KEY = "mentor-history-width";
 export const Route = createFileRoute("/_authenticated/projects/$projectId/mentor")({
   head: () => ({
     meta: [
-      { title: "AI Mentor — Project Helper" },
+      { title: "AI Mentor — GetProjectHelper" },
       {
         name: "description",
         content:
           "Talk to a project-aware AI mentor that reads your plan, requirements and test results and challenges weak reasoning.",
       },
-      { property: "og:title", content: "AI Mentor — Project Helper" },
+      { property: "og:title", content: "AI Mentor — GetProjectHelper" },
       {
         property: "og:description",
         content: "A senior project mentor that answers from your real project data.",

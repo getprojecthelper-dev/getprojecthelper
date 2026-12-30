@@ -32,9 +32,9 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
     meta: [
-      { title: "Your projects — Project Helper" },
-      { name: "description", content: "All of your Project Helper projects in one place." },
-      { property: "og:title", content: "Your projects — Project Helper" },
+      { title: "Your projects — GetProjectHelper" },
+      { name: "description", content: "All of your GetProjectHelper projects in one place." },
+      { property: "og:title", content: "Your projects — GetProjectHelper" },
       { property: "og:description", content: "All of your projects in one place." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

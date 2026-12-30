@@ -13,9 +13,9 @@ import { useWorkspace } from "@/lib/use-workspace";
 export const Route = createFileRoute("/_authenticated/projects/$projectId/research")({
   head: () => ({
     meta: [
-      { title: "Research — Project Helper" },
+      { title: "Research — GetProjectHelper" },
       { name: "description", content: "Collect sources and thematic notes for your literature review." },
-      { property: "og:title", content: "Research — Project Helper" },
+      { property: "og:title", content: "Research — GetProjectHelper" },
       { property: "og:description", content: "Sources and notes for your literature review." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

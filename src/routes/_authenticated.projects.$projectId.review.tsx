@@ -10,12 +10,12 @@ import { buildVivaQuestions, type VivaStep } from "@/lib/viva";
 export const Route = createFileRoute("/_authenticated/projects/$projectId/review")({
   head: () => ({
     meta: [
-      { title: "Viva — Project Helper" },
+      { title: "Viva — GetProjectHelper" },
       {
         name: "description",
         content: "Rehearse the questions an examiner could ask about your project.",
       },
-      { property: "og:title", content: "Viva — Project Helper" },
+      { property: "og:title", content: "Viva — GetProjectHelper" },
       {
         property: "og:description",
         content: "Rehearse the questions an examiner could ask about your project.",

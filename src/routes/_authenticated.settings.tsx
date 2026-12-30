@@ -27,9 +27,9 @@ import "@/components/settings.css";
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({
     meta: [
-      { title: "Account settings — Project Helper" },
-      { name: "description", content: "Manage your Project Helper account details." },
-      { property: "og:title", content: "Account settings — Project Helper" },
+      { title: "Account settings — GetProjectHelper" },
+      { name: "description", content: "Manage your GetProjectHelper account details." },
+      { property: "og:title", content: "Account settings — GetProjectHelper" },
       { property: "og:description", content: "Manage your account details." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -120,7 +120,7 @@ function SettingsPage() {
         <div className="settings-row">
           <div className="settings-row__intro">
             <h2 id="settings-profile-title">Profile</h2>
-            <p>Your name and picture in Project Helper.</p>
+            <p>Your name and picture in GetProjectHelper.</p>
             <span className="settings-avatar" aria-hidden="true">
               {avatarPreview.startsWith("https://") ? (
                 <img

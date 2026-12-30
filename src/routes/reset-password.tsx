@@ -20,9 +20,9 @@ import {
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
     meta: [
-      { title: "Reset password — Project Helper" },
-      { name: "description", content: "Choose a new password for your Project Helper account." },
-      { property: "og:title", content: "Reset password — Project Helper" },
+      { title: "Reset password — GetProjectHelper" },
+      { name: "description", content: "Choose a new password for your GetProjectHelper account." },
+      { property: "og:title", content: "Reset password — GetProjectHelper" },
       { property: "og:description", content: "Choose a new password for your account." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

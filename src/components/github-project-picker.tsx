@@ -4,7 +4,18 @@ import "@/components/github-project-picker.css";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ExternalLink, Github, Loader2 } from "lucide-react";
+import {
+  ExternalLink,
+  File,
+  FileCode,
+  FileText,
+  Folder,
+  Github,
+  Globe,
+  Loader2,
+  Lock,
+  NotebookText,
+} from "lucide-react";
 import { useState } from "react";
 
 import { useGithubInfo } from "@/components/github-publish";
@@ -26,16 +37,39 @@ const NOTES: Record<PublishListing["status"], string> = {
   private: "Private, never pushed",
   secret: "Contains a key or password",
 };
+const VISIBILITY = [
+  { value: false, label: "Public", icon: Globe, note: "Anyone can see it. Good for a portfolio." },
+  {
+    value: true,
+    label: "Private",
+    icon: Lock,
+    note: "Only you can see it. GitHub will ask for wider access to your repositories.",
+  },
+];
+
+function FileIcon({ path }: { path: string }) {
+  const Icon = /\.ipynb$/i.test(path)
+    ? NotebookText
+    : /\.(md|txt|csv|pdf|docx?)$/i.test(path)
+      ? FileText
+      : /\.[a-z]+$/i.test(path) && !/(^|\/)\.[^/]*$/.test(path)
+        ? FileCode
+        : File;
+  return <Icon aria-hidden="true" />;
+}
+
 const canPush = (file: PublishListing) => file.status === "ready" || file.status === "empty";
 const count = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
 
 function Tick({
   label,
+  folder = false,
   paths,
   excluded,
   onChange,
 }: {
   label: string;
+  folder?: boolean;
   paths: string[];
   excluded: Set<string>;
   onChange: (paths: string[], include: boolean) => void;
@@ -52,6 +86,7 @@ function Tick({
         }}
         onChange={() => onChange(paths, on < paths.length)}
       />
+      {folder ? <Folder aria-hidden="true" /> : null}
       <span>{label}</span>
       <small>
         {on} of {paths.length}
@@ -78,14 +113,15 @@ function FileList({
   return (
     <div className="github-files">
       <Tick label="All files" paths={pushable(files)} excluded={excluded} onChange={onChange} />
-      <div className="github-files__scroll">
+      <div>
         {[...folders]
           .sort(([a], [b]) => a.localeCompare(b))
           .map(([folder, list]) => (
             <div key={folder} role="group" aria-label={folder || "Main folder"}>
               {folder ? (
                 <Tick
-                  label={`${folder}/`}
+                  label={folder}
+                  folder
                   paths={pushable(list)}
                   excluded={excluded}
                   onChange={onChange}
@@ -99,6 +135,7 @@ function FileList({
                     checked={canPush(file) && !excluded.has(file.path)}
                     onChange={(event) => onChange([file.path], event.target.checked)}
                   />
+                  <FileIcon path={file.path} />
                   <span>{file.path.slice(folder ? folder.length + 1 : 0)}</span>
                   {NOTES[file.status] ? <small>{NOTES[file.status]}</small> : null}
                 </label>
@@ -160,17 +197,20 @@ function PushForm({
 
   return (
     <form
+      className="github-push"
       onSubmit={(event) => {
         event.preventDefault();
         push.mutate();
       }}
     >
-      <section className="settings-row">
-        <div>
-          <h2>Files</h2>
-          <p>Untick anything you don’t want on GitHub. Private files and keys are never sent.</p>
-          {repo ? <p>Unticked files that are already on GitHub stay as they are.</p> : null}
-        </div>
+      <section className="settings-card github-push__files" aria-labelledby="github-files">
+        <header>
+          <h2 id="github-files">Files</h2>
+          <p>
+            Untick anything you don’t want on GitHub. Private files and keys are never sent.
+            {repo ? " Unticked files that are already on GitHub stay as they are." : ""}
+          </p>
+        </header>
         {project.files.length ? (
           <FileList
             files={project.files}
@@ -187,9 +227,9 @@ function PushForm({
             }
           />
         ) : (
-          <div>
+          <div className="github-picker__message">
             <p>This project has no files yet. Build a step first.</p>
-            <Button asChild variant="outline" className="github-picker__link">
+            <Button asChild variant="outline">
               <Link to="/projects/$projectId/build" params={{ projectId }}>
                 Open project
               </Link>
@@ -198,16 +238,16 @@ function PushForm({
         )}
       </section>
 
-      <section className="settings-row">
-        <div>
-          <h2>Repository</h2>
-          <p>
-            {repo
-              ? "This project is already on GitHub, so your files are added there."
-              : "A new repository is created in your own GitHub account."}
-          </p>
-        </div>
-        <div className="settings-fields">
+      <div className="github-push__side">
+        <section className="settings-card github-push__details" aria-labelledby="github-repo">
+          <header>
+            <h2 id="github-repo">{repo ? "Your repository" : "New repository"}</h2>
+            <p>
+              {repo
+                ? "This project is already on GitHub, so your files are added there."
+                : "Created in your own GitHub account."}
+            </p>
+          </header>
           {repo ? (
             <a
               href={repo.url}
@@ -231,14 +271,14 @@ function PushForm({
                   autoComplete="off"
                   spellCheck={false}
                   aria-invalid={badName}
-                  aria-describedby="github-name-note"
+                  aria-describedby={badName ? "github-name-note" : undefined}
                   onChange={(event) => setName(event.target.value)}
                 />
-                <p id="github-name-note" className={badName ? "github-picker__error" : undefined}>
-                  {badName
-                    ? "Use only letters, numbers, dots, hyphens and underscores."
-                    : "If you already have a repository with this name, a number is added."}
-                </p>
+                {badName ? (
+                  <p id="github-name-note" className="github-picker__error">
+                    Use only letters, numbers, dots, hyphens and underscores.
+                  </p>
+                ) : null}
               </div>
               <div>
                 <label htmlFor="github-description">Description</label>
@@ -250,29 +290,23 @@ function PushForm({
                   onChange={(event) => setDescription(event.target.value)}
                 />
               </div>
-              <fieldset>
+              <fieldset aria-describedby="github-visibility-note">
                 <legend>Who can see it?</legend>
-                {[
-                  { value: false, label: "Public", note: "Anyone. Good for a portfolio." },
-                  {
-                    value: true,
-                    label: "Private",
-                    note: "Only you. GitHub will ask for wider access to your repositories.",
-                  },
-                ].map((choice) => (
-                  <label key={choice.label} className="github-picker__choice">
-                    <input
-                      type="radio"
-                      name="github-visibility"
-                      checked={isPrivate === choice.value}
-                      onChange={() => setIsPrivate(choice.value)}
-                    />
-                    <span>
-                      {choice.label}
-                      <small>{choice.note}</small>
-                    </span>
-                  </label>
-                ))}
+                <div className="github-push__visibility">
+                  {VISIBILITY.map(({ value, label, icon: Icon }) => (
+                    <label key={label}>
+                      <input
+                        type="radio"
+                        name="github-visibility"
+                        checked={isPrivate === value}
+                        onChange={() => setIsPrivate(value)}
+                      />
+                      <Icon aria-hidden="true" />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+                <p id="github-visibility-note">{VISIBILITY[isPrivate ? 1 : 0]?.note}</p>
               </fieldset>
             </>
           )}
@@ -286,14 +320,21 @@ function PushForm({
               onChange={(event) => setMessage(event.target.value)}
             />
           </div>
-        </div>
-      </section>
+        </section>
 
-      <div className="settings-card__footer github-picker__footer">
-        <div>
-          <strong>
-            {count(chosen.length)} to {repo ? repo.name : name.trim() || "a new repository"}
-          </strong>
+        <div className="settings-card github-push__action">
+          <Button
+            type="submit"
+            className="settings-save"
+            disabled={!available || !hasContent || !parsed.success || sending}
+          >
+            {sending ? <Loader2 className="animate-spin" /> : <Github />}
+            {sending
+              ? "Opening GitHub…"
+              : chosen.length
+                ? `Push ${count(chosen.length)} to GitHub`
+                : "Push to GitHub"}
+          </Button>
           {push.error ? (
             <p role="alert" className="github-picker__error">
               {push.error.message}
@@ -304,18 +345,10 @@ function PushForm({
                 ? "Pushing isn’t open yet. You can still download files from the code editor."
                 : !hasContent && project.files.length
                   ? "Choose at least one finished file."
-                  : "GitHub asks you to sign in. We use that access once and never store it."}
+                  : "You’ll sign in on GitHub. We use that access once and never store it."}
             </p>
           )}
         </div>
-        <Button
-          type="submit"
-          className="settings-save"
-          disabled={!available || !hasContent || !parsed.success || sending}
-        >
-          {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Github className="h-4 w-4" />}
-          {sending ? "Opening GitHub…" : "Push to GitHub"}
-        </Button>
       </div>
     </form>
   );
@@ -336,7 +369,7 @@ function ProjectPush({ projectId }: { projectId: string }) {
     return <PushForm projectId={projectId} project={project.data} info={info.data} />;
   }
   return (
-    <div className="github-picker__message">
+    <div className="settings-card github-picker__message">
       {info.isError || project.isError ? (
         <>
           <p role="alert">We couldn’t load this project’s files.</p>
@@ -366,55 +399,53 @@ export function GithubProjectPicker({ initialId }: { initialId?: string | undefi
 
   return (
     <main className="settings-page github-picker">
-      <header>
-        <h1>Push a project to GitHub</h1>
-        <p>Choose what to send, then push it to your own GitHub account.</p>
-      </header>
-      <div className="settings-card">
+      <header className="github-picker__header">
+        <div>
+          <h1>Push a project to GitHub</h1>
+          <p>Choose what to send, then push it to your own GitHub account.</p>
+        </div>
         {picked ? (
-          <>
-            <section className="settings-row">
-              <div>
-                <h2 id="github-project">Project</h2>
-              </div>
-              <select
-                aria-labelledby="github-project"
-                value={picked.id}
-                onChange={(event) => setPickedId(event.target.value)}
-              >
-                {projects.map((project) => (
-                  <option key={project.id} value={project.id}>
-                    {project.name}
-                  </option>
-                ))}
-              </select>
-            </section>
-            {/* Keyed so a choice or error never carries over to another project. */}
-            <ProjectPush key={picked.id} projectId={picked.id} />
-          </>
-        ) : (
-          <div className="github-picker__message">
-            {isLoading ? (
-              <p role="status">Loading your projects…</p>
-            ) : isError ? (
-              <>
-                <p role="alert">Your projects couldn’t be loaded.</p>
-                <Button variant="outline" onClick={() => void refetch()}>
-                  Try again
-                </Button>
-              </>
-            ) : (
-              <>
-                <h2>No projects yet</h2>
-                <p>Build a project first, then come back to push it.</p>
-                <Button asChild className="settings-save">
-                  <Link to="/new-project">Start a project</Link>
-                </Button>
-              </>
-            )}
+          <div className="github-picker__project">
+            <label htmlFor="github-project">Project</label>
+            <select
+              id="github-project"
+              value={picked.id}
+              onChange={(event) => setPickedId(event.target.value)}
+            >
+              {projects.map((project) => (
+                <option key={project.id} value={project.id}>
+                  {project.name}
+                </option>
+              ))}
+            </select>
           </div>
-        )}
-      </div>
+        ) : null}
+      </header>
+      {picked ? (
+        // Keyed so a choice or error never carries over to another project.
+        <ProjectPush key={picked.id} projectId={picked.id} />
+      ) : (
+        <div className="settings-card github-picker__message">
+          {isLoading ? (
+            <p role="status">Loading your projects…</p>
+          ) : isError ? (
+            <>
+              <p role="alert">Your projects couldn’t be loaded.</p>
+              <Button variant="outline" onClick={() => void refetch()}>
+                Try again
+              </Button>
+            </>
+          ) : (
+            <>
+              <h2>No projects yet</h2>
+              <p>Build a project first, then come back to push it.</p>
+              <Button asChild className="settings-save">
+                <Link to="/new-project">Start a project</Link>
+              </Button>
+            </>
+          )}
+        </div>
+      )}
     </main>
   );
 }

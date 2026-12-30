@@ -4,9 +4,15 @@ import { z } from "zod";
 
 import type { Database } from "@/integrations/supabase/types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { planPublish, repoNameFrom } from "@/lib/github-publish";
+import {
+  listPublishFiles,
+  planPublish,
+  publishChoicesSchema,
+  type PublishListing,
+} from "@/lib/github-publish";
 import {
   authorizeUrl,
+  choicesDigest,
   commitFiles,
   createRepo,
   createState,
@@ -21,6 +27,12 @@ import { syncProjectWorkspace } from "@/lib/project-workspace.server";
 export interface GithubPublishInfo {
   available: boolean;
   repo: { name: string; url: string; isPrivate: boolean; publishedAt: string | null } | null;
+}
+
+export interface GithubProjectFiles {
+  name: string;
+  description: string;
+  files: PublishListing[];
 }
 
 export interface GithubPublishResult {
@@ -52,7 +64,7 @@ async function savedRepo(supabase: Db, projectId: string) {
     .maybeSingle();
 }
 
-async function publishPlan(supabase: Db, projectId: string) {
+async function projectEntries(supabase: Db, projectId: string) {
   try {
     await syncProjectWorkspace(supabase, projectId);
   } catch {
@@ -64,9 +76,17 @@ async function publishPlan(supabase: Db, projectId: string) {
     .eq("project_id", projectId)
     .order("path");
   if (error) throw new Error("Couldn't read your project files. Please try again.");
-  const plan = planPublish(data ?? []);
+  return data ?? [];
+}
+
+async function publishPlan(supabase: Db, projectId: string, excluded: string[]) {
+  const plan = planPublish(await projectEntries(supabase, projectId), excluded);
   if (!plan.files.some((file) => file.content.trim())) {
-    throw new Error("There are no finished files to publish yet. Build a step first.");
+    throw new Error(
+      excluded.length
+        ? "Choose at least one finished file to push."
+        : "There are no finished files to publish yet. Build a step first.",
+    );
   }
   if (plan.secrets.length) {
     throw new Error(
@@ -97,33 +117,68 @@ export const getGithubPublish = createServerFn({ method: "POST" })
     };
   });
 
+/** The files and details a student can choose from on the GitHub page. */
+export const getGithubFiles = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ projectId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }): Promise<GithubProjectFiles> => {
+    const project = await ownedProject(context.supabase, data.projectId, context.userId);
+    return {
+      name: project.name,
+      description: project.description ?? "",
+      files: listPublishFiles(await projectEntries(context.supabase, data.projectId)),
+    };
+  });
+
 /** Checks the files first, so problems show up before the student leaves for GitHub. */
 export const startGithubPublish = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
-    z.object({ projectId: z.string().uuid(), isPrivate: z.boolean() }).parse(input),
+    z
+      .object({
+        projectId: z.string().uuid(),
+        isPrivate: z.boolean(),
+        choices: publishChoicesSchema,
+      })
+      .parse(input),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await ownedProject(supabase, data.projectId, userId);
-    await publishPlan(supabase, data.projectId);
+    await publishPlan(supabase, data.projectId, data.choices.excluded);
     const { data: repo, error } = await savedRepo(supabase, data.projectId);
     if (error) throw new Error("GitHub publishing isn't available right now.");
     const isPrivate = repo?.is_private ?? data.isPrivate;
-    const state = createState({ userId, projectId: data.projectId, isPrivate });
+    const state = createState({
+      userId,
+      projectId: data.projectId,
+      isPrivate,
+      choices: choicesDigest(data.choices),
+    });
     return { url: authorizeUrl(state, isPrivate) };
   });
 
 export const finishGithubPublish = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
-    z.object({ code: z.string().min(1).max(200), state: z.string().min(1).max(2000) }).parse(input),
+    z
+      .object({
+        code: z.string().min(1).max(200),
+        state: z.string().min(1).max(2000),
+        choices: publishChoicesSchema,
+      })
+      .parse(input),
   )
   .handler(async ({ data, context }): Promise<GithubPublishResult> => {
     const { supabase, userId } = context;
-    const { projectId, isPrivate } = readState(data.state, userId);
-    const project = await ownedProject(supabase, projectId, userId);
-    const plan = await publishPlan(supabase, projectId);
+    const { choices } = data;
+    const { projectId, isPrivate, choices: agreed } = readState(data.state, userId);
+    // Never push a different set of files from the one the student confirmed.
+    if (agreed !== choicesDigest(choices)) {
+      throw new Error("Your choices changed while you were on GitHub. Start again.");
+    }
+    await ownedProject(supabase, projectId, userId);
+    const plan = await publishPlan(supabase, projectId, choices.excluded);
     const { data: saved, error } = await savedRepo(supabase, projectId);
     if (error) throw new Error("GitHub publishing isn't available right now.");
 
@@ -132,12 +187,7 @@ export const finishGithubPublish = createServerFn({ method: "POST" })
     try {
       let repo = saved ? await findRepo(token, saved.github_repo_id) : null;
       const isNew = !repo;
-      repo ??= await createRepo(
-        token,
-        repoNameFrom(project.name),
-        (project.description ?? "").replace(/\s+/g, " ").trim().slice(0, 300),
-        isPrivate,
-      );
+      repo ??= await createRepo(token, choices.name, choices.description, isPrivate);
 
       const record = {
         project_id: projectId,
@@ -153,12 +203,7 @@ export const finishGithubPublish = createServerFn({ method: "POST" })
       const { error: linkError } = await supabaseAdmin.from("project_github_repos").upsert(record);
       if (linkError) console.error("[github] couldn't save the repository link", linkError.code);
 
-      const { changed } = await commitFiles(
-        token,
-        repo,
-        plan.files,
-        isNew ? "Add project files" : "Update project files",
-      );
+      const { changed } = await commitFiles(token, repo, plan.files, choices.message);
       await supabaseAdmin
         .from("project_github_repos")
         .update({ published_at: new Date().toISOString() })

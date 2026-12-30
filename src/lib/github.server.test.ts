@@ -39,7 +39,7 @@ afterEach(() => {
 });
 
 describe("GitHub sign-in", () => {
-  const state = { userId: "u1", projectId: "p1", isPrivate: true };
+  const state = { userId: "u1", projectId: "p1", isPrivate: true, choices: "digest" };
 
   it("accepts its own state and rejects another user, a changed value and an old one", () => {
     const value = createState(state, 1000);

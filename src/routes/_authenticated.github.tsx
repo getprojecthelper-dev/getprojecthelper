@@ -3,6 +3,8 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { CheckCircle2, ExternalLink, Loader2, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { GithubProjectPicker } from "@/components/github-project-picker";
+import { clearDraft, readDraft } from "@/lib/github-draft";
 import { Button } from "@/components/ui/button";
 import { finishGithubPublish, type GithubPublishResult } from "@/lib/github.functions";
 
@@ -15,41 +17,56 @@ export const Route = createFileRoute("/_authenticated/github")({
     gh_code?: string | undefined;
     gh_state?: string | undefined;
     gh_denied?: string | undefined;
+    project?: string | undefined;
   } => ({
     gh_code: text(search["gh_code"]),
     gh_state: text(search["gh_state"]),
     gh_denied: search["gh_denied"] === undefined ? undefined : "1",
+    project: text(search["project"]),
   }),
   head: () => ({
     meta: [
       { title: "Publish to GitHub — Project Helper" },
-      { name: "description", content: "Your project is being published to GitHub." },
+      { name: "description", content: "Choose a project and publish it to GitHub." },
       { name: "robots", content: "noindex, nofollow" },
       { name: "referrer", content: "no-referrer" },
     ],
   }),
-  component: GithubPublishPage,
+  component: GithubPage,
 });
 
 // GitHub codes work once, so a repeated render must reuse the first attempt.
 const attempts = new Map<string, Promise<GithubPublishResult>>();
 
+/** Opened from Project tools it asks which project; GitHub sends students back here to finish. */
+function GithubPage() {
+  const { gh_code, gh_state, gh_denied, project } = Route.useSearch();
+  return gh_code || gh_state || gh_denied ? (
+    <GithubPublishPage />
+  ) : (
+    <GithubProjectPicker initialId={project} />
+  );
+}
+
 function GithubPublishPage() {
   const { gh_code: code, gh_state: state } = Route.useSearch();
   const queryClient = useQueryClient();
+  // Read once: a finished push clears it.
+  const [draft] = useState(readDraft);
   const [result, setResult] = useState<GithubPublishResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!code || !state) return;
+    if (!code || !state || !draft) return;
     let attempt = attempts.get(code);
     if (!attempt) {
-      attempt = finishGithubPublish({ data: { code, state } });
+      attempt = finishGithubPublish({ data: { code, state, choices: draft.choices } });
       attempts.set(code, attempt);
     }
     let active = true;
     attempt.then(
       (done) => {
+        clearDraft();
         void queryClient.invalidateQueries({ queryKey: ["github-publish", done.projectId] });
         if (active) setResult(done);
       },
@@ -61,9 +78,10 @@ function GithubPublishPage() {
     return () => {
       active = false;
     };
-  }, [code, state, queryClient]);
+  }, [code, state, draft, queryClient]);
 
-  const stopped = !code || !state;
+  const denied = !code || !state;
+  const stopped = denied || !draft;
   const failed = stopped || error !== null;
   const title = result
     ? result.changed
@@ -77,7 +95,10 @@ function GithubPublishPage() {
   const message = result
     ? result.name
     : failed
-      ? (error ?? "GitHub access wasn't approved, so your project stays only in your workspace.")
+      ? (error ??
+        (denied
+          ? "GitHub access wasn't approved, so your project stays only in your workspace."
+          : "Your choices weren't found in this tab, so nothing was pushed. Start again."))
       : "Uploading your files. Keep this page open; it usually takes a few seconds.";
 
   return (
@@ -112,9 +133,16 @@ function GithubPublishPage() {
               </Button>
             </>
           ) : failed ? (
-            <Button asChild variant="outline">
-              <Link to="/welcome">Return to workspace</Link>
-            </Button>
+            <>
+              <Button asChild>
+                <Link to="/github" search={{ project: draft?.projectId }}>
+                  Try again
+                </Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link to="/welcome">Return to workspace</Link>
+              </Button>
+            </>
           ) : null}
         </div>
       </div>

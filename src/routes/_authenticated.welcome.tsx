@@ -1,6 +1,6 @@
 import "@/components/workspace-home.css";
 import { createFileRoute, Link, useRouterState } from "@tanstack/react-router";
-import { ArrowRight, ChevronDown, ChevronRight } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronRight, Github } from "lucide-react";
 import { Fragment, useState, type CSSProperties } from "react";
 
 import { MaterialIcon } from "@/components/material-icon";
@@ -283,6 +283,20 @@ function WorkspaceTools({
       {PROJECT_TOOLS.map((tool) => (
         <SidebarTool key={tool.to} tool={tool} current={current} others={others} />
       ))}
+      <div className="workspace-home-sidebar__tool">
+        <div className="workspace-home-sidebar__tool-row">
+          <Link
+            to="/github"
+            search={{ project: current.project.id }}
+            title="Choose a project and push it to GitHub"
+          >
+            <span className="workspace-home-sidebar__github" aria-hidden="true">
+              <Github />
+            </span>
+            <span>GitHub</span>
+          </Link>
+        </div>
+      </div>
     </div>
   );
 }

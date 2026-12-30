@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { github, sync, upsert, update } = vi.hoisted(() => ({
   github: {
     authorizeUrl: vi.fn(),
+    choicesDigest: vi.fn(),
     commitFiles: vi.fn(),
     createRepo: vi.fn(),
     createState: vi.fn(),
@@ -53,14 +54,20 @@ const supabase = {
   },
 };
 const context = { userId: "u1", supabase };
+const choices = {
+  name: "demo",
+  description: "About it",
+  message: "First push",
+  excluded: [] as string[],
+};
 const start = (isPrivate = false) =>
   (startGithubPublish as unknown as Handler<{ url: string }>)({
-    data: { projectId: "p1", isPrivate },
+    data: { projectId: "p1", isPrivate, choices },
     context,
   });
-const finish = () =>
+const finish = (chosen = choices) =>
   (finishGithubPublish as unknown as Handler<{ changed: boolean }>)({
-    data: { code: "c", state: "s" },
+    data: { code: "c", state: "s", choices: chosen },
     context,
   });
 
@@ -72,7 +79,13 @@ beforeEach(() => {
     project_workspace_entries: { data: [{ path: "a.py", type: "file", content: "print(1)" }] },
   };
   github.githubConfigured.mockReturnValue(true);
-  github.readState.mockReturnValue({ userId: "u1", projectId: "p1", isPrivate: false });
+  github.choicesDigest.mockImplementation((value: unknown) => JSON.stringify(value));
+  github.readState.mockReturnValue({
+    userId: "u1",
+    projectId: "p1",
+    isPrivate: false,
+    choices: JSON.stringify(choices),
+  });
   github.exchangeCode.mockResolvedValue("token");
   github.createRepo.mockResolvedValue(repo);
   github.commitFiles.mockResolvedValue({ changed: true });
@@ -130,7 +143,27 @@ describe("publishing to GitHub", () => {
     github.findRepo.mockResolvedValue(repo);
     await finish();
     expect(github.createRepo).not.toHaveBeenCalled();
-    expect(github.commitFiles.mock.calls[0]![3]).toBe("Update project files");
+    expect(github.commitFiles.mock.calls[0]![3]).toBe("First push");
+  });
+
+  it("pushes only the ticked files", async () => {
+    rows["project_workspace_entries"] = {
+      data: ["a.py", "b.py"].map((path) => ({ path, type: "file", content: "x" })),
+    };
+    const chosen = { ...choices, excluded: ["b.py"] };
+    github.readState.mockReturnValue({
+      userId: "u1",
+      projectId: "p1",
+      isPrivate: false,
+      choices: JSON.stringify(chosen),
+    });
+    await finish(chosen);
+    expect(github.commitFiles.mock.calls[0]![2]).toEqual([{ path: "a.py", content: "x" }]);
+  });
+
+  it("pushes nothing when the choices differ from the ones confirmed", async () => {
+    await expect(finish({ ...choices, name: "other" })).rejects.toThrow(/Start again/);
+    expect(github.exchangeCode).not.toHaveBeenCalled();
   });
 
   it("revokes access when the upload fails, and does not mark it published", async () => {

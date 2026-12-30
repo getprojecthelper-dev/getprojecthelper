@@ -3,9 +3,9 @@
  * when the publish ends, so no GitHub access is ever stored.
  */
 
-import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 
-import type { PublishFile } from "@/lib/github-publish";
+import type { PublishChoices, PublishFile } from "@/lib/github-publish";
 
 const API = "https://api.github.com";
 const STATE_MINUTES = 15;
@@ -33,7 +33,14 @@ export interface PublishState {
   userId: string;
   projectId: string;
   isPrivate: boolean;
+  /** Fingerprint of the chosen files and details, which stay in the student's browser. */
+  choices: string;
 }
+
+export const choicesDigest = ({ name, description, message, excluded }: PublishChoices) =>
+  createHash("sha256")
+    .update(JSON.stringify([name, description, message, excluded]))
+    .digest("base64url");
 
 function config() {
   const id = process.env["GITHUB_OAUTH_CLIENT_ID"];
@@ -71,7 +78,12 @@ export function readState(value: string, userId: string, now = Date.now()): Publ
     exp: number;
   };
   if (state.exp < now || state.userId !== userId) throw failed;
-  return { userId, projectId: state.projectId, isPrivate: state.isPrivate };
+  return {
+    userId,
+    projectId: state.projectId,
+    isPrivate: state.isPrivate,
+    choices: state.choices,
+  };
 }
 
 const scopeFor = (isPrivate: boolean) => (isPrivate ? "repo" : "public_repo");

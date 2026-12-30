@@ -1,0 +1,192 @@
+/* Project tools > GitHub. Shares its page, row and button look with settings. */
+.github-picker h1 {
+  margin-bottom: 0;
+}
+.github-picker header {
+  margin-bottom: 8px;
+}
+.github-picker form > .settings-row {
+  border-top: 1px solid #e6ecf5;
+}
+.github-picker select,
+.github-picker textarea {
+  width: 100%;
+  border: 1px solid #c3cedd;
+  border-radius: 10px;
+  background-color: #fff;
+  color: #182238;
+  font-size: 0.9375rem;
+}
+.github-picker select {
+  height: 44px;
+  align-self: center;
+  padding: 0 12px;
+}
+.github-picker textarea {
+  line-height: 1.5;
+  padding: 10px 12px;
+  resize: vertical;
+}
+.github-picker :is(select, textarea, input, a):focus-visible {
+  outline: 2px solid #1769df;
+  outline-offset: 2px;
+}
+.github-picker .settings-fields > div > label,
+.github-picker legend {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.github-picker .settings-fields p {
+  margin-top: 0;
+}
+.github-picker small {
+  color: #52607a;
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+.settings-page.github-picker input:is([type="radio"], [type="checkbox"]) {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  accent-color: #1769df;
+}
+
+.github-files {
+  overflow: hidden;
+  min-width: 0;
+  border: 1px solid #dce3ed;
+  border-radius: 10px;
+}
+.github-files__scroll {
+  max-height: 24rem;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+.github-files label {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  cursor: pointer;
+  font-size: 0.875rem;
+  gap: 12px;
+  padding: 8px 16px;
+}
+.github-files label:hover {
+  background: #f3f7fd;
+}
+.github-files label:has(:disabled) {
+  background: none;
+  color: #52607a;
+  cursor: default;
+}
+.github-files label > span {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.github-files small {
+  flex: none;
+}
+.github-files__group {
+  font-weight: 600;
+}
+.github-files > .github-files__group {
+  border-bottom: 1px solid #e6ecf5;
+  background: #f7faff;
+}
+.github-files__file[data-nested="true"] {
+  padding-left: 46px;
+}
+
+.github-picker__choice {
+  display: flex;
+  align-items: flex-start;
+  border: 1px solid #dce3ed;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 12px 16px;
+}
+.github-picker__choice:has(:checked) {
+  border-color: #1769df;
+  background: #edf4ff;
+}
+.github-picker__choice input {
+  margin-top: 2px;
+}
+.github-picker__choice small {
+  display: block;
+}
+.github-picker__repo {
+  display: flex;
+  min-width: 0;
+  min-height: 44px;
+  align-items: center;
+  border: 1px solid #dce3ed;
+  border-radius: 10px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  gap: 12px;
+  padding: 8px 16px;
+}
+.github-picker__repo:hover {
+  border-color: #b9cdec;
+}
+.github-picker__repo span {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.github-picker__repo svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.github-picker__footer {
+  position: sticky;
+  bottom: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+}
+.github-picker__footer strong {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.github-picker__footer p {
+  margin-top: 0;
+}
+.github-picker__footer button {
+  flex: none;
+}
+.github-picker .github-picker__error {
+  color: #b3261e;
+}
+.github-picker__message {
+  border-top: 1px solid #e6ecf5;
+  padding: 24px;
+}
+.github-picker__message:first-child {
+  border-top: 0;
+}
+.github-picker__message :is(button, a),
+.github-picker .github-picker__link {
+  min-height: 44px;
+  border-radius: 10px;
+  margin-top: 16px;
+}
+/* The card clips its corners, which would also stop the footer from sticking. */
+.github-picker > .settings-card {
+  overflow: clip;
+}
+@media (max-width: 559px) {
+  .github-picker__footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}

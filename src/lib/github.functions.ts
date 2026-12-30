@@ -10,6 +10,8 @@ import {
   publishChoicesSchema,
   type PublishListing,
 } from "@/lib/github-publish";
+import type { ProjectDetails } from "@/lib/readme-details";
+import { README, type RepoProject } from "@/lib/repo-files";
 import {
   authorizeUrl,
   choicesDigest,
@@ -48,12 +50,60 @@ type Db = SupabaseClient<Database>;
 async function ownedProject(supabase: Db, projectId: string, userId: string) {
   const { data } = await supabase
     .from("projects")
-    .select("name,description")
+    .select("name,description,dataset,tech_stack")
     .eq("id", projectId)
     .eq("user_id", userId)
     .maybeSingle();
   if (!data) throw new Error("Only the project owner can publish it.");
   return data;
+}
+
+/** Everything the README says about the project. Private planning data is never read here. */
+async function projectDetails(
+  supabase: Db,
+  projectId: string,
+  project: { dataset: unknown; tech_stack: unknown },
+): Promise<ProjectDetails> {
+  const [steps, requirements, experiments, tests, sources] = await Promise.all([
+    supabase
+      .from("build_sections")
+      .select("title,objective,kind,status,blocks,insights,business_connection")
+      .eq("project_id", projectId)
+      .order("position"),
+    supabase
+      .from("requirements")
+      .select("code,title,status")
+      .eq("project_id", projectId)
+      .order("code"),
+    supabase
+      .from("experiments")
+      .select("name,model,metrics,results")
+      .eq("project_id", projectId)
+      .order("created_at"),
+    supabase
+      .from("test_cases")
+      .select("title,status")
+      .eq("project_id", projectId)
+      .order("created_at"),
+    supabase
+      .from("research_sources")
+      .select("title,authors,year,url")
+      .eq("project_id", projectId)
+      .order("created_at"),
+  ]);
+  if ([steps, requirements, experiments, tests, sources].some(({ error }) => error)) {
+    // A README with silent gaps would look finished, so stop instead.
+    throw new Error("Couldn't read your project details. Please try again.");
+  }
+  return {
+    techStack: project.tech_stack,
+    dataset: project.dataset,
+    steps: steps.data ?? [],
+    requirements: requirements.data ?? [],
+    experiments: experiments.data ?? [],
+    tests: tests.data ?? [],
+    sources: sources.data ?? [],
+  };
 }
 
 async function savedRepo(supabase: Db, projectId: string) {
@@ -79,9 +129,20 @@ async function projectEntries(supabase: Db, projectId: string) {
   return data ?? [];
 }
 
-async function publishPlan(supabase: Db, projectId: string, excluded: string[]) {
-  const plan = planPublish(await projectEntries(supabase, projectId), excluded);
-  if (!plan.files.some((file) => file.content.trim())) {
+/** The files a push would send with these choices, README included. */
+async function draftPlan(supabase: Db, projectId: string, userId: string, excluded: string[]) {
+  const project = await ownedProject(supabase, projectId, userId);
+  const [entries, details] = await Promise.all([
+    projectEntries(supabase, projectId),
+    projectDetails(supabase, projectId, project),
+  ]);
+  const about: RepoProject = { name: project.name, description: project.description, details };
+  return planPublish(entries, about, excluded);
+}
+
+async function publishPlan(supabase: Db, projectId: string, userId: string, excluded: string[]) {
+  const plan = await draftPlan(supabase, projectId, userId, excluded);
+  if (!plan.finished) {
     throw new Error(
       excluded.length
         ? "Choose at least one finished file to push."
@@ -130,6 +191,23 @@ export const getGithubFiles = createServerFn({ method: "POST" })
     };
   });
 
+/** The exact README a push would send with these choices. */
+export const getGithubReadme = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        projectId: z.string().uuid(),
+        excluded: publishChoicesSchema.shape.excluded,
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }): Promise<{ content: string }> => {
+    const { supabase, userId } = context;
+    const { files } = await draftPlan(supabase, data.projectId, userId, data.excluded);
+    return { content: files.find((file) => file.path === README)?.content ?? "" };
+  });
+
 /** Checks the files first, so problems show up before the student leaves for GitHub. */
 export const startGithubPublish = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -144,8 +222,7 @@ export const startGithubPublish = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    await ownedProject(supabase, data.projectId, userId);
-    await publishPlan(supabase, data.projectId, data.choices.excluded);
+    await publishPlan(supabase, data.projectId, userId, data.choices.excluded);
     const { data: repo, error } = await savedRepo(supabase, data.projectId);
     if (error) throw new Error("GitHub publishing isn't available right now.");
     const isPrivate = repo?.is_private ?? data.isPrivate;
@@ -177,8 +254,7 @@ export const finishGithubPublish = createServerFn({ method: "POST" })
     if (agreed !== choicesDigest(choices)) {
       throw new Error("Your choices changed while you were on GitHub. Start again.");
     }
-    await ownedProject(supabase, projectId, userId);
-    const plan = await publishPlan(supabase, projectId, choices.excluded);
+    const plan = await publishPlan(supabase, projectId, userId, choices.excluded);
     const { data: saved, error } = await savedRepo(supabase, projectId);
     if (error) throw new Error("GitHub publishing isn't available right now.");
 

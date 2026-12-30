@@ -43,6 +43,14 @@ file in the code editor, save it and push again. The second time should add a co
 - `.env` files, private key files and GitHub workflow files are left out.
 - Students choose which files to send, the repository name, its description, who can see it and the
   commit message.
+- Every push has a tidy structure (`src/lib/repo-files.ts`): a README and a `.gitignore` are added
+  when they are missing, and empty folders get a `.gitkeep` because Git drops them otherwise.
+- The README keeps the student's own text and adds the parts it lacks: problem, solution, objectives,
+  tools, dataset, setup, how to run, file tree, progress, requirements, experiments, tests, findings
+  and references. They come from the student's work in the app (`src/lib/readme-details.ts`).
+  **Preview README** shows the exact result.
+- Budget, stakeholders, risks, status reports and mentor chats never go into the README.
+- Files without code yet start unticked, and instructions saved as a file by mistake are left out.
 - A file that seems to contain a real key or password can't be chosen.
 - Updates never delete files that a student added on GitHub.
 - Publishing uses no AI credits and works for completed projects.

@@ -2,6 +2,16 @@
 
 import { z } from "zod";
 
+import {
+  README,
+  buildReadme,
+  isStray,
+  isUnbuilt,
+  repoEntries,
+  type RepoEntry,
+  type RepoProject,
+} from "@/lib/repo-files";
+
 /** What the student chose on the GitHub page. The server checks it again before pushing. */
 export const publishChoicesSchema = z.object({
   name: z
@@ -24,8 +34,10 @@ export type PublishChoices = z.infer<typeof publishChoicesSchema>;
 
 export interface PublishListing {
   path: string;
-  /** Private and secret files can never be pushed. */
-  status: "ready" | "empty" | "private" | "secret";
+  /** Private, secret and stray files can never be pushed. */
+  status: "ready" | "empty" | "private" | "secret" | "stray";
+  /** Made for GitHub; the workspace has no such file. */
+  added: boolean;
 }
 
 export interface PublishFile {
@@ -39,8 +51,8 @@ export interface PublishPlan {
   skipped: string[];
   /** Files that seem to contain a real key or password. */
   secrets: string[];
-  /** Files whose step has not been built yet. */
-  empty: number;
+  /** False when only blank files and ones made for GitHub are left. */
+  finished: boolean;
 }
 
 const PRIVATE_FILE =
@@ -58,41 +70,47 @@ const SECRET_PATTERNS = [
   /\b[sr]k_live_[0-9A-Za-z]{20,}/,
 ];
 
-type Entry = { path: string; type: string; content: string };
+const hasSecret = (content: string) => SECRET_PATTERNS.some((pattern) => pattern.test(content));
+const isPrivate = (path: string) => PRIVATE_FILE.test(path) || WORKFLOW_FILE.test(path);
 
-export function planPublish(entries: Entry[], excluded: string[] = []) {
-  const plan: PublishPlan = { files: [], skipped: [], secrets: [], empty: 0 };
+export function planPublish(
+  entries: RepoEntry[],
+  project: RepoProject,
+  excluded: string[] = [],
+): PublishPlan {
+  const plan: PublishPlan = { files: [], skipped: [], secrets: [], finished: false };
   const leftOut = new Set(excluded);
-  for (const { path, type, content } of entries) {
-    if (type !== "file" || leftOut.has(path)) continue;
-    if (PRIVATE_FILE.test(path) || WORKFLOW_FILE.test(path)) {
+  for (const { path, content, added } of repoEntries(entries)) {
+    if (leftOut.has(path) || isStray(path)) continue;
+    if (isPrivate(path)) {
       plan.skipped.push(path);
       continue;
     }
-    if (SECRET_PATTERNS.some((pattern) => pattern.test(content))) plan.secrets.push(path);
-    if (!content.trim()) plan.empty += 1;
+    if (!added && !isUnbuilt({ path, content })) plan.finished = true;
     plan.files.push({ path, content });
   }
+  // Written last, because it lists the files that are really going up.
+  const readme = plan.files.find((file) => file.path === README);
+  if (readme) readme.content = buildReadme(readme.content, plan.files, project);
+  plan.secrets = plan.files.filter((file) => hasSecret(file.content)).map((file) => file.path);
   return plan;
 }
 
-/** Every project file, with the reason when it can't be pushed. */
-export function listPublishFiles(entries: Entry[]): PublishListing[] {
-  const plan = planPublish(entries);
-  const skipped = new Set(plan.skipped);
-  const secrets = new Set(plan.secrets);
-  return entries
-    .filter((entry) => entry.type === "file")
-    .map(({ path, content }) => ({
-      path,
-      status: skipped.has(path)
+/** Every file for the repository, with the reason when it can't be pushed. */
+export function listPublishFiles(entries: RepoEntry[]): PublishListing[] {
+  return repoEntries(entries).map(({ path, content, added = false }) => ({
+    path,
+    added,
+    status: isStray(path)
+      ? "stray"
+      : isPrivate(path)
         ? "private"
-        : secrets.has(path)
+        : hasSecret(content)
           ? "secret"
-          : content.trim()
-            ? "ready"
-            : "empty",
-    }));
+          : !added && isUnbuilt({ path, content })
+            ? "empty"
+            : "ready",
+  }));
 }
 
 /** A GitHub-safe repository name made from the project's title. */

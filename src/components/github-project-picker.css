@@ -3,19 +3,150 @@
   max-width: 76rem;
   gap: 24px;
 }
+/* The banner: the project's name on a contribution graph. The next card overlaps its foot. */
 .github-picker__header {
   display: flex;
+  overflow: hidden;
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 16px 32px;
+  border-radius: 24px;
+  background: #0d2d66;
+  gap: 24px 32px;
+  padding: 32px 32px 88px;
 }
-.github-picker h1 {
-  margin-bottom: 0;
+.github-picker__header :is(h1, label) {
+  color: #fff;
+}
+.github-picker .github-picker__header p {
+  color: #c4d6f5;
+  font-size: 1rem;
+}
+.github-picker__header + * {
+  z-index: 1;
+  margin-top: -80px;
+}
+.contribution-word {
+  width: calc(100% + 32px);
+  margin: 8px -32px 0 0;
+  container-type: inline-size;
+}
+/* As tall as fits the whole word, so phones never cut it off. */
+.contribution-word svg {
+  display: block;
+  width: auto;
+  max-width: none;
+  height: min(102px, calc(100cqw * 6.8 / var(--word-columns)));
+}
+.contribution-word rect {
+  fill: #173f85;
+}
+.contribution-word [data-level="1"] {
+  fill: #1a4590;
+}
+.contribution-word [data-level="2"] {
+  fill: #1f4f9f;
+}
+.contribution-word [data-level="3"] {
+  fill: #46c45c;
+}
+.contribution-word [data-level="4"] {
+  fill: #6fdc7f;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .contribution-word [style] {
+    animation: contribution-fill 240ms ease-out backwards;
+    animation-delay: calc(var(--column) * 10ms + 120ms);
+  }
+}
+@keyframes contribution-fill {
+  from {
+    fill: #173f85;
+  }
+}
+
+.repo-summary {
+  display: grid;
+  align-items: center;
+  border: 1px solid #d7e2f2;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 12px 32px rgb(13 45 102 / 0.14);
+  gap: 24px 40px;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 15.5rem;
+  margin-inline: 32px;
+  padding: 24px;
+}
+.repo-summary h2 {
+  display: flex;
+  align-items: center;
+  font-size: 1.25rem;
+  gap: 12px;
+}
+.repo-summary h2 svg {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+.repo-summary h2 span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.repo-summary h2 small {
+  flex: none;
+  border: 1px solid #c3cedd;
+  border-radius: 99px;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  letter-spacing: 0;
+  padding: 2px 10px;
+}
+.repo-summary__about p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  margin-top: 8px;
+}
+.repo-summary__files strong {
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+.repo-summary__bar {
+  display: flex;
+  overflow: hidden;
+  height: 10px;
+  border-radius: 99px;
+  background: #e6ecf5;
+  gap: 2px;
+  margin-block: 10px;
+}
+.repo-summary__bar span {
+  flex-basis: 0;
+  transition: flex-grow 200ms ease-out;
+}
+.repo-summary ul {
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  gap: 4px 16px;
+}
+.repo-summary li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.repo-summary li > span {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
 }
 .github-picker__project {
   display: grid;
-  width: min(100%, 26rem);
+  width: min(100%, 25rem);
   gap: 8px;
 }
 .github-picker :is(select, textarea) {
@@ -41,11 +172,11 @@
   display: block;
   field-sizing: content;
   line-height: 1.5;
-  max-height: 14rem;
+  max-height: 10rem;
   padding: 10px 12px;
   resize: vertical;
 }
-.github-picker :is(select, textarea, input, a):focus-visible {
+.github-picker :is(select, textarea, input, a, .github-files button):focus-visible {
   outline: 2px solid #1769df;
   outline-offset: 2px;
 }
@@ -72,22 +203,43 @@
   margin-top: 16px;
 }
 
-/* Files on the left; details and the button stay in view on the right. */
+/* The repository on top; files on the left and its details on the right. */
 .github-push {
   display: grid;
   align-items: start;
   gap: 24px;
   grid-template-columns: minmax(0, 1fr) minmax(0, 25rem);
 }
-.github-push__side {
+.github-push__details {
   position: sticky;
   top: 5.5rem;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
 }
 .github-push__files > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
   padding: 20px 24px 16px;
+}
+.github-push__files > header button {
+  flex: none;
+}
+.github-readme {
+  width: calc(100% - 32px);
+  max-width: 46rem;
+}
+.github-readme pre {
+  overflow: auto;
+  max-height: min(60dvh, 36rem);
+  border: 1px solid #dce3ed;
+  border-radius: 10px;
+  background: #f7faff;
+  color: #182238;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  padding: 16px;
+  white-space: pre-wrap;
 }
 .github-push header p {
   margin-top: 4px;
@@ -104,7 +256,7 @@
   cursor: pointer;
   font-size: 0.9375rem;
   gap: 12px;
-  padding: 8px 24px;
+  padding: 8px 56px 8px 24px;
 }
 .github-files label:hover {
   background: #f3f7fd;
@@ -134,7 +286,6 @@
   width: 18px;
   height: 18px;
   flex: none;
-  color: #66758c;
   stroke-width: 1.75;
 }
 .github-files .github-files__group {
@@ -142,6 +293,7 @@
 }
 .github-files__group svg {
   color: #1769df;
+  fill: #cfe1fc;
 }
 .github-files > .github-files__group {
   min-height: 48px;
@@ -149,8 +301,57 @@
   background: #f7faff;
   margin-bottom: 8px;
 }
-.github-files__file[data-nested="true"] {
+.github-files .github-files__file[data-nested="true"] {
   padding-left: 54px;
+}
+/* The fold button sits in the space every row keeps free on the right. */
+.github-files__folder {
+  position: relative;
+}
+.github-files__folder button {
+  position: absolute;
+  top: 0;
+  right: 8px;
+  display: grid;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  cursor: pointer;
+  place-items: center;
+}
+.github-files__folder button:hover {
+  background: #e3edfb;
+}
+.github-files__folder button[aria-expanded="false"] svg {
+  transform: rotate(-90deg);
+}
+.github-files__notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #f0dfb8;
+  background: #fff9ea;
+  gap: 16px;
+  padding: 8px 16px 8px 24px;
+}
+.github-files .github-files__notice p {
+  color: #5f4708;
+  font-size: 0.875rem;
+}
+.github-files__notice button {
+  min-height: 40px;
+  flex: none;
+  border: 1px solid #d9c48d;
+  border-radius: 10px;
+  background: #fff;
+  color: #5f4708;
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 600;
+  padding: 0 14px;
+}
+.github-files__notice button:hover {
+  border-color: #a98a3c;
 }
 
 .github-push__details {
@@ -238,17 +439,16 @@
   flex: none;
 }
 
-/* Stays on screen even when the details are taller than the window. */
-.github-push__action {
-  position: sticky;
-  bottom: 16px;
-  box-shadow: 0 8px 24px rgb(24 34 56 / 0.1);
-  padding: 16px 24px;
-}
 .github-push__action button {
   width: 100%;
 }
-.github-push__action button:disabled {
+.github-picker .github-push__action .settings-save {
+  background: #1f883d;
+}
+.github-picker .github-push__action .settings-save:hover {
+  background: #1a7436;
+}
+.github-picker .github-push__action .settings-save:disabled {
   background: #e3e9f2;
   color: #52607a;
   opacity: 1;
@@ -258,34 +458,71 @@
 }
 
 @media (max-width: 899px) {
-  /* The side column dissolves so the button can stay at the bottom of the screen. */
   .github-push {
     display: flex;
     align-items: stretch;
     flex-direction: column;
     gap: 16px;
   }
-  .github-push__side {
-    display: contents;
+  .github-push__details {
+    position: static;
   }
+  .repo-summary {
+    gap: 20px;
+    grid-template-columns: minmax(0, 1fr);
+    margin-inline: 16px;
+  }
+  /* Always in reach at the bottom of the screen. */
   .github-push__action {
-    z-index: 10;
-    bottom: 12px;
+    position: fixed;
+    z-index: 30;
+    border: 1px solid #d7e2f2;
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 8px 24px rgb(24 34 56 / 0.16);
+    inset: auto 16px 12px;
     padding: 12px 16px;
+  }
+  .settings-page.github-picker {
+    padding-bottom: 160px;
   }
   .github-push__action p {
     margin-top: 8px;
   }
 }
 @media (max-width: 559px) {
+  /* One word fills the width; the rest runs off the edge. */
+  .contribution-word svg {
+    height: calc(100cqw * 6.8 / var(--first-word-columns));
+    max-height: 102px;
+  }
+  .github-picker__header {
+    border-radius: 20px;
+    padding: 24px 16px 88px;
+  }
+  .contribution-word {
+    width: 100%;
+    margin-right: 0;
+  }
+  .repo-summary {
+    margin-inline: 8px;
+    padding: 20px 16px;
+  }
   .github-push__files > header,
   .github-push__details {
     padding-inline: 16px;
   }
-  .github-files label {
-    padding-inline: 16px;
+  .github-push__files > header {
+    align-items: flex-start;
+    flex-direction: column;
   }
-  .github-files__file[data-nested="true"] {
+  .github-files label {
+    padding-left: 16px;
+  }
+  .github-files__notice {
+    padding-left: 16px;
+  }
+  .github-files .github-files__file[data-nested="true"] {
     padding-left: 46px;
   }
 }

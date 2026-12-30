@@ -29,7 +29,12 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: { from: () => ({ upsert, update: () => ({ eq: update }) }) },
 }));
 
-import { finishGithubPublish, getGithubPublish, startGithubPublish } from "./github.functions";
+import {
+  finishGithubPublish,
+  getGithubPublish,
+  getGithubReadme,
+  startGithubPublish,
+} from "./github.functions";
 
 type Handler<T> = (input: { data: unknown; context: unknown }) => Promise<T>;
 const saved = {
@@ -47,7 +52,7 @@ const supabase = {
     const query = {
       select: () => query,
       eq: () => query,
-      order: async () => rows[table],
+      order: async () => rows[table] ?? { data: [] },
       maybeSingle: async () => rows[table],
     };
     return query;
@@ -158,7 +163,23 @@ describe("publishing to GitHub", () => {
       choices: JSON.stringify(chosen),
     });
     await finish(chosen);
-    expect(github.commitFiles.mock.calls[0]![2]).toEqual([{ path: "a.py", content: "x" }]);
+    const pushed = github.commitFiles.mock.calls[0]![2] as { path: string }[];
+    expect(pushed.map((file) => file.path)).toEqual([".gitignore", "a.py", "README.md"]);
+  });
+
+  it("previews the same README that is pushed", async () => {
+    const preview = getGithubReadme as unknown as Handler<{ content: string }>;
+    const { content } = await preview({ data: { projectId: "p1", excluded: [] }, context });
+    await finish();
+    const pushed = github.commitFiles.mock.calls[0]![2] as { path: string; content: string }[];
+    expect(content).toMatch(/^# Demo\n\nAbout it\n/);
+    expect(pushed.find((file) => file.path === "README.md")?.content).toBe(content);
+  });
+
+  it("stops when the project details can't be read, so the README has no silent gaps", async () => {
+    rows["build_sections"] = { data: null, error: { code: "500" } };
+    await expect(finish()).rejects.toThrow(/project details/);
+    expect(github.exchangeCode).not.toHaveBeenCalled();
   });
 
   it("pushes nothing when the choices differ from the ones confirmed", async () => {

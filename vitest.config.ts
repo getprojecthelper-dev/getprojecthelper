@@ -28,6 +28,8 @@ export default defineConfig({
       "src/lib/github-publish.test.ts",
       "src/lib/github.server.test.ts",
       "src/lib/github.functions.test.ts",
+      "src/lib/repo-files.test.ts",
+      "src/lib/readme-details.test.ts",
     ],
   },
 });

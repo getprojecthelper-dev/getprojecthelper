@@ -50,7 +50,7 @@ file in the code editor, save it and push again. The second time should add a co
   and references. They come from the student's work in the app (`src/lib/readme-details.ts`).
   **Preview README** shows the exact result.
 - Budget, stakeholders, risks, status reports and mentor chats never go into the README.
-- Files without code yet start unticked, and instructions saved as a file by mistake are left out.
+- Every file starts ticked. A notice offers to leave out files without code yet, and instructions saved as a file by mistake are left out.
 - A file that seems to contain a real key or password can't be chosen.
 - Updates never delete files that a student added on GitHub.
 - Publishing uses no AI credits and works for completed projects.

@@ -318,14 +318,7 @@ function PushForm({
   const defaultMessage = repo ? "Update project files" : "Add project files";
   const [message, setMessage] = useState(draft?.choices.message ?? defaultMessage);
   const [isPrivate, setIsPrivate] = useState(draft?.isPrivate ?? false);
-  // Blank files start unticked, so a repository never looks half finished by accident.
-  const [excluded, setExcluded] = useState(
-    () =>
-      new Set(
-        draft?.choices.excluded ??
-          project.files.filter((file) => file.status === "empty").map((file) => file.path),
-      ),
-  );
+  const [excluded, setExcluded] = useState(() => new Set(draft?.choices.excluded));
 
   const chosen = project.files.filter((file) => canPush(file) && !excluded.has(file.path));
   const leftOut = project.files

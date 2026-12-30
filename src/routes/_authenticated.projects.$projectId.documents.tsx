@@ -28,7 +28,6 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { CodeBlock } from "@/components/code-block";
-import { MeterBar } from "@/components/metrics";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -860,45 +859,41 @@ function DocumentWizard({
 /* Viewer: rendered paper, manual + AI editing, LaTeX and score check   */
 /* ------------------------------------------------------------------ */
 
-function scoreTone(value: number, invert = true) {
-  const good = invert ? value <= 35 : value >= 70;
-  const mid = invert ? value <= 65 : value >= 45;
-  return good ? "text-success" : mid ? "text-warning" : "text-destructive";
-}
+const SCORE_WORDS = {
+  risk: { good: "Low", mid: "Moderate", bad: "High" },
+  match: { good: "Strong", mid: "Partial", bad: "Weak" },
+};
 
+/** `risk` scores are better when low; `match` scores are better when high. */
 function ScoreCard({
   label,
   value,
-  invert,
+  kind,
   hint,
 }: {
   label: string;
   value: number;
-  invert?: boolean;
+  kind: keyof typeof SCORE_WORDS;
   hint: string;
 }) {
   const pct = Math.max(0, Math.min(100, Math.round(value)));
+  const good = kind === "risk" ? pct <= 35 : pct >= 70;
+  const mid = kind === "risk" ? pct <= 65 : pct >= 45;
+  const tone = good ? "good" : mid ? "mid" : "bad";
   return (
-    <div className="panel p-4">
-      <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-        {label}
-      </p>
-      <p className={`mt-2 font-display text-3xl ${scoreTone(pct, invert)}`}>
+    <div className="panel documents-score__card" data-tone={tone}>
+      <div className="documents-score__label">
+        <h3>{label}</h3>
+        <span>{SCORE_WORDS[kind][tone]}</span>
+      </div>
+      <p className="documents-score__value">
         {pct}
-        <span className="text-base text-muted-foreground">/100</span>
+        <small>/100</small>
       </p>
-      <MeterBar
-        className="mt-3"
-        value={pct}
-        tone={
-          (invert ? pct <= 35 : pct >= 70)
-            ? "primary"
-            : (invert ? pct <= 65 : pct >= 45)
-              ? "warning"
-              : "danger"
-        }
-      />
-      <p className="mt-2 text-xs text-muted-foreground">{hint}</p>
+      <div className="documents-score__bar" aria-hidden="true">
+        <div style={{ width: `${pct}%` }} />
+      </div>
+      <p className="documents-score__hint">{hint}</p>
     </div>
   );
 }
@@ -1385,7 +1380,7 @@ function DocumentViewer({
           {/* Explicit originality / AI score check */}
           <TabsContent
             value="score"
-            className="documents-viewer__tab-panel mt-0 min-h-0 flex-1 space-y-4 overflow-auto px-6 py-5 sm:px-8"
+            className="documents-viewer__tab-panel documents-score mt-0 min-h-0 flex-1 space-y-4 overflow-auto px-6 py-5 sm:px-8"
           >
             <div className="panel flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
               <div>
@@ -1414,39 +1409,42 @@ function DocumentViewer({
                   <ScoreCard
                     label="AI score"
                     value={analysis.ai_score}
-                    invert
+                    kind="risk"
                     hint="Lower reads more human."
                   />
                   <ScoreCard
                     label="Plagiarism risk"
                     value={analysis.plagiarism_score}
-                    invert
+                    kind="risk"
                     hint="Lower means more original phrasing."
                   />
                   <ScoreCard
                     label="Project relevance"
                     value={analysis.relevance_score}
+                    kind="match"
                     hint="Higher means closer to your project."
                   />
                 </div>
-                <p className="panel p-4 text-sm text-muted-foreground">{analysis.verdict}</p>
-                {[
-                  { title: "Why it reads as AI", items: analysis.ai_reasons },
-                  { title: "Plagiarism risk factors", items: analysis.plagiarism_reasons },
-                  { title: "How to improve", items: analysis.suggestions },
-                ]
-                  .filter((g) => (g.items ?? []).length > 0)
-                  .map((group) => (
-                    <div key={group.title} className="panel p-4">
-                      <p className="text-sm font-medium">{group.title}</p>
-                      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-                        {group.items.map((item, i) => (
-                          <li key={i}>{item}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))}
-                <p className="text-xs text-muted-foreground">
+                <p className="documents-score__verdict">{analysis.verdict}</p>
+                <div className="documents-score__groups">
+                  {[
+                    { title: "How to improve", items: analysis.suggestions },
+                    { title: "Why it reads as AI", items: analysis.ai_reasons },
+                    { title: "Plagiarism risk factors", items: analysis.plagiarism_reasons },
+                  ]
+                    .filter((g) => (g.items ?? []).length > 0)
+                    .map((group) => (
+                      <section key={group.title} className="panel">
+                        <h3>{group.title}</h3>
+                        <ul>
+                          {group.items.map((item, i) => (
+                            <li key={i}>{item}</li>
+                          ))}
+                        </ul>
+                      </section>
+                    ))}
+                </div>
+                <p className="documents-score__hint">
                   Checked {new Date(analysis.checked_at).toLocaleString()}. These scores are an AI
                   estimate, not an official integrity report.
                 </p>

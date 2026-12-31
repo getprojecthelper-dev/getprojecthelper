@@ -7,6 +7,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/integrations/supabase/types";
+import { CODE_ACCURACY_INSTRUCTIONS, codeLevelInstructions } from "@/lib/code-quality";
 
 type Db = SupabaseClient<Database>;
 
@@ -101,6 +102,8 @@ export async function buildProjectContext(supabase: Db, projectId: string): Prom
       project.deadline ?? "none set"
     }`,
     `Tech stack: ${stack.length ? stack.join(", ") : "not decided"}`,
+    codeLevelInstructions(project.code_complexity),
+    CODE_ACCURACY_INSTRUCTIONS,
     `Dataset: ${dataset?.name ? `${dataset.name}${dataset.url ? ` (${dataset.url})` : ""}` : "none selected"}`,
     list(
       "Implementation steps",

@@ -3,6 +3,7 @@ import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 
 import { DOMAINS } from "@/lib/project-domain";
+import { pickFresh, varietyBrief } from "@/lib/idea-variety";
 
 export interface IdeaSuggestion {
   title: string;
@@ -15,15 +16,12 @@ export interface IdeaSuggestion {
 
 /*
  * The homepage search is open to visitors, so the AI cost is ours. Each
- * visitor gets a small number of lookups per window, and repeated queries are
- * answered from a short-lived cache. Both live in this server instance's
- * memory: a best-effort guard, not a hard global quota.
+ * visitor gets a small number of lookups per window. This is a best-effort
+ * guard, not a hard global quota. Results are not shared between visitors.
  */
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_PER_WINDOW = 25;
 const hits = new Map<string, number[]>();
-const cache = new Map<string, { at: number; ideas: IdeaSuggestion[] }>();
-const CACHE_MS = 60 * 60 * 1000;
 
 function allow(key: string) {
   const now = Date.now();
@@ -38,17 +36,14 @@ function allow(key: string) {
   return true;
 }
 
-const normalise = (q: string) => q.toLowerCase().replace(/\s+/g, " ").trim();
-
 export const suggestIdeasForSearch = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
-    z.object({ query: z.string().trim().min(3).max(80) }).parse(input),
+    z.object({
+      query: z.string().trim().min(3).max(80),
+      exclude: z.array(z.string().max(300)).max(200).default([]),
+    }).parse(input),
   )
   .handler(async ({ data }): Promise<{ ideas: IdeaSuggestion[]; limited: boolean }> => {
-    const key = normalise(data.query);
-    const cached = cache.get(key);
-    if (cached && Date.now() - cached.at < CACHE_MS) return { ideas: cached.ideas, limited: false };
-
     const visitor =
       getRequestHeader("cf-connecting-ip") ??
       getRequestHeader("x-forwarded-for")?.split(",")[0]?.trim() ??
@@ -62,7 +57,7 @@ export const suggestIdeasForSearch = createServerFn({ method: "POST" })
         maxOutputTokens: 900,
         instructions: `You suggest buildable student and portfolio project ideas for GetProjectHelper, a platform that takes an idea through planning, datasets, research papers, code and documentation.
 Given what the visitor is typing, return exactly 5 distinct, specific, realistic project ideas related to it. Titles are short (max 8 words) and concrete, not generic. Summary is one plain sentence (max 22 words) saying what the project does. Stack names 2-4 key technologies. Level is Beginner, Intermediate or Advanced. Domain is the closest of: ${DOMAINS.map((d) => `${d.value} (${d.label})`).join(", ")}. If the text is not about a project or topic, interpret it as a domain of interest. Never include anything unsafe or unrelated to software, data or engineering projects.`,
-        input: `Visitor typed: ${data.query}`,
+        input: `Visitor typed: ${data.query}\n${varietyBrief(true, 5)}\nAlready shown (do not repeat or reword): ${data.exclude.join("; ") || "none"}\nReturn different problems and approaches, not renamed versions of these projects.`,
         schema: obj({
           ideas: {
             type: "array",
@@ -76,9 +71,7 @@ Given what the visitor is typing, return exactly 5 distinct, specific, realistic
           },
         }),
       });
-      const ideas = (result.ideas ?? []).slice(0, 5);
-      cache.set(key, { at: Date.now(), ideas });
-      if (cache.size > 2000) cache.clear();
+      const ideas = pickFresh(result.ideas ?? [], data.exclude, 5);
       return { ideas, limited: false };
     } catch (error) {
       console.error("idea search failed", error);

@@ -10,6 +10,7 @@ import {
   ExternalLink,
   Loader2,
   Plus,
+  RefreshCw,
   Sparkles,
   Target,
 } from "lucide-react";
@@ -20,6 +21,7 @@ import { withMeter } from "@/components/credit-meter";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useAuth } from "@/hooks/use-auth";
 import {
   createGuidedProject,
   findDatasets,
@@ -30,6 +32,7 @@ import {
   type ResearchPaper,
   type SuggestedProject,
 } from "@/lib/builder.functions";
+import { rememberIdeas, shownIdeas } from "@/lib/idea-variety";
 import { domainBuildsCode } from "@/lib/domain-playbooks";
 import { canContinueWithoutDataset } from "@/lib/dataset";
 import { DOMAINS } from "@/lib/project-domain";
@@ -130,6 +133,7 @@ const marketTier = (score: number) => (score >= 80 ? "high" : score >= 60 ? "sol
 function NewProject() {
   const { idea: initialIdea, pick: initialPick } = Route.useSearch();
   const navigate = useNavigate();
+  const userId = useAuth().user?.id ?? "guest";
   const suggest = withMeter("suggest_projects", useServerFn(suggestProjects));
   const datasetSearch = withMeter("find_datasets", useServerFn(findDatasets));
   const paperSearch = useServerFn(findResearchPapers);
@@ -196,6 +200,8 @@ function NewProject() {
     .flat()
     .map((p) => p.title);
 
+  const newestPage = Math.max(0, ...Object.keys(pages).map(Number));
+
   const loadPage = async (target: number, force = false) => {
     if (!force && pages[target]) {
       setPage(target);
@@ -209,11 +215,16 @@ function NewProject() {
           jobDescription: mode === "job" ? jobDescription.trim().slice(0, 6000) : "",
           domain,
           page: target,
-          exclude: seen,
+          exclude: [...new Set([...shownIdeas(userId, domain), ...seen])],
           skills: mode === "suggest" ? skills : "",
           ...(mode === "suggest" ? { difficulty } : {}),
         },
       });
+      rememberIdeas(
+        userId,
+        domain,
+        projects.map((project) => project.title),
+      );
       setPages((p) => (force ? { [target]: projects } : { ...p, [target]: projects }));
       setPage(target);
     } catch (error) {
@@ -719,6 +730,16 @@ function NewProject() {
               </Button>
               {picks.some((p) => p.market_score > 0) ? (
                 <p>Demand scores are AI estimates, so use them as a guide.</p>
+              ) : null}
+              {picks.length ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={busy || newestPage >= 20}
+                  onClick={() => void loadPage(newestPage + 1)}
+                >
+                  <RefreshCw className="h-4 w-4" /> Show 4 new ideas
+                </Button>
               ) : null}
             </div>
 

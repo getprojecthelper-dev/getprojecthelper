@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { generateJson, nullableStr, obj, str, strArray } from "@/lib/ai.server";
 import { getPlaybook, PM_ARTIFACT_PLAN, type PmProfile } from "@/lib/domain-playbooks";
+import { pickFresh, varietyBrief } from "@/lib/idea-variety";
 import { syncProjectWorkspace } from "@/lib/project-workspace.server";
 
 export interface SuggestedProject {
@@ -97,28 +98,6 @@ export const isDataDomain = (domain: string) => DATA_DOMAINS.includes(domain);
 /* 1. Suggest related projects (paginated)                             */
 /* ------------------------------------------------------------------ */
 
-const titleWords = (t: string) =>
-  new Set(
-    t
-      .toLowerCase()
-      .replace(/[^a-z0-9 ]+/g, " ")
-      .split(" ")
-      .filter(
-        (w) =>
-          w.length > 2 && !["and", "the", "for", "with", "using", "based", "system"].includes(w),
-      ),
-  );
-
-/** True when two project titles share most of their meaningful words. */
-function similarTitle(a: string, b: string) {
-  const wa = titleWords(a);
-  const wb = titleWords(b);
-  if (!wa.size || !wb.size) return a.trim().toLowerCase() === b.trim().toLowerCase();
-  let common = 0;
-  for (const w of wa) if (wb.has(w)) common += 1;
-  return common / Math.min(wa.size, wb.size) >= 0.6;
-}
-
 export const suggestProjects = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
@@ -142,7 +121,7 @@ export const suggestProjects = createServerFn({ method: "POST" })
         domain: z.string().min(1).max(40),
         difficulty: z.enum(["easy", "intermediate", "hard"]).optional(),
         page: z.number().int().min(1).max(20),
-        exclude: z.array(z.string()).max(60).default([]),
+        exclude: z.array(z.string().max(300)).max(200).default([]),
       })
       .parse(input),
   )
@@ -162,16 +141,27 @@ export const suggestProjects = createServerFn({ method: "POST" })
     const skillsRule = data.skills
       ? " The student listed skills they already have or want to practise: every project must genuinely exercise those skills, and the description should name which of them it uses. Do not propose projects that ignore the listed skills."
       : "";
+    // A student never needs a project they already have.
+    const { data: owned } = await context.supabase
+      .from("projects")
+      .select("name")
+      .eq("user_id", context.userId)
+      .order("created_at", { ascending: false })
+      .limit(40);
+    const shown = [...(owned ?? []).map((project) => project.name), ...data.exclude];
+    const hasTopic = Boolean(data.idea || data.jobDescription);
     const result = await generateJson<{ projects: SuggestedProject[] }>({
       usage: { userId: context.userId, feature: "suggest_projects" },
       name: "project_suggestions",
       instructions: `You are a senior project mentor for students. Propose realistic, portfolio-worthy projects that match the student's idea (if given) and domain. Keep descriptions to 2-3 sentences. ${stackRule}${domainRule}${jobRule}${skillsRule} The difficulty field must be exactly one of: Easy, Intermediate, Hard.
 
+Be original. Most students are offered the same few projects, so never fall back on overused ones such as customer churn, sales or demand forecasting, house prices, stock prices, movie recommendations, sentiment analysis, support-ticket sorting, to-do apps, chat apps or plain online shops unless the student's own idea or job description asks for that subject. Each title names its specific subject. Every idea must still be realistic with data and tools a student can really get.
+
 Also rate each project's MARKET POTENTIAL as a hiring-manager would, judging it against what companies are actually hiring for and paying for right now, and against current professional standards in that field:
 - market_score: integer 0-100. Be discriminating — the four projects must have clearly different scores, and at least one should stand out as the strongest. Reserve 85+ for projects that map directly to in-demand roles and modern practice; give 40-60 to generic or dated ideas.
 - market_reason: ONE short sentence (max 22 words) explaining the score in terms of current demand, hiring signals or industry standards. Be concrete, no hype.
 - market_signals: 2-4 very short tags naming the trend or standard it rides (e.g. "AI copilots", "Cloud-native", "Data governance", "Agile delivery", "PMP-aligned"). No dates, no invented statistics.`,
-      input: `Idea: ${data.idea || "(none given — suggest strong projects for the domain)"}\nDomain: ${data.domain}\n${data.skills ? `Student's skills: ${data.skills}\n` : ""}${data.jobDescription ? `Job description to target:\n"""\n${data.jobDescription}\n"""\n` : ""}Requested difficulty: ${wanted}\nSuggestion page: ${data.page}\nAlready shown (do not repeat): ${data.exclude.join(", ") || "none"}\n\nReturn exactly 6 distinct project ideas, each clearly different in problem and approach from every already-shown idea${data.difficulty ? ` that are all ${data.difficulty} difficulty` : ""}.`,
+      input: `Idea: ${data.idea || "(none given — suggest strong projects for the domain)"}\nDomain: ${data.domain}\n${data.skills ? `Student's skills: ${data.skills}\n` : ""}${data.jobDescription ? `Job description to target:\n"""\n${data.jobDescription}\n"""\n` : ""}Requested difficulty: ${wanted}\n${varietyBrief(hasTopic, 6)}\nAlready shown or built (do not repeat or reword): ${shown.join("; ") || "none"}\n\nReturn exactly 6 distinct project ideas, each clearly different in problem and approach from every already-shown idea${data.difficulty ? ` that are all ${data.difficulty} difficulty` : ""}.`,
 
       schema: obj({
         projects: {
@@ -188,14 +178,8 @@ Also rate each project's MARKET POTENTIAL as a hiring-manager would, judging it 
         },
       }),
     });
-    // The model sometimes repeats earlier ideas; drop near-duplicates before showing 4.
-    const shown = [...data.exclude];
-    const fresh = result.projects.filter((p) => {
-      if (!p?.title || shown.some((t) => similarTitle(t, p.title))) return false;
-      shown.push(p.title);
-      return true;
-    });
-    return fresh.slice(0, 4).map((p) => ({
+    // The model sometimes repeats earlier ideas, so check them here too.
+    return pickFresh(result.projects, shown, 4).map((p) => ({
       ...p,
       market_score: Math.max(0, Math.min(100, Math.round(Number(p.market_score) || 0))),
       market_signals: (p.market_signals ?? []).slice(0, 4),

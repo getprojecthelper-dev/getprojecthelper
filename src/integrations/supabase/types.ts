@@ -645,6 +645,7 @@ export type Database = {
           is_private: boolean
           project_id: string
           published_at: string | null
+          pushed_files: Json | null
           updated_at: string
           user_id: string
         }
@@ -657,6 +658,7 @@ export type Database = {
           is_private: boolean
           project_id: string
           published_at?: string | null
+          pushed_files?: Json | null
           updated_at?: string
           user_id: string
         }
@@ -668,6 +670,7 @@ export type Database = {
           is_private?: boolean
           project_id?: string
           published_at?: string | null
+          pushed_files?: Json | null
           updated_at?: string
           user_id?: string
         }

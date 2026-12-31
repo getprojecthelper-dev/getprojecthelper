@@ -5,6 +5,12 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { generateJson, nullableStr, obj, str, strArray } from "@/lib/ai.server";
 import { getPlaybook, PM_ARTIFACT_PLAN, type PmProfile } from "@/lib/domain-playbooks";
 import { pickFresh, varietyBrief } from "@/lib/idea-variety";
+import {
+  buildRoadmap,
+  ROADMAP_RULES,
+  type PlannedRequirement,
+  type PlannedStep,
+} from "@/lib/roadmap";
 import { syncProjectWorkspace } from "@/lib/project-workspace.server";
 
 export interface SuggestedProject {
@@ -41,13 +47,6 @@ export interface ResearchPaper {
   downloadable: boolean;
   summary: string;
   relevance: string;
-}
-
-export interface SectionPlan {
-  title: string;
-  question: string;
-  objective: string;
-  kind: string;
 }
 
 export interface CodeBlock {
@@ -303,6 +302,11 @@ export const createGuidedProject = createServerFn({ method: "POST" })
           .string()
           .trim()
           .transform((value) => value.slice(0, 600)),
+        jobDescription: z
+          .string()
+          .trim()
+          .default("")
+          .transform((value) => value.slice(0, 6000)),
         domain: z.string().max(40),
         title: z.string().trim().min(2).max(200),
         description: z.string().trim().max(3000),
@@ -349,7 +353,7 @@ export const createGuidedProject = createServerFn({ method: "POST" })
     // sequence (charter → ... → lessons learned), so the plan is fixed and the
     // AI only classifies the project profile.
     let pmProfile: PmProfile | null = null;
-    let plan: { sections: SectionPlan[] };
+    let plan: { requirements: PlannedRequirement[]; sections: PlannedStep[] };
 
     if (isPm) {
       pmProfile = await generateJson<PmProfile>({
@@ -360,18 +364,25 @@ export const createGuidedProject = createServerFn({ method: "POST" })
         input: `Project: ${data.title}\nDescription: ${data.description}\nTools & methods: ${data.techStack.join(", ")}`,
         schema: obj({ industry: str, methodology: str, duration: str }),
       });
-      plan = { sections: PM_ARTIFACT_PLAN as unknown as SectionPlan[] };
+      plan = { requirements: [], sections: PM_ARTIFACT_PLAN };
     } else {
-      plan = await generateJson<{ sections: SectionPlan[] }>({
+      plan = await generateJson<typeof plan>({
         usage: { userId, feature: "plan_sections" },
         name: "implementation_plan",
-        instructions: `You break a student project into simple, sequential steps. TITLES MUST BE VERY SIMPLE, everyday language a beginner instantly understands, 2-5 words. Never use jargon-heavy titles. The number of sections is fully DYNAMIC: use only as many as this specific project genuinely needs (as few as 4, as many as 12). Each section must build on the previous one. The FIRST section must be titled 'Problem Statement' and have kind 'overview' — it is an explanation-only section (problem, solution, approach, objective), never code. AT MOST ONE section may have kind 'structure' (the project folder/file layout) — never plan two structure sections, and never repeat the folder tree in another section. ${playbook.planInstructions} Keep 'question' and 'objective' in plain, short language too.`,
-        input: `Project: ${data.title}\nDescription: ${data.description}\nDomain: ${data.domain}\nTech stack: ${data.techStack.join(", ")}\nDataset: ${data.dataset ? `${data.dataset.name} (${data.dataset.source}, ${data.dataset.format})` : "none"}\nTypical deliverables for this domain: ${playbook.deliverables.join("; ")}\n${playbook.buildsCode ? "" : "This domain produces documents and plans, NOT software. Do not plan any coding sections.\n"}\nReturn the sections in execution order — only as many as this project actually needs.`,
+        instructions: `You break a student project into simple, sequential steps. TITLES MUST BE VERY SIMPLE, everyday language a beginner instantly understands, 2-5 words. Never use jargon-heavy titles. ${ROADMAP_RULES} Each section must build on the previous one. The FIRST section must be titled 'Problem Statement' and have kind 'overview' — it is an explanation-only section (problem, solution, approach, objective), never code. AT MOST ONE section may have kind 'structure' (the project folder/file layout) — never plan two structure sections, and never repeat the folder tree in another section. ${playbook.planInstructions} Keep 'question' and 'objective' in plain, short language too.`,
+        input: `Project: ${data.title}\nStudent's own idea: ${data.idea || "none given"}\nDescription: ${data.description}\nDomain: ${data.domain}\n${data.jobDescription ? `Job description this project must prove skills for:\n"""\n${data.jobDescription}\n"""\n` : ""}Tech stack: ${data.techStack.join(", ")}\nDataset: ${data.dataset ? `${data.dataset.name} (${data.dataset.source}, ${data.dataset.format})` : "none"}\nTypical deliverables for this domain: ${playbook.deliverables.join("; ")}\n${playbook.buildsCode ? "" : "This domain produces documents and plans, NOT software. Do not plan any coding sections.\n"}\nReturn every requirement, then the sections in execution order that together deliver all of them.`,
 
         schema: obj({
+          requirements: { type: "array", items: obj({ title: str, detail: str }) },
           sections: {
             type: "array",
-            items: obj({ title: str, question: str, objective: str, kind: str }),
+            items: obj({
+              title: str,
+              question: str,
+              objective: str,
+              kind: str,
+              covers: { type: "array", items: { type: "integer" } },
+            }),
           },
         }),
       });
@@ -403,32 +414,15 @@ export const createGuidedProject = createServerFn({ method: "POST" })
       );
     if (error || !project) throw new Error("The project could not be created.");
 
-    // Only ONE section may be the project-structure section; any later
-    // structure-ish section is downgraded to a normal step so the folder tree
-    // is never produced twice.
-    let structureUsed = false;
-    const rows = plan.sections.slice(0, isPm ? PM_ARTIFACT_PLAN.length : 12).map((s, index) => {
-      let kind: string;
-      if (index === 0 || s.kind === "overview") {
-        kind = "overview";
-      } else if (s.kind === "structure" && playbook.buildsCode && !structureUsed) {
-        kind = "structure";
-        structureUsed = true;
-      } else {
-        kind = "step";
-      }
-
-      return {
+    const rows = buildRoadmap(plan.sections, plan.requirements, playbook.buildsCode).map(
+      (step, index) => ({
+        ...step,
         user_id: userId,
         project_id: project.id,
         position: index,
-        title: s.title,
-        question: s.question,
-        objective: s.objective,
-        kind,
         status: "pending",
-      };
-    });
+      }),
+    );
 
     const { error: sectionError } = await supabase.from("build_sections").insert(rows);
     if (sectionError) throw new Error("The implementation sections could not be saved.");

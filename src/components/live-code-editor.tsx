@@ -194,23 +194,29 @@ export function LiveCodeEditor({
       setDownloadingProject(false);
     }
   };
+  const saveFile = async (vars: { path: string; content: string; revision: number }) => {
+    const saved = await save({ data: { projectId, ...vars } });
+    qc.setQueryData(workspaceKey(projectId), (old: typeof workspace.data) =>
+      old ? { ...old, entries: old.entries.map((e) => (e.path === saved.path ? saved : e)) } : old,
+    );
+    setDrafts((old) => {
+      if (old[vars.path] !== vars.content) return old;
+      const next = { ...old };
+      delete next[vars.path];
+      return next;
+    });
+  };
+  /** Saves every open edit, so a commit includes all of the student's work. */
+  const saveAll = async () => {
+    for (const entry of entries) {
+      const draft = drafts[entry.path];
+      if (draft === undefined || draft === entry.content) continue;
+      await saveFile({ path: entry.path, content: draft, revision: entry.revision });
+    }
+  };
   const mutation = useMutation({
-    mutationFn: (vars: { path: string; content: string; revision: number }) =>
-      save({ data: { projectId, ...vars } }),
-    onSuccess: (saved, vars) => {
-      qc.setQueryData(workspaceKey(projectId), (old: typeof workspace.data) =>
-        old
-          ? { ...old, entries: old.entries.map((e) => (e.path === saved.path ? saved : e)) }
-          : old,
-      );
-      setDrafts((old) => {
-        if (old[vars.path] !== vars.content) return old;
-        const next = { ...old };
-        delete next[vars.path];
-        return next;
-      });
-      toast.success("File saved.");
-    },
+    mutationFn: saveFile,
+    onSuccess: () => toast.success("File saved."),
     onError: (error) => toast.error(error.message),
   });
   const toggle = (path: string) =>
@@ -280,9 +286,7 @@ export function LiveCodeEditor({
           <GithubPublish
             projectId={projectId}
             hasFiles={entries.some((entry) => entry.type === "file")}
-            unsaved={Object.keys(drafts).some(
-              (path) => drafts[path] !== entries.find((e) => e.path === path)?.content,
-            )}
+            saveAll={saveAll}
           />
         ) : null}
         <span className="text-xs text-muted-foreground">{dirty ? "Unsaved" : "Saved"}</span>

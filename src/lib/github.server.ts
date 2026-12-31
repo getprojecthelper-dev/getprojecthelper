@@ -37,9 +37,15 @@ export interface PublishState {
   choices: string;
 }
 
-export const choicesDigest = ({ name, description, message, excluded }: PublishChoices) =>
+export const choicesDigest = ({
+  name,
+  description,
+  message,
+  excluded,
+  changesOnly,
+}: PublishChoices) =>
   createHash("sha256")
-    .update(JSON.stringify([name, description, message, excluded]))
+    .update(JSON.stringify([name, description, message, excluded, changesOnly]))
     .digest("base64url");
 
 function config() {

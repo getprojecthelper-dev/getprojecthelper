@@ -29,6 +29,8 @@ export const publishChoicesSchema = z.object({
   message: z.string().trim().min(1).max(200),
   /** Files the student left out. */
   excluded: z.array(z.string().max(500)).max(5000),
+  /** Set by the build page: send only what changed since the last push. */
+  changesOnly: z.boolean().default(false),
 });
 export type PublishChoices = z.infer<typeof publishChoicesSchema>;
 
@@ -77,21 +79,30 @@ export function planPublish(
   entries: RepoEntry[],
   project: RepoProject,
   excluded: string[] = [],
+  /** Already on GitHub, so the README still lists them when they are left out. */
+  published: ReadonlySet<string> = new Set(),
 ): PublishPlan {
   const plan: PublishPlan = { files: [], skipped: [], secrets: [], finished: false };
   const leftOut = new Set(excluded);
+  const listed: PublishFile[] = [];
   for (const { path, content, added } of repoEntries(entries)) {
-    if (leftOut.has(path) || isStray(path)) continue;
+    if (isStray(path)) continue;
+    if (leftOut.has(path)) {
+      if (published.has(path)) listed.push({ path, content });
+      continue;
+    }
     if (isPrivate(path)) {
       plan.skipped.push(path);
       continue;
     }
     if (!added && !isUnbuilt({ path, content })) plan.finished = true;
-    plan.files.push({ path, content });
+    const file = { path, content };
+    plan.files.push(file);
+    listed.push(file);
   }
-  // Written last, because it lists the files that are really going up.
+  // Written last, because it lists the files that will be on GitHub.
   const readme = plan.files.find((file) => file.path === README);
-  if (readme) readme.content = buildReadme(readme.content, plan.files, project);
+  if (readme) readme.content = buildReadme(readme.content, listed, project);
   plan.secrets = plan.files.filter((file) => hasSecret(file.content)).map((file) => file.path);
   return plan;
 }

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { github, sync, upsert, update } = vi.hoisted(() => ({
+const { github, sync, upsert, update, patch } = vi.hoisted(() => ({
   github: {
     authorizeUrl: vi.fn(),
     choicesDigest: vi.fn(),
@@ -16,6 +16,7 @@ const { github, sync, upsert, update } = vi.hoisted(() => ({
   sync: vi.fn(),
   upsert: vi.fn(),
   update: vi.fn(),
+  patch: vi.fn(),
 }));
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => ({
@@ -26,11 +27,20 @@ vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth:
 vi.mock("@/lib/github.server", () => github);
 vi.mock("@/lib/project-workspace.server", () => ({ syncProjectWorkspace: sync }));
 vi.mock("@/integrations/supabase/client.server", () => ({
-  supabaseAdmin: { from: () => ({ upsert, update: () => ({ eq: update }) }) },
+  supabaseAdmin: {
+    from: () => ({
+      upsert,
+      update: (values: unknown) => {
+        patch(values);
+        return { eq: update };
+      },
+    }),
+  },
 }));
 
 import {
   finishGithubPublish,
+  getGithubChanges,
   getGithubPublish,
   getGithubReadme,
   startGithubPublish,
@@ -165,6 +175,58 @@ describe("publishing to GitHub", () => {
     await finish(chosen);
     const pushed = github.commitFiles.mock.calls[0]![2] as { path: string }[];
     expect(pushed.map((file) => file.path)).toEqual([".gitignore", "a.py", "README.md"]);
+  });
+
+  it("commits only the changed files from the build page, and shows what is left", async () => {
+    const entries = (b: string) => ({
+      data: [
+        { path: "a.py", type: "file", content: "print(1)" },
+        { path: "b.py", type: "file", content: b },
+        { path: "c.py", type: "file", content: "" },
+      ],
+    });
+    const list = getGithubChanges as unknown as Handler<{
+      changes: { path: string; change: string }[];
+      unbuilt: number;
+      excluded: string[];
+    }>;
+    const changes = async () => (await list({ data: { projectId: "p1" }, context })).changes;
+    const commit = async (excluded: string[]) => {
+      const chosen = { ...choices, excluded, changesOnly: true };
+      github.readState.mockReturnValue({
+        userId: "u1",
+        projectId: "p1",
+        isPrivate: false,
+        choices: JSON.stringify(chosen),
+      });
+      await finish(chosen);
+      const { pushed_files } = patch.mock.calls.at(-1)![0] as { pushed_files: object };
+      rows["project_github_repos"] = {
+        data: { ...saved, published_at: "2026-12-30T00:00:00Z", pushed_files },
+      };
+      const sent = (github.commitFiles.mock.calls.at(-1)?.[2] ?? []) as { path: string }[];
+      return sent.map((file) => file.path);
+    };
+    github.findRepo.mockResolvedValue(repo);
+
+    rows["project_workspace_entries"] = entries("one");
+    const first = await list({ data: { projectId: "p1" }, context });
+    expect(first).toMatchObject({ unbuilt: 1, excluded: ["c.py"] });
+    expect(first.changes.every((file) => file.change === "new")).toBe(true);
+    expect(await commit(first.excluded)).toEqual([".gitignore", "a.py", "b.py", "README.md"]);
+    expect(await changes()).toEqual([]);
+
+    rows["project_workspace_entries"] = entries("two");
+    expect(await changes()).toEqual([{ path: "b.py", change: "changed" }]);
+    expect(await commit(["c.py"])).toEqual(["b.py"]);
+    expect(await changes()).toEqual([]);
+
+    // A changed file that is left out stays on the list.
+    rows["project_workspace_entries"] = entries("three");
+    github.commitFiles.mockClear();
+    await commit(["b.py", "c.py"]);
+    expect(github.commitFiles).not.toHaveBeenCalled();
+    expect(await changes()).toEqual([{ path: "b.py", change: "changed" }]);
   });
 
   it("previews the same README that is pushed", async () => {

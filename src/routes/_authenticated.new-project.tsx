@@ -384,7 +384,7 @@ function NewProject() {
       const { projectId } = await create({
         data: {
           idea: mode === "job" ? jobDescription.slice(0, 600) : idea,
-
+          jobDescription: mode === "job" ? jobDescription.trim().slice(0, 6000) : "",
           domain,
           title: chosen.title,
           description: chosen.description,

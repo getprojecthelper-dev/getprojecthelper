@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import { GithubProjectPicker } from "@/components/github-project-picker";
 import { clearDraft, readDraft } from "@/lib/github-draft";
+import { returnToProject } from "@/lib/github-window";
 import { Button } from "@/components/ui/button";
 import { finishGithubPublish, type GithubPublishResult } from "@/lib/github.functions";
 
@@ -41,10 +42,52 @@ const attempts = new Map<string, Promise<GithubPublishResult>>();
 /** Opened from Project tools it asks which project; GitHub sends students back here to finish. */
 function GithubPage() {
   const { gh_code, gh_state, gh_denied, project } = Route.useSearch();
-  return gh_code || gh_state || gh_denied ? (
-    <GithubPublishPage />
-  ) : (
-    <GithubProjectPicker initialId={project} />
+  // Without choices in this tab, the sign-in was started by the pop-up on the build page.
+  const [forProject] = useState(() => Boolean(gh_state) && !readDraft());
+  if (!gh_code && !gh_state && !gh_denied) return <GithubProjectPicker initialId={project} />;
+  return forProject ? <GithubWindowPage /> : <GithubPublishPage />;
+}
+
+const returns = new Map<string, Promise<boolean>>();
+
+/** The small sign-in window: hands the result to the build page, then closes. */
+function GithubWindowPage() {
+  const { gh_code: code, gh_state: state = "" } = Route.useSearch();
+  const [received, setReceived] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let handover = returns.get(state);
+    if (!handover) {
+      handover = returnToProject({ state, code });
+      returns.set(state, handover);
+    }
+    let active = true;
+    void handover.then((done) => {
+      if (active) setReceived(done);
+      if (done) window.close();
+    });
+    return () => {
+      active = false;
+    };
+  }, [code, state]);
+
+  if (received === false) return <GithubPublishPage />;
+  return (
+    <main className="workspace-home-surface flex min-h-[calc(100dvh-6rem)] items-center justify-center px-4 py-12 text-center">
+      <div className="panel w-full max-w-md p-8" role="status">
+        {received ? (
+          <CheckCircle2 className="mx-auto h-10 w-10 text-success" />
+        ) : (
+          <Loader2 className="mx-auto h-10 w-10 animate-spin text-primary" />
+        )}
+        <h1 className="mt-4 font-display text-2xl">
+          {received ? "Back to your project" : "Returning to your project"}
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {received ? "You can close this window." : "This window closes by itself."}
+        </p>
+      </div>
+    </main>
   );
 }
 

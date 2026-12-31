@@ -98,6 +98,13 @@ describe("what goes to GitHub", () => {
     expect(readme).not.toContain("b.py");
   });
 
+  it("still lists files in the README that are on GitHub but left out this time", () => {
+    const entries = [file("a.py"), file("b.py")];
+    const plan = planPublish(entries, project, ["b.py"], new Set(["b.py"]));
+    expect(own(plan)).toEqual(["a.py"]);
+    expect(plan.files.find((f) => f.path === "README.md")?.content).toContain("── b.py");
+  });
+
   it("checks the finished README for keys", () => {
     const leaky = { name: "Demo", description: `AKIA${"A".repeat(16)}` };
     expect(planPublish([file("a.py")], leaky).secrets).toEqual(["README.md"]);

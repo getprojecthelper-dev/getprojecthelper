@@ -8,6 +8,10 @@ but **Push to GitHub** stays off, and the GitHub button in the code editor stays
 Done: Lovable added it on 28 December 2026 (`0030_apply_project_github_repos.sql`). The table
 remembers which repository each project was published to. It holds no GitHub access.
 
+Still to add: `0031_github_pushed_files.sql`, one column that remembers a fingerprint of each pushed
+file. Until then pushing works, but the changed files are worked out from their save dates, and the
+README is always listed.
+
 ## 2. Register the site with GitHub
 
 In GitHub, open Settings, Developer settings, OAuth Apps, New OAuth App:
@@ -38,6 +42,9 @@ file in the code editor, save it and push again. The second time should add a co
 ## How it behaves
 
 - Students sign in on GitHub for each publish. The access is used once and then cancelled.
+- On the build page, the GitHub button saves open edits and opens a pop-up with only the files that
+  changed since the last push. Sign-in happens in a small window, which closes by itself. If the
+  browser blocks that window, the sign-in uses the whole page instead.
 - A public repository asks for access to public repositories only. A private one needs GitHub's
   wider access, because GitHub offers nothing smaller for this kind of app.
 - `.env` files, private key files and GitHub workflow files are left out.

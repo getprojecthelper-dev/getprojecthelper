@@ -13,12 +13,9 @@ export const Route = createFileRoute("/api/public/github-callback")({
         const to = new URLSearchParams();
         const code = from.get("code");
         const state = from.get("state");
-        if (code && state) {
-          to.set("gh_code", code.slice(0, 200));
-          to.set("gh_state", state.slice(0, 2000));
-        } else {
-          to.set("gh_denied", "1");
-        }
+        if (state) to.set("gh_state", state.slice(0, 2000));
+        if (code && state) to.set("gh_code", code.slice(0, 200));
+        else to.set("gh_denied", "1");
         return new Response(null, {
           status: 302,
           headers: {

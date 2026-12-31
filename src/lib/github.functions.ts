@@ -10,6 +10,12 @@ import {
   publishChoicesSchema,
   type PublishListing,
 } from "@/lib/github-publish";
+import {
+  changedFiles,
+  fingerprints,
+  type FileChange,
+  type LastPush,
+} from "@/lib/github-changes.server";
 import type { ProjectDetails } from "@/lib/readme-details";
 import { README, type RepoProject } from "@/lib/repo-files";
 import {
@@ -35,6 +41,19 @@ export interface GithubProjectFiles {
   name: string;
   description: string;
   files: PublishListing[];
+}
+
+export interface GithubProjectChanges {
+  /** The project's own name and description, for a first push. */
+  name: string;
+  description: string;
+  changes: FileChange[];
+  /** Files with a key or password in them, which can't be pushed. */
+  secrets: string[];
+  /** How many files still have no code. */
+  unbuilt: number;
+  /** Left out for the two reasons above. */
+  excluded: string[];
 }
 
 export interface GithubPublishResult {
@@ -114,6 +133,22 @@ async function savedRepo(supabase: Db, projectId: string) {
     .maybeSingle();
 }
 
+/** What GitHub got last time, or null before the first finished push. */
+async function lastPush(supabase: Db, projectId: string): Promise<LastPush | null> {
+  const { data } = await savedRepo(supabase, projectId);
+  if (!data?.published_at) return null;
+  // Asked for separately: publishing must keep working until this column is added.
+  const { data: pushed } = await supabase
+    .from("project_github_repos")
+    .select("pushed_files")
+    .eq("project_id", projectId)
+    .maybeSingle();
+  return {
+    publishedAt: data.published_at,
+    files: (pushed?.pushed_files as Record<string, string> | null | undefined) ?? null,
+  };
+}
+
 async function projectEntries(supabase: Db, projectId: string) {
   try {
     await syncProjectWorkspace(supabase, projectId);
@@ -122,7 +157,7 @@ async function projectEntries(supabase: Db, projectId: string) {
   }
   const { data, error } = await supabase
     .from("project_workspace_entries")
-    .select("path,type,content")
+    .select("path,type,content,updated_at")
     .eq("project_id", projectId)
     .order("path");
   if (error) throw new Error("Couldn't read your project files. Please try again.");
@@ -130,14 +165,23 @@ async function projectEntries(supabase: Db, projectId: string) {
 }
 
 /** The files a push would send with these choices, README included. */
-async function draftPlan(supabase: Db, projectId: string, userId: string, excluded: string[]) {
+async function draftPlan(
+  supabase: Db,
+  projectId: string,
+  userId: string,
+  choose: string[] | ((files: PublishListing[], last: LastPush | null) => string[]),
+) {
   const project = await ownedProject(supabase, projectId, userId);
-  const [entries, details] = await Promise.all([
+  const [entries, details, last] = await Promise.all([
     projectEntries(supabase, projectId),
     projectDetails(supabase, projectId, project),
+    lastPush(supabase, projectId),
   ]);
+  const excluded = typeof choose === "function" ? choose(listPublishFiles(entries), last) : choose;
   const about: RepoProject = { name: project.name, description: project.description, details };
-  return planPublish(entries, about, excluded);
+  const plan = planPublish(entries, about, excluded, new Set(Object.keys(last?.files ?? {})));
+  const savedAt = new Map(entries.map((entry) => [entry.path, entry.updated_at]));
+  return { ...plan, project, last, excluded, changes: changedFiles(plan.files, last, savedAt) };
 }
 
 async function publishPlan(supabase: Db, projectId: string, userId: string, excluded: string[]) {
@@ -206,6 +250,37 @@ export const getGithubReadme = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     const { files } = await draftPlan(supabase, data.projectId, userId, data.excluded);
     return { content: files.find((file) => file.path === README)?.content ?? "" };
+  });
+
+/** The files that differ from the last push, for the pop-up on the build page. */
+export const getGithubChanges = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ projectId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }): Promise<GithubProjectChanges> => {
+    const { supabase, userId } = context;
+    let secrets: string[] = [];
+    let unbuilt: string[] = [];
+    const { project, changes, excluded } = await draftPlan(
+      supabase,
+      data.projectId,
+      userId,
+      (files, last) => {
+        const having = (status: PublishListing["status"]) =>
+          files.filter((file) => file.status === status).map((file) => file.path);
+        secrets = having("secret");
+        // A file that was pushed and is blank now is a change, not an unbuilt file.
+        unbuilt = having("empty").filter((path) => last?.files?.[path] === undefined);
+        return [...secrets, ...unbuilt];
+      },
+    );
+    return {
+      name: project.name,
+      description: project.description ?? "",
+      changes,
+      secrets,
+      unbuilt: unbuilt.length,
+      excluded,
+    };
   });
 
 /** Checks the files first, so problems show up before the student leaves for GitHub. */
@@ -279,11 +354,27 @@ export const finishGithubPublish = createServerFn({ method: "POST" })
       const { error: linkError } = await supabaseAdmin.from("project_github_repos").upsert(record);
       if (linkError) console.error("[github] couldn't save the repository link", linkError.code);
 
-      const { changed } = await commitFiles(token, repo, plan.files, choices.message);
+      // A new repository needs every file, and so does the GitHub page, which lists them all.
+      const edited = new Set(plan.changes.map((file) => file.path));
+      const files =
+        choices.changesOnly && !isNew
+          ? plan.files.filter((file) => edited.has(file.path))
+          : plan.files;
+      const { changed } = files.length
+        ? await commitFiles(token, repo, files, choices.message)
+        : { changed: false };
       await supabaseAdmin
         .from("project_github_repos")
         .update({ published_at: new Date().toISOString() })
         .eq("project_id", projectId);
+      // Files left out this time keep their old fingerprint, so they still show as changed.
+      const { error: recordError } = await supabaseAdmin
+        .from("project_github_repos")
+        .update({
+          pushed_files: { ...(isNew ? {} : plan.last?.files), ...fingerprints(plan.files) },
+        })
+        .eq("project_id", projectId);
+      if (recordError) console.error("[github] couldn't save what was pushed", recordError.code);
       return {
         projectId,
         name: repo.full_name,

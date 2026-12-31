@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Fix repeated suggestions in homepage search and project setup; 11 regression tests pass and repeated live homepage searches return different projects.
+
 - [x] Restore a homepage idea pick after email or Google sign-in and carry it into project setup; verified email-session and homepage-return paths in the browser.
 - [x] Let a data project continue without a dataset when the live catalogue search returns no options; verified finalisation with no dataset using a mocked empty catalogue response.
 

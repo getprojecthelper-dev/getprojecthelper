@@ -21,9 +21,11 @@ export function HeaderIdeaSearch({ signedIn }: { signedIn: boolean }) {
   const [notice, setNotice] = useState("");
   const [active, setActive] = useState(-1);
   const requestId = useRef(0);
+  const shown = useRef<string[]>([]);
 
   useEffect(() => {
     const q = query.trim();
+    const id = ++requestId.current;
     setActive(-1);
     if (q.length < 3) {
       setIdeas([]);
@@ -32,11 +34,11 @@ export function HeaderIdeaSearch({ signedIn }: { signedIn: boolean }) {
       return;
     }
     setLoading(true);
-    const id = ++requestId.current;
     const timer = window.setTimeout(async () => {
       try {
-        const result = await suggest({ data: { query: q } });
+        const result = await suggest({ data: { query: q, exclude: shown.current } });
         if (id !== requestId.current) return;
+        shown.current = [...new Set([...shown.current, ...result.ideas.map((idea) => idea.title)])].slice(-200);
         setIdeas(result.ideas);
         setNotice(
           result.limited
@@ -54,7 +56,10 @@ export function HeaderIdeaSearch({ signedIn }: { signedIn: boolean }) {
         if (id === requestId.current) setLoading(false);
       }
     }, DEBOUNCE_MS);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      ++requestId.current;
+    };
   }, [query, suggest]);
 
   useEffect(() => {

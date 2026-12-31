@@ -23,13 +23,18 @@ describe("project idea variety", () => {
     expect(fresh).toEqual(ideas("Bus Delay Map", "Flood Alert Planner"));
   });
 
-  it("fills a narrow topic with close ideas, but never repeats one", () => {
+  it("does not fill a narrow topic with renamed versions of earlier ideas", () => {
     const fresh = pickFresh(
       ideas("Churn Risk Explorer", "Churn Risk Letters"),
       ["churn risk explorer"],
       4,
     );
-    expect(fresh).toEqual(ideas("Churn Risk Letters"));
+    expect(fresh).toEqual([]);
+  });
+
+  it("filters punctuation changes and duplicates within a new batch", () => {
+    expect(pickFresh(ideas("Bus-delay map!", "Flood Alert Planner", "Flood Alert Planner"), ["Bus Delay Map"], 4))
+      .toEqual(ideas("Flood Alert Planner"));
   });
 
   it("changes the brief each time and only sets the scene when no topic was given", () => {

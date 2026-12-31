@@ -44,12 +44,11 @@ beforeEach(() => {
 });
 
 describe("suggesting projects", () => {
-  it("puts new ideas before anything like the student's projects and earlier ideas", async () => {
+  it("excludes ideas like the student's projects and earlier suggestions", async () => {
     const found = await suggest({ exclude: ["Customer Churn Risk Explorer"] });
     expect(found.map((idea) => idea.title)).toEqual([
       "Bus Delay Map",
       "Flood Alert Planner",
-      "Retail Sales Forecasting Dashboard",
     ]);
     expect(prompt(0)).toContain("Retail Demand Forecasting Dashboard");
     expect(prompt(0)).toContain("Customer Churn Risk Explorer");

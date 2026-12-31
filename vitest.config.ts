@@ -31,6 +31,7 @@ export default defineConfig({
       "src/lib/repo-files.test.ts",
       "src/lib/idea-variety.test.ts",
       "src/lib/suggest-projects.test.ts",
+      "src/lib/idea-search.functions.test.ts",
       "src/lib/readme-details.test.ts",
     ],
   },

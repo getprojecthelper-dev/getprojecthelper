@@ -99,22 +99,15 @@ export function similarTitle(a: string, b: string): boolean {
   return common / Math.min(first.size, second.size) >= 0.6;
 }
 
-/**
- * New ideas first. A narrow topic can run out of clearly different titles, so close
- * ones may fill the gaps, but an idea that was already shown never comes back.
- */
+/** Return fewer ideas rather than filling gaps with previously shown projects. */
 export function pickFresh<T extends { title: string }>(ideas: T[], shown: string[], count: number) {
   const seen = new Set(shown.map(plain));
   const batch: T[] = [];
-  const close: T[] = [];
   for (const idea of ideas) {
     if (!idea?.title || seen.has(plain(idea.title))) continue;
+    if (shown.some((title) => similarTitle(title, idea.title))) continue;
     if (batch.some((other) => similarTitle(other.title, idea.title))) continue;
-    (shown.some((title) => similarTitle(title, idea.title)) ? close : batch).push(idea);
-  }
-  for (const idea of close) {
-    if (batch.length >= count) break;
-    if (!batch.some((other) => similarTitle(other.title, idea.title))) batch.push(idea);
+    batch.push(idea);
   }
   return batch.slice(0, count);
 }

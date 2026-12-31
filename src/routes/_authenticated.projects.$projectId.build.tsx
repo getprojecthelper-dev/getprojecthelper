@@ -45,6 +45,7 @@ import {
   workspaceKey,
 } from "@/lib/project-workspace";
 import { NotebookCell as NotebookCellView } from "@/components/notebook-cell";
+import { readExplanation } from "@/lib/explanations";
 import { DocSheet } from "@/components/doc-sheet";
 import { Button } from "@/components/ui/button";
 import {
@@ -74,6 +75,7 @@ import {
   notebookCellIndex,
   notebookName,
   notebookPath,
+  savedCells,
   type NotebookCell,
 } from "@/lib/notebook";
 import { useProjectId } from "@/lib/use-workspace";
@@ -815,148 +817,112 @@ function OverviewBriefCard({
   );
 }
 
+/** Shows **bold** and `code`, and bolds the name in "name — reason". */
 function EmphasizedText({ text }: { text: string }) {
-  const markdownSegments = text.split(/(\*\*[^*]+\*\*)/g);
-  if (markdownSegments.some((segment) => segment.startsWith("**") && segment.endsWith("**"))) {
-    return (
-      <span>
-        {markdownSegments.map((segment, index) =>
-          segment.startsWith("**") && segment.endsWith("**") ? (
-            <strong key={index} className="font-semibold text-foreground">
-              {segment.slice(2, -2)}
-            </strong>
-          ) : (
-            segment
-          ),
-        )}
-      </span>
-    );
-  }
-
-  const lead = (
-    text.match(/^(.{1,48}?)(?=\s+—)/)?.[1] ??
-    text.match(
-      /^(.{1,48}?)(?=\s+(?:need|needs|can|will|does|do|is|are|has|have|should|must)\b)/i,
-    )?.[1] ??
-    text.match(
-      /^((?:use|compare|show|create|download|open|add|run|check|build|set up|find|review|load|clean|train|test)(?:\s+\S+){0,7}?)(?=\s+(?:to|with|for|from|in|and)\b)/i,
-    )?.[1] ??
-    text.match(/^(\S+(?:\s+\S+){0,2})/)?.[1]
-  )?.trim();
-  if (!lead) return <span>{text}</span>;
-
+  const named = text.includes("**") ? undefined : text.match(/^([^`]{1,48}?)(?=\s+—)/)?.[1];
+  const segments = (named ? text.slice(named.length) : text).split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
   return (
     <span>
-      <strong className="font-semibold text-foreground">{lead}</strong>
-      {text.slice(lead.length)}
+      {named ? <strong className="font-semibold text-foreground">{named}</strong> : null}
+      {segments.map((segment, index) =>
+        /^\*\*[^*]+\*\*$/.test(segment) ? (
+          <strong key={index} className="font-semibold text-foreground">
+            {segment.slice(2, -2)}
+          </strong>
+        ) : /^`[^`]+`$/.test(segment) ? (
+          <code
+            key={index}
+            className="rounded bg-muted px-1.5 py-0.5 font-mono text-[0.85em] text-foreground"
+          >
+            {segment.slice(1, -1)}
+          </code>
+        ) : (
+          segment
+        ),
+      )}
     </span>
   );
 }
 
-/**
- * Notion-style explanation page shown under the code.
- *
- * One calm reading surface instead of three competing cards: a short
- * "what this does", the reasoning, and a small table of the choices made.
- */
+/** The few things worth reading about a part. Everything else waits behind "More detail". */
 function BlockExplanation({ block, hasCode }: { block: Block; hasCode: boolean }) {
-  const what = block.explanation ?? [];
-  const why = block.why ?? [];
-  const params = (block.parameters ?? []).filter((p) => p?.name || p?.value || p?.why);
-  const example = block.example?.trim();
-  const analogy = block.analogy?.trim();
-  if (what.length === 0 && why.length === 0 && params.length === 0 && !example && !analogy)
-    return null;
+  const { what, why, example, more, choices } = readExplanation(block);
+  if (!what.length && !why && !example && !more.length && !choices.length) return null;
+  const list = (lines: string[]) => (
+    <ul className="list-disc space-y-1.5 pl-5 marker:text-muted-foreground">
+      {lines.map((line, index) => (
+        <li key={index}>
+          <EmphasizedText text={line} />
+        </li>
+      ))}
+    </ul>
+  );
 
   return (
-    <div className="rounded-xl border border-border bg-card px-5 py-5 sm:px-7 sm:py-6">
-      <article className="mx-auto max-w-[46rem] space-y-5 text-[15px] leading-7 text-foreground">
-        {what.length ? (
-          <section className="space-y-2">
-            <h4 className="font-display text-base font-semibold tracking-tight">
-              {hasCode ? "What this code does" : "What this covers"}
-            </h4>
-            <ul className="list-disc space-y-1.5 pl-5 text-foreground/90 marker:text-muted-foreground">
-              {what.map((line, li) => (
-                <li key={`w-${li}-${line.slice(0, 10)}`}>
-                  <EmphasizedText text={line} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
-
-        {why.length ? (
-          <section className="space-y-2">
-            <h4 className="font-display text-base font-semibold tracking-tight">
-              Why we do it this way
-            </h4>
-            <ul className="list-disc space-y-1.5 pl-5 text-foreground/90 marker:text-muted-foreground">
-              {why.map((line, li) => (
-                <li key={`y-${li}-${line.slice(0, 10)}`}>
-                  <EmphasizedText text={line} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
-
-        {example || analogy ? (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {example ? (
-              <section className="rounded-lg border border-border bg-muted/25 p-4">
-                <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Quick example
-                </h4>
-                <p className="mt-1.5 text-sm leading-6 text-foreground/90">
-                  <EmphasizedText text={example} />
-                </p>
-              </section>
-            ) : null}
-            {analogy ? (
-              <section className="rounded-lg border border-primary/25 bg-primary/5 p-4">
-                <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Think of it like
-                </h4>
-                <p className="mt-1.5 text-sm leading-6 text-foreground/90">
-                  <EmphasizedText text={analogy} />
-                </p>
-              </section>
+    <div className="max-w-[46rem] space-y-3 px-1 text-[15px] leading-7 text-foreground">
+      <h4 className="font-display text-base font-semibold tracking-tight">
+        {hasCode ? "What this code does" : "What this covers"}
+      </h4>
+      {what.length ? list(what) : null}
+      {why ? (
+        <p>
+          <strong className="font-semibold">Why: </strong>
+          <EmphasizedText text={why} />
+        </p>
+      ) : null}
+      {example ? (
+        <p>
+          <strong className="font-semibold">Example: </strong>
+          <EmphasizedText text={example} />
+        </p>
+      ) : null}
+      {more.length || choices.length ? (
+        <details>
+          <summary className="w-fit cursor-pointer text-sm font-medium text-primary">
+            More detail
+          </summary>
+          <div className="mt-3 space-y-3 text-sm leading-6">
+            {more.length ? list(more) : null}
+            {choices.length ? (
+              <dl className="space-y-2">
+                {choices.map((choice, index) => (
+                  <div key={index}>
+                    <dt className="font-medium">
+                      {choice.name}
+                      {choice.value ? (
+                        <code className="ml-2 rounded bg-muted px-1.5 py-0.5 font-mono text-xs">
+                          {choice.value}
+                        </code>
+                      ) : null}
+                    </dt>
+                    <dd className="text-muted-foreground">
+                      <EmphasizedText text={choice.why ?? ""} />
+                    </dd>
+                  </div>
+                ))}
+              </dl>
             ) : null}
           </div>
-        ) : null}
+        </details>
+      ) : null}
+    </div>
+  );
+}
 
-        {params.length ? (
-          <section className="space-y-2">
-            <h4 className="font-display text-base font-semibold tracking-tight">
-              The choices made
-            </h4>
-            <div className="overflow-hidden rounded-lg border border-border">
-              <table className="w-full border-collapse text-sm">
-                <tbody>
-                  {params.map((p, pi) => (
-                    <tr key={`p-${pi}-${p.name ?? ""}`} className="odd:bg-muted/25">
-                      <td className="w-40 border-b border-border/60 px-3 py-2 align-top font-medium">
-                        {p.name}
-                      </td>
-                      <td className="w-32 border-b border-border/60 px-3 py-2 align-top">
-                        {p.value ? (
-                          <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">
-                            {p.value}
-                          </code>
-                        ) : null}
-                      </td>
-                      <td className="border-b border-border/60 px-3 py-2 align-top text-muted-foreground">
-                        {p.why}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        ) : null}
-      </article>
+/** A notebook part, as the cells the student will see in Jupyter. */
+function NotebookCells({ block, index }: { block: Block; index: number }) {
+  const first = notebookCellIndex(block.file) ?? index;
+  const saved = savedCells(block.code);
+  return (
+    <div className="space-y-3">
+      {(saved ?? [block.code]).map((code, cell) => (
+        <NotebookCellView
+          key={cell}
+          code={code}
+          notebook={notebookName(block.file ?? "")}
+          index={saved ? cell + 1 : first}
+        />
+      ))}
     </div>
   );
 }
@@ -1351,7 +1317,7 @@ function SectionCard({
           .reduce((map, b) => {
             const path = notebookPath(b.file ?? "");
             const list = map.get(path) ?? [];
-            list.push({ title: b.title, code: b.code });
+            for (const code of savedCells(b.code) ?? [b.code]) list.push({ title: b.title, code });
             map.set(path, list);
             return map;
           }, new Map<string, NotebookCell[]>())
@@ -1616,11 +1582,7 @@ function SectionCard({
                             </div>
                             {hasCode ? (
                               isNotebookFile(block.file) ? (
-                                <NotebookCellView
-                                  code={block.code}
-                                  notebook={notebookName(block.file ?? "")}
-                                  index={notebookCellIndex(block.file) ?? i + 1}
-                                />
+                                <NotebookCells block={block} index={i + 1} />
                               ) : isTerminalBlock(block) ? (
                                 <CodeBlock code={block.code} language="bash" filename="terminal" />
                               ) : (
@@ -1643,11 +1605,13 @@ function SectionCard({
                         <section>
                           <h4>What you finished</h4>
                           <ul>
-                            {previewSection.walkthrough.completed.map((item, itemIndex) => (
-                              <li key={`complete-${itemIndex}`}>
-                                <EmphasizedText text={item} />
-                              </li>
-                            ))}
+                            {previewSection.walkthrough.completed
+                              .slice(0, 3)
+                              .map((item, itemIndex) => (
+                                <li key={`complete-${itemIndex}`}>
+                                  <EmphasizedText text={item} />
+                                </li>
+                              ))}
                           </ul>
                         </section>
                       ) : null}
@@ -1655,11 +1619,13 @@ function SectionCard({
                         <section>
                           <h4>What’s next</h4>
                           <ul>
-                            {previewSection.walkthrough.whats_next.map((item, itemIndex) => (
-                              <li key={`up-next-${itemIndex}`}>
-                                <EmphasizedText text={item} />
-                              </li>
-                            ))}
+                            {previewSection.walkthrough.whats_next
+                              .slice(0, 2)
+                              .map((item, itemIndex) => (
+                                <li key={`up-next-${itemIndex}`}>
+                                  <EmphasizedText text={item} />
+                                </li>
+                              ))}
                           </ul>
                         </section>
                       ) : null}
@@ -1810,11 +1776,7 @@ function SectionCard({
                       {hasCode ? (
                         playbook.buildsCode ? (
                           isNotebookFile(blockFile) ? (
-                            <NotebookCellView
-                              code={block.code}
-                              notebook={notebookName(blockFile ?? "")}
-                              index={notebookCellIndex(blockFile) ?? i + 1}
-                            />
+                            <NotebookCells block={block} index={i + 1} />
                           ) : onOpenFile && blockFile && !isTerminalBlock(block) ? (
                             <Button
                               variant="outline"
@@ -1867,7 +1829,7 @@ function SectionCard({
                       What you finished
                     </p>
                     <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-6 text-muted-foreground">
-                      {section.walkthrough.completed.map((line, i) => (
+                      {section.walkthrough.completed.slice(0, 3).map((line, i) => (
                         <li key={`done-${i}-${line.slice(0, 10)}`}>
                           <EmphasizedText text={line} />
                         </li>
@@ -1883,7 +1845,7 @@ function SectionCard({
                       What&apos;s next
                     </p>
                     <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-6 text-muted-foreground">
-                      {section.walkthrough.whats_next.map((line, i) => (
+                      {section.walkthrough.whats_next.slice(0, 2).map((line, i) => (
                         <li key={`next-${i}-${line.slice(0, 10)}`}>
                           <EmphasizedText text={line} />
                         </li>

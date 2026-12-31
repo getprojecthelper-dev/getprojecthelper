@@ -1,4 +1,4 @@
-import { buildNotebook, notebookCellIndex, notebookPath } from "@/lib/notebook";
+import { buildNotebook, notebookCellIndex, notebookPath, savedCells } from "@/lib/notebook";
 
 export const PROJECT_DOWNLOAD_FOLDER = "GetprojectHelper";
 export const workspaceKey = (projectId: string) => ["project-workspace", projectId] as const;
@@ -177,7 +177,11 @@ export function collectWorkspace(sections: WorkspaceSection[]): WorkspaceEntry[]
       if (!block.file || !block.code?.trim() || isTerminalBlock(block)) continue;
       const path = normalize(block.file);
       if (complete.has(path)) continue;
-      if (path.endsWith(".ipynb")) {
+      if (path.endsWith(".ipynb") && savedCells(block.code)) {
+        // Already a whole notebook; as a cell it would be a notebook inside a notebook.
+        put(path, "file", block.code);
+        complete.add(path);
+      } else if (path.endsWith(".ipynb")) {
         const cells = notebooks.get(path) ?? new Map();
         cells.set(notebookCellIndex(block.file) ?? cells.size + 1, {
           title: block.title ?? "",

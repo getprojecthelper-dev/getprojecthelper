@@ -34,6 +34,23 @@ export function notebookName(file: string): string {
   return path.split("/").pop() ?? path;
 }
 
+/** The code cells inside notebook JSON, or null when the text is ordinary code. */
+export function savedCells(code: string): string[] | null {
+  if (!code.trimStart().startsWith("{")) return null;
+  try {
+    const { cells } = JSON.parse(code) as {
+      cells?: { cell_type?: string; source?: string | string[] }[];
+    };
+    if (!Array.isArray(cells)) return null;
+    return cells
+      .filter((cell) => cell.cell_type === "code")
+      .map(({ source }) => (Array.isArray(source) ? source.join("") : (source ?? "")))
+      .filter((source) => source.trim());
+  } catch {
+    return null;
+  }
+}
+
 function toLines(text: string): string[] {
   const lines = text.replace(/\r/g, "").replace(/\n$/, "").split("\n");
   return lines.map((line, i) => (i === lines.length - 1 ? line : `${line}\n`));

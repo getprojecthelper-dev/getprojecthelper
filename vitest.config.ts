@@ -31,6 +31,7 @@ export default defineConfig({
       "src/lib/github-changes.test.ts",
       "src/lib/github-window.test.ts",
       "src/lib/roadmap.test.ts",
+      "src/lib/explanations.test.ts",
       "src/lib/repo-files.test.ts",
       "src/lib/idea-variety.test.ts",
       "src/lib/suggest-projects.test.ts",

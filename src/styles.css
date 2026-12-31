@@ -5143,6 +5143,9 @@
   --muted: #f5f5f7;
   --muted-foreground: #6e6e73;
   --border: #e5e5ea;
+  --info: #1d5fbf;
+  --success: #1a7436;
+  --warning: #8a5a00;
   --primary: #6e5ae6;
   --primary-foreground: #ffffff;
   --ring: #6e5ae6;
@@ -5868,6 +5871,9 @@ body:has(.workspace-canvas--build) {
   --muted: #f1f1ef;
   --muted-foreground: #666666;
   --border: #e5e5e2;
+  --info: #1d5fbf;
+  --success: #1a7436;
+  --warning: #8a5a00;
   --primary: #5146c7;
   --primary-foreground: #ffffff;
 }

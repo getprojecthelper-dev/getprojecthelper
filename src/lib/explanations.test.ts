@@ -12,15 +12,13 @@ const long = {
 };
 
 describe("the text beside a part", () => {
-  it("shows a few lines, never the same example twice, and tucks the rest away", () => {
+  it("puts the main reason before the choices and never gives the same example twice", () => {
     expect(readExplanation(long)).toEqual({
-      what: ["One.", "Two.", "Three."],
-      why: "Because.",
+      what: ["One.", "Two.", "Three.", "Four."],
+      why: ["Because.", "Also because.", "**names** `churn` — Common."],
       example: long.example,
-      more: ["Four.", "Also because."],
-      choices: long.parameters,
     });
-    expect(readExplanation({})).toMatchObject({ what: [], why: "", more: [], choices: [] });
+    expect(readExplanation({})).toEqual({ what: [], why: [], example: "" });
   });
 
   it("keeps new steps within the limits and leaves the code alone", () => {

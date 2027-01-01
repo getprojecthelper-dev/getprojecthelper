@@ -1,0 +1,103 @@
+/* One part of a step: what it is and which file it belongs to, its code, then its notes. */
+.build-part {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  padding-top: 8px;
+}
+.build-part__body {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+.build-part__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.build-part__header > span {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 50%;
+  background: #e8f1ff;
+  color: #0b57c4;
+  font-size: 0.875rem;
+  font-weight: 700;
+  place-items: center;
+}
+.build-part__header > div {
+  min-width: 0;
+  flex: 1 1 12rem;
+}
+.build-part__header h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.build-part__header p {
+  color: #52607a;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.build-part__header code {
+  color: #26364f;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.75rem;
+}
+
+.notebook-view {
+  overflow: hidden;
+  border: 1px solid #d5e0f0;
+  border-radius: 12px;
+  background: #fff;
+}
+.notebook-view__cell {
+  position: relative;
+  display: grid;
+  grid-template-columns: 3.75rem minmax(0, 1fr);
+}
+.notebook-view__cell + .notebook-view__cell {
+  border-top: 1px solid #e3eaf4;
+}
+.notebook-view__cell > span {
+  background: #f5f8fd;
+  color: #52607a;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.6875rem;
+  line-height: 20px;
+  padding: 14px 8px 14px 12px;
+  user-select: none;
+}
+.notebook-view__cell pre {
+  overflow-x: auto;
+  color: #182238;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.78125rem;
+  line-height: 20px;
+  padding: 14px 52px 14px 14px;
+}
+.notebook-view__cell button {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: #fff;
+  color: #52607a;
+  cursor: pointer;
+  place-items: center;
+}
+.notebook-view__cell button:hover {
+  background: #edf4ff;
+  color: #0b57c4;
+}
+.notebook-view__cell button svg {
+  width: 16px;
+  height: 16px;
+}

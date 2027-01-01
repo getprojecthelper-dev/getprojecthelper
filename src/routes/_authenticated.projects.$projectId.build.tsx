@@ -44,7 +44,8 @@ import {
   workspaceFilePath,
   workspaceKey,
 } from "@/lib/project-workspace";
-import { NotebookCell as NotebookCellView } from "@/components/notebook-cell";
+import { NotebookView } from "@/components/notebook-cell";
+import "@/components/build-part.css";
 import { readExplanation } from "@/lib/explanations";
 import { DocSheet } from "@/components/doc-sheet";
 import { Button } from "@/components/ui/button";
@@ -679,9 +680,9 @@ function briefTone(title: string) {
   if (/tech|stack|tool|method/.test(t))
     return {
       icon: SlidersHorizontal,
-      ring: "border-accent/40",
-      tint: "bg-accent/10",
-      text: "text-accent",
+      ring: "border-info/40",
+      tint: "bg-info/10",
+      text: "text-info",
     };
   if (/objective|goal|outcome|scope/.test(t))
     return {
@@ -739,27 +740,59 @@ function OverviewBriefCard({
   showStepLabel?: boolean;
   showAllDetails?: boolean;
 }) {
-  const [expanded, setExpanded] = useState(false);
-  const tone = briefTone(block.title);
-  const Icon = tone.icon;
   const body = (block.code ?? "").trim();
-  const bullets = (block.explanation ?? []).flatMap((line) =>
-    line
-      .split(/(?<=[.!?])\s+(?=[A-Z])/)
-      .map((sentence) => sentence.trim())
-      .filter(Boolean),
-  );
-  const hasExtraDetails = bullets.length > 3 || body.length > 260;
-  const visibleBullets = showAllDetails || expanded ? bullets : bullets.slice(0, 3);
   const isProblemStatement = /problem/i.test(block.title);
-  const sectionLabel = isProblemStatement
-    ? "The challenge"
-    : /solution|approach/i.test(block.title)
-      ? "How it works"
-      : /objective|criteria/i.test(block.title)
-        ? "What success looks like"
-        : "What you will use";
+  return (
+    <BriefCard
+      eyebrow={
+        isProblemStatement
+          ? "The challenge"
+          : /solution|approach/i.test(block.title)
+            ? "How it works"
+            : /objective|criteria/i.test(block.title)
+              ? "What success looks like"
+              : "What you will use"
+      }
+      title={block.title}
+      tone={briefTone(block.title)}
+      stepLabel={
+        showStepLabel && isProblemStatement ? `Step ${stepNumber} of ${totalSteps}` : undefined
+      }
+      paragraphs={body ? body.split(/\n{2,}/) : []}
+      lines={(block.explanation ?? []).flatMap((line) =>
+        line
+          .split(/(?<=[.!?])\s+(?=[A-Z])/)
+          .map((sentence) => sentence.trim())
+          .filter(Boolean),
+      )}
+      showAll={showAllDetails}
+    />
+  );
+}
 
+/** The card every step uses: an icon, a title and a few lines, with the rest behind "Show more". */
+function BriefCard({
+  eyebrow,
+  title,
+  tone,
+  lines,
+  limit = 3,
+  showAll = false,
+  stepLabel,
+  paragraphs = [],
+}: {
+  eyebrow: string;
+  title: string;
+  tone: ReturnType<typeof briefTone>;
+  lines: string[];
+  limit?: number;
+  showAll?: boolean;
+  stepLabel?: string | undefined;
+  paragraphs?: string[];
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const Icon = tone.icon;
+  const visible = showAll || expanded ? lines : lines.slice(0, limit);
   return (
     <article
       className={cn(
@@ -767,33 +800,29 @@ function OverviewBriefCard({
         tone.ring,
       )}
     >
-      {showStepLabel && isProblemStatement ? (
-        <p
-          className="overview-brief__step-label"
-          aria-label={`Step ${stepNumber} of ${totalSteps}`}
-        >
-          Step {stepNumber} of {totalSteps}
-        </p>
-      ) : null}
+      {stepLabel ? <p className="overview-brief__step-label">{stepLabel}</p> : null}
       <div className="overview-brief__details space-y-3">
         <div className="flex items-center gap-2.5">
-          <span className={cn("flex h-8 w-8 items-center justify-center rounded-lg", tone.tint)}>
+          <span
+            aria-hidden="true"
+            className={cn("flex h-8 w-8 items-center justify-center rounded-lg", tone.tint)}
+          >
             <Icon className={cn("h-4 w-4", tone.text)} />
           </span>
           <div>
-            <p className="overview-brief__eyebrow">{sectionLabel}</p>
-            <h2 className="font-display text-lg font-bold tracking-tight">{block.title}</h2>
+            <p className="overview-brief__eyebrow">{eyebrow}</p>
+            <h2 className="font-display text-lg font-bold tracking-tight">{title}</h2>
           </div>
         </div>
 
         <div className="overview-brief__copy space-y-2 text-sm leading-6 text-foreground/90">
-          {body.split(/\n{2,}/).map((para, p) => (
-            <p key={`p-${p}`}>{para.replace(/\*\*/g, "").trim()}</p>
+          {paragraphs.map((paragraph, index) => (
+            <p key={index}>{paragraph.replace(/\*\*/g, "").trim()}</p>
           ))}
-          {visibleBullets.length ? (
+          {visible.length ? (
             <ul className="overview-brief__bullets text-sm leading-6 text-muted-foreground">
-              {visibleBullets.map((line, li) => (
-                <li key={`b-${li}-${line.slice(0, 10)}`}>
+              {visible.map((line, index) => (
+                <li key={index}>
                   <span className="overview-brief__bullet" aria-hidden="true" />
                   <EmphasizedText text={line} />
                 </li>
@@ -802,7 +831,7 @@ function OverviewBriefCard({
           ) : null}
         </div>
 
-        {hasExtraDetails && !showAllDetails ? (
+        {lines.length > limit && !showAll ? (
           <button
             type="button"
             className="overview-brief__toggle text-sm font-medium text-primary"
@@ -844,66 +873,76 @@ function EmphasizedText({ text }: { text: string }) {
   );
 }
 
-/** The few things worth reading about a part. Everything else waits behind "More detail". */
-function BlockExplanation({ block, hasCode }: { block: Block; hasCode: boolean }) {
-  const { what, why, example, more, choices } = readExplanation(block);
-  if (!what.length && !why && !example && !more.length && !choices.length) return null;
-  const list = (lines: string[]) => (
-    <ul className="list-disc space-y-1.5 pl-5 marker:text-muted-foreground">
-      {lines.map((line, index) => (
-        <li key={index}>
-          <EmphasizedText text={line} />
-        </li>
-      ))}
-    </ul>
-  );
-
+/** A part explained in the same cards as the project brief. */
+function BlockExplanation({
+  block,
+  hasCode,
+  showAll = false,
+}: {
+  block: Block;
+  hasCode: boolean;
+  showAll?: boolean;
+}) {
+  const { what, why, example } = readExplanation(block);
+  if (!what.length && !why.length && !example) return null;
   return (
-    <div className="max-w-[46rem] space-y-3 px-1 text-[15px] leading-7 text-foreground">
-      <h4 className="font-display text-base font-semibold tracking-tight">
-        {hasCode ? "What this code does" : "What this covers"}
-      </h4>
-      {what.length ? list(what) : null}
-      {why ? (
-        <p>
-          <strong className="font-semibold">Why: </strong>
-          <EmphasizedText text={why} />
-        </p>
+    <div className="overview-brief grid gap-4">
+      {what.length ? (
+        <BriefCard
+          eyebrow="How it works"
+          title={hasCode ? "What this code does" : "What this covers"}
+          tone={briefTone("solution")}
+          lines={what}
+          showAll={showAll}
+        />
+      ) : null}
+      {why.length ? (
+        <BriefCard
+          eyebrow="The reason"
+          title="Why it matters"
+          tone={briefTone("problem")}
+          lines={why}
+          limit={1}
+          showAll={showAll}
+        />
       ) : null}
       {example ? (
-        <p>
-          <strong className="font-semibold">Example: </strong>
-          <EmphasizedText text={example} />
-        </p>
+        <BriefCard
+          eyebrow="See it in action"
+          title="Example"
+          tone={briefTone("tool")}
+          lines={[example]}
+        />
       ) : null}
-      {more.length || choices.length ? (
-        <details>
-          <summary className="w-fit cursor-pointer text-sm font-medium text-primary">
-            More detail
-          </summary>
-          <div className="mt-3 space-y-3 text-sm leading-6">
-            {more.length ? list(more) : null}
-            {choices.length ? (
-              <dl className="space-y-2">
-                {choices.map((choice, index) => (
-                  <div key={index}>
-                    <dt className="font-medium">
-                      {choice.name}
-                      {choice.value ? (
-                        <code className="ml-2 rounded bg-muted px-1.5 py-0.5 font-mono text-xs">
-                          {choice.value}
-                        </code>
-                      ) : null}
-                    </dt>
-                    <dd className="text-muted-foreground">
-                      <EmphasizedText text={choice.why ?? ""} />
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            ) : null}
-          </div>
-        </details>
+    </div>
+  );
+}
+
+/** Ends every step with what now exists and what comes next. */
+function StepRecap({ recap, showAll = false }: { recap: Walkthrough; showAll?: boolean }) {
+  const finished = (recap.completed ?? []).slice(0, 3);
+  const next = (recap.whats_next ?? []).slice(0, 2);
+  const analogy = recap.analogy?.trim();
+  if (!finished.length && !next.length) return null;
+  return (
+    <div className="overview-brief grid gap-4">
+      {finished.length ? (
+        <BriefCard
+          eyebrow="Step recap"
+          title="What you finished"
+          tone={briefTone("goal")}
+          lines={analogy ? [...finished, `**Think of it like:** ${analogy}`] : finished}
+          limit={finished.length}
+          showAll={showAll}
+        />
+      ) : null}
+      {next.length ? (
+        <BriefCard
+          eyebrow="Coming up"
+          title="What’s next"
+          tone={{ ...briefTone("solution"), icon: ArrowRight }}
+          lines={next}
+        />
       ) : null}
     </div>
   );
@@ -911,19 +950,12 @@ function BlockExplanation({ block, hasCode }: { block: Block; hasCode: boolean }
 
 /** A notebook part, as the cells the student will see in Jupyter. */
 function NotebookCells({ block, index }: { block: Block; index: number }) {
-  const first = notebookCellIndex(block.file) ?? index;
   const saved = savedCells(block.code);
   return (
-    <div className="space-y-3">
-      {(saved ?? [block.code]).map((code, cell) => (
-        <NotebookCellView
-          key={cell}
-          code={code}
-          notebook={notebookName(block.file ?? "")}
-          index={saved ? cell + 1 : first}
-        />
-      ))}
-    </div>
+    <NotebookView
+      cells={saved ?? [block.code]}
+      first={saved ? 1 : (notebookCellIndex(block.file) ?? index)}
+    />
   );
 }
 
@@ -1108,11 +1140,12 @@ function SpreadsheetActions({ spec, content }: { spec: FileSpec; content: string
 
 /** "Where does this go?" bar for coding projects — file path + what to do. */
 
+const ENV_FILE = /(^|\/)\.env(\.\w+)?$/i;
+
 function CodeFileBar({ file, action }: { file: string; action?: string | undefined }) {
   const name = file.trim();
   const isTerminal = /^(terminal|shell|bash|cmd|powershell)$/i.test(name);
-  const isEnv = /(^|\/)\.env(\.\w+)?$/i.test(name);
-  const isRequirements = /(^|\/)(requirements\.txt|package\.json)$/i.test(name);
+  const isEnv = ENV_FILE.test(name);
   const verb = isTerminal
     ? "Run these commands in your terminal"
     : isEnv
@@ -1136,7 +1169,16 @@ function CodeFileBar({ file, action }: { file: string; action?: string | undefin
           </span>
         )}
       </div>
-      {isEnv ? (
+      <FileAdvice name={name} />
+    </div>
+  );
+}
+
+/** What to do after saving a settings or dependency file. */
+function FileAdvice({ name }: { name: string }) {
+  return (
+    <>
+      {ENV_FILE.test(name) ? (
         <div className="rounded-lg border border-warning/40 bg-warning/5 px-3 py-2 text-xs text-muted-foreground">
           <span className="font-semibold text-foreground">Set up your environment variables.</span>{" "}
           Replace every placeholder with your own value, keep the file in the project root, and add{" "}
@@ -1144,7 +1186,7 @@ function CodeFileBar({ file, action }: { file: string; action?: string | undefin
           so your keys never get pushed online.
         </div>
       ) : null}
-      {isRequirements ? (
+      {/(^|\/)(requirements\.txt|package\.json)$/i.test(name) ? (
         <div className="rounded-lg border border-success/30 bg-success/5 px-3 py-2 text-xs text-muted-foreground">
           <span className="font-semibold text-foreground">Install the dependencies.</span> After
           saving this file run{" "}
@@ -1154,7 +1196,7 @@ function CodeFileBar({ file, action }: { file: string; action?: string | undefin
           in your terminal.
         </div>
       ) : null}
-    </div>
+    </>
   );
 }
 
@@ -1593,49 +1635,15 @@ function SectionCard({
                                 />
                               )
                             ) : null}
-                            <BlockExplanation block={block} hasCode={hasCode} />
+                            <BlockExplanation block={block} hasCode={hasCode} showAll />
                           </article>
                         );
                       })
                     : null}
                   {!previewIsSetupSection && previewSection.walkthrough ? (
-                    <article className="build-section-fullscreen__recap">
-                      <h3>Step recap</h3>
-                      {previewSection.walkthrough.completed?.length ? (
-                        <section>
-                          <h4>What you finished</h4>
-                          <ul>
-                            {previewSection.walkthrough.completed
-                              .slice(0, 3)
-                              .map((item, itemIndex) => (
-                                <li key={`complete-${itemIndex}`}>
-                                  <EmphasizedText text={item} />
-                                </li>
-                              ))}
-                          </ul>
-                        </section>
-                      ) : null}
-                      {previewSection.walkthrough.whats_next?.length ? (
-                        <section>
-                          <h4>What’s next</h4>
-                          <ul>
-                            {previewSection.walkthrough.whats_next
-                              .slice(0, 2)
-                              .map((item, itemIndex) => (
-                                <li key={`up-next-${itemIndex}`}>
-                                  <EmphasizedText text={item} />
-                                </li>
-                              ))}
-                          </ul>
-                        </section>
-                      ) : null}
-                      {previewSection.walkthrough.analogy ? (
-                        <p>
-                          <strong>Think of it like: </strong>
-                          {previewSection.walkthrough.analogy}
-                        </p>
-                      ) : null}
-                    </article>
+                    <div className="build-section-fullscreen__recap">
+                      <StepRecap recap={previewSection.walkthrough} showAll />
+                    </div>
                   ) : null}
                   {fixRounds(previewSection.fix_notes).map((round, roundIndex) => (
                     <FixRoundCard
@@ -1743,27 +1751,39 @@ function SectionCard({
                 // "Part N" chrome is dropped — the document speaks for itself.
                 const showPartHeader = playbook.buildsCode || blocks.length > 1;
                 return (
-                  <div
-                    key={`${block.title}-${i}`}
-                    className="overflow-hidden rounded-xl border border-border bg-card/60"
-                  >
+                  <div key={`${block.title}-${i}`} className="build-part">
                     {showPartHeader ? (
-                      <div className="flex items-center gap-3 border-b border-border bg-muted/40 px-5 py-3">
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-xs font-semibold text-primary">
-                          {i + 1}
-                        </span>
-                        <p className="min-w-0 flex-1 font-display text-[15px]">
-                          {playbook.buildsCode && hasCode
-                            ? `Part ${i + 1} — ${block.title}`
-                            : block.title}
-                        </p>
-                      </div>
+                      <header className="build-part__header">
+                        <span aria-hidden="true">{i + 1}</span>
+                        <div>
+                          <h3>{block.title}</h3>
+                          {playbook.buildsCode && blockFile && hasCode ? (
+                            isTerminalBlock(block) ? (
+                              <p>Run in your terminal</p>
+                            ) : (
+                              <p>
+                                {block.action === "create" ? "New file" : "Updates"}{" "}
+                                <code>{blockFile}</code>
+                              </p>
+                            )
+                          ) : null}
+                        </div>
+                        {playbook.buildsCode &&
+                        hasCode &&
+                        onOpenFile &&
+                        blockFile &&
+                        !isTerminalBlock(block) ? (
+                          <Button variant="outline" size="sm" onClick={() => onOpenFile(blockFile)}>
+                            <Code2 className="h-4 w-4" /> Open file
+                          </Button>
+                        ) : null}
+                      </header>
                     ) : null}
 
-                    <div className="space-y-4 p-5">
+                    <div className="build-part__body">
                       {playbook.buildsCode ? (
                         blockFile && hasCode ? (
-                          <CodeFileBar file={blockFile} action={block.action} />
+                          <FileAdvice name={blockFile} />
                         ) : null
                       ) : spec && hasCode ? (
                         <>
@@ -1777,16 +1797,7 @@ function SectionCard({
                         playbook.buildsCode ? (
                           isNotebookFile(blockFile) ? (
                             <NotebookCells block={block} index={i + 1} />
-                          ) : onOpenFile && blockFile && !isTerminalBlock(block) ? (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="gap-2"
-                              onClick={() => onOpenFile(blockFile)}
-                            >
-                              <Code2 className="h-4 w-4" /> Open in code editor
-                            </Button>
-                          ) : (
+                          ) : onOpenFile && blockFile && !isTerminalBlock(block) ? null : (
                             <CodeBlock
                               code={block.code}
                               language={section.language}
@@ -1813,58 +1824,8 @@ function SectionCard({
                 );
               })}
 
-          {!isSetupSection &&
-          section.walkthrough &&
-          (section.walkthrough.completed?.length ||
-            section.walkthrough.whats_next?.length ||
-            section.walkthrough.analogy) ? (
-            <div className="space-y-3 rounded-xl border border-accent/30 bg-accent/5 p-5">
-              <p className="font-display text-base">Step recap, in simple words</p>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                {section.walkthrough.completed?.length ? (
-                  <div className="rounded-lg border border-border bg-card p-4">
-                    <p className="flex items-center gap-1.5 text-sm font-medium">
-                      <CheckCircle2 className="h-4 w-4 text-success" />
-                      What you finished
-                    </p>
-                    <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-6 text-muted-foreground">
-                      {section.walkthrough.completed.slice(0, 3).map((line, i) => (
-                        <li key={`done-${i}-${line.slice(0, 10)}`}>
-                          <EmphasizedText text={line} />
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-
-                {section.walkthrough.whats_next?.length ? (
-                  <div className="rounded-lg border border-border bg-card p-4">
-                    <p className="flex items-center gap-1.5 text-sm font-medium">
-                      <Sparkles className="h-4 w-4 text-accent" />
-                      What&apos;s next
-                    </p>
-                    <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-6 text-muted-foreground">
-                      {section.walkthrough.whats_next.slice(0, 2).map((line, i) => (
-                        <li key={`next-${i}-${line.slice(0, 10)}`}>
-                          <EmphasizedText text={line} />
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-              </div>
-
-              {section.walkthrough.analogy ? (
-                <div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm">
-                  <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
-                  <p>
-                    <span className="font-medium">Think of it like: </span>
-                    <span className="text-muted-foreground">{section.walkthrough.analogy}</span>
-                  </p>
-                </div>
-              ) : null}
-            </div>
+          {!isSetupSection && section.walkthrough ? (
+            <StepRecap recap={section.walkthrough} />
           ) : null}
 
           {fixRounds(section.fix_notes).map((round, ri) => (

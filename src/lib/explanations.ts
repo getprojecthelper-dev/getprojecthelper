@@ -29,19 +29,18 @@ export function trimExplanations<T extends Explained>(blocks: T[]): T[] {
   }));
 }
 
-/** What to show first and what to tuck away. Also shortens steps built before the limits. */
+/** The lines for each card, most useful first. The cards tuck away what doesn't fit. */
 export function readExplanation(block: Explained) {
   const example = block.example?.trim() ?? "";
   // Older steps gave the same example twice, once as a bullet.
   const what = clean(block.explanation).filter(
     (line) => !(example && /^for example\b/i.test(line)),
   );
-  const why = clean(block.why);
-  return {
-    what: what.slice(0, LIMIT.what),
-    why: why[0] ?? "",
-    example,
-    more: [...what.slice(LIMIT.what), ...why.slice(LIMIT.why)],
-    choices: (block.parameters ?? []).filter(({ name, value, why }) => name || value || why),
-  };
+  // The choices are reasons too, so they follow the main one.
+  const choices = (block.parameters ?? []).flatMap(({ name, value, why }) => {
+    if (!name && !value) return why ? [why] : [];
+    const label = [name && `**${name}**`, value && `\`${value.replaceAll("`", "")}\``];
+    return [[label.filter(Boolean).join(" "), why].filter(Boolean).join(" — ")];
+  });
+  return { what, why: [...clean(block.why), ...choices], example };
 }

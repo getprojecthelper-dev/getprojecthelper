@@ -6279,8 +6279,7 @@ body:has(.workspace-canvas--build) {
   text-transform: uppercase;
 }
 
-.build-section-fullscreen__block-heading h3,
-.build-section-fullscreen__recap h3 {
+.build-section-fullscreen__block-heading h3 {
   margin-top: 0.25rem;
   color: #202124;
   font-size: 1.4rem;
@@ -6297,26 +6296,6 @@ body:has(.workspace-canvas--build) {
   background: #f2f2f0;
   color: #565656;
   font-size: 0.78rem;
-}
-
-.build-section-fullscreen__recap section h4 {
-  margin-bottom: 0.4rem;
-  font-weight: 650;
-}
-
-.build-section-fullscreen__recap ul {
-  display: grid;
-  gap: 0.35rem;
-  padding-left: 1.2rem;
-  list-style: disc;
-  color: #565656;
-}
-
-.build-section-fullscreen__recap > p {
-  border-top: 1px solid #eeeeec;
-  padding-top: 0.85rem;
-  color: #565656;
-  line-height: 1.6;
 }
 
 .workspace-canvas--build .build-roadmap__fullscreen-trigger {

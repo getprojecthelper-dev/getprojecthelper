@@ -16,8 +16,8 @@ export interface IdeaSuggestion {
 
 /*
  * The homepage search is open to visitors, so the AI cost is ours. Each
- * visitor gets a small number of lookups per window. This is a best-effort
- * guard, not a hard global quota. Results are not shared between visitors.
+ * visitor passes a human check first and then gets a small number of lookups
+ * per window. The counter is a best-effort guard, not a hard global quota. Results are not shared between visitors.
  */
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_PER_WINDOW = 25;
@@ -41,14 +41,21 @@ export const suggestIdeasForSearch = createServerFn({ method: "POST" })
     z.object({
       query: z.string().trim().min(3).max(80),
       exclude: z.array(z.string().max(300)).max(200).default([]),
+      token: z.string().min(1).max(2048).optional(),
     }).parse(input),
   )
-  .handler(async ({ data }): Promise<{ ideas: IdeaSuggestion[]; limited: boolean }> => {
+  .handler(async ({ data }): Promise<{ ideas: IdeaSuggestion[]; limited: boolean; needsCheck: boolean }> => {
     const visitor =
       getRequestHeader("cf-connecting-ip") ??
       getRequestHeader("x-forwarded-for")?.split(",")[0]?.trim() ??
       "unknown";
-    if (!allow(visitor)) return { ideas: [], limited: true };
+    if (!allow(visitor)) return { ideas: [], limited: true, needsCheck: false };
+
+    // No AI call is made until the visitor has passed the human check.
+    const { ideaSearchAccess } = await import("@/lib/idea-pass.server");
+    if (!(await ideaSearchAccess(visitor, data.token))) {
+      return { ideas: [], limited: false, needsCheck: true };
+    }
 
     const { generateJson, obj, str } = await import("@/lib/ai.server");
     try {
@@ -72,9 +79,9 @@ Given what the visitor is typing, return exactly 5 distinct, specific, realistic
         }),
       });
       const ideas = pickFresh(result.ideas ?? [], data.exclude, 5);
-      return { ideas, limited: false };
+      return { ideas, limited: false, needsCheck: false };
     } catch (error) {
       console.error("idea search failed", error);
-      return { ideas: [], limited: false };
+      return { ideas: [], limited: false, needsCheck: false };
     }
   });

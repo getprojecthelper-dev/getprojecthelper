@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
-import brandMark from "@/assets/mentor-mark.png";
+import brandMark from "@/assets/mentor-mark.webp";
 import { PublicFeedbackForm } from "@/components/public-feedback-form";
 
 type Page = { title: string; description: string; eyebrow: string; content: ReactNode };

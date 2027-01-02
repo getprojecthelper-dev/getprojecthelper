@@ -1,3 +1,4 @@
+import type { IconName } from "@/lib/icon-font";
 import { cn } from "@/lib/utils";
 
 /** Google Material Symbols, used for the product's shared icon language. */
@@ -7,7 +8,7 @@ export function MaterialIcon({
   filled = false,
   label,
 }: {
-  name: string;
+  name: IconName;
   className?: string;
   filled?: boolean;
   label?: string;

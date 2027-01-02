@@ -63,6 +63,7 @@ export const ACTION_LABELS: Record<string, { label: string; estimate: number }> 
   find_datasets: { label: "Searching datasets", estimate: 2 },
   find_papers: { label: "Finding research papers", estimate: 2 },
   create_project: { label: "Planning your build", estimate: 4 },
+  update_steps: { label: "Updating your steps", estimate: 4 },
   generate_section: { label: "Writing this step", estimate: 10 },
   fix_section: { label: "Fixing your error", estimate: 5 },
   mentor_chat: { label: "Mentor is thinking", estimate: 3 },

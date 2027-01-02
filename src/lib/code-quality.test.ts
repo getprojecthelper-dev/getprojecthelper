@@ -40,4 +40,26 @@ describe("saved code context", () => {
     expect(result).toContain("Do not assume these files are empty");
     expect(result).toContain("print(5)");
   });
+  it("never drops the file a step works on to make room for the others", () => {
+    const files = [
+      { path: "a.py", content: "a".repeat(40_000) },
+      { path: "target.py", content: "t".repeat(40_000) },
+    ];
+    expect(savedCodeContext(files)).toContain("omitted due to context size: target.py");
+    expect(savedCodeContext(files, ["target.py"])).toContain("omitted due to context size: a.py");
+  });
+  it("tells the AI which settings exist but never sends their values", () => {
+    const result = savedCodeContext(
+      [
+        { path: ".env", content: "# my key\nAPI_KEY=real-value-1\nexport DB_URL = real-value-2" },
+        { path: "certs/server.pem", content: "real-value-3" },
+        { path: ".env.example", content: "API_KEY=your_value_here" },
+      ],
+      [".env"],
+    );
+    expect(result).not.toContain("real-value");
+    expect(result).toContain(".env (sets API_KEY, DB_URL)");
+    expect(result).toContain("certs/server.pem");
+    expect(result).toContain("your_value_here");
+  });
 });

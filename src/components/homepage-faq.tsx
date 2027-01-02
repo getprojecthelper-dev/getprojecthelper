@@ -2,7 +2,7 @@ import "./homepage-faq.css";
 
 import { Plus } from "lucide-react";
 
-import owl from "@/assets/mentor-mark.png";
+import owl from "@/assets/mentor-mark.webp";
 
 const QUESTIONS = [
   {

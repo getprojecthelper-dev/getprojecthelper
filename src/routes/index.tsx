@@ -4,7 +4,7 @@ import { HomepageRoadmap } from "@/components/homepage-roadmap";
 import { HeaderIdeaSearch } from "@/components/header-idea-search";
 import { HomepageLiveBuild } from "@/components/homepage-live-build";
 import { HomepageProjectPreview, type ProjectKind } from "@/components/homepage-project-preview";
-import brandMark from "@/assets/mentor-mark.png";
+import brandMark from "@/assets/mentor-mark.webp";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {

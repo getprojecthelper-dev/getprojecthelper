@@ -12,7 +12,7 @@ import { ArrowRight, Check, Eraser, FolderInput, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { toast } from "sonner";
 
-import mentorMark from "@/assets/mentor-mark.png";
+import mentorMark from "@/assets/mentor-mark.webp";
 import {
   Conversation,
   ConversationContent,

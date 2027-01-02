@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildRoadmap } from "./roadmap";
+import { buildRemainingSteps, buildRoadmap, isKeptStep } from "./roadmap";
 
 const step = (title: string, covers: number[] = [], kind = "step") => ({
   title,
@@ -34,5 +34,20 @@ describe("the project roadmap", () => {
     const kinds = (code: boolean) => buildRoadmap(plan, [], code).map((s) => s.kind);
     expect(kinds(true)).toEqual(["overview", "structure", "step"]);
     expect(kinds(false)).toEqual(["overview", "step", "step"]);
+  });
+
+  it("re-plans only what isn't built yet, with every requirement covered", () => {
+    const old = [
+      { status: "confirmed", kind: "overview" },
+      { status: "pending", kind: "structure" },
+      { status: "generated", kind: "step" },
+      { status: "pending", kind: "step" },
+    ];
+    expect(old.map(isKeptStep)).toEqual([true, true, true, false]);
+
+    const steps = buildRemainingSteps([step("Get Data", [1], "overview")], requirements);
+    expect(titles(steps)).toEqual(["Get Data", "Send alerts"]);
+    expect(steps.every((s) => s.kind === "step")).toBe(true);
+    expect(buildRemainingSteps([], [])).toEqual([]);
   });
 });

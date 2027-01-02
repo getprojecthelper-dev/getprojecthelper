@@ -2,7 +2,7 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
-import brandMark from "@/assets/mentor-mark.png";
+import brandMark from "@/assets/mentor-mark.webp";
 import { CreditChip } from "@/components/credit-chip";
 import { LowCreditsBanner } from "@/components/low-credits-banner";
 import { MaterialIcon } from "@/components/material-icon";

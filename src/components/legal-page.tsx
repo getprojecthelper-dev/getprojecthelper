@@ -1,4 +1,4 @@
-import brandMark from "@/assets/mentor-mark.png";
+import brandMark from "@/assets/mentor-mark.webp";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 

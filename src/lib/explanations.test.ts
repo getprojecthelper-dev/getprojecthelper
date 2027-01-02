@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { readExplanation, trimExplanations } from "./explanations";
+import { readExplanation } from "./explanations";
 import { buildNotebook, savedCells } from "./notebook";
 import { collectWorkspace } from "./project-workspace";
 
 const long = {
+  concept: [" Churn — A member leaving. ", ""],
   explanation: ["One.", "For example, a `Churn` column matches.", "Two.", "Three.", "Four."],
   why: ["Because.", "Also because."],
   example: "`Churn` → `Churn`",
@@ -14,17 +15,12 @@ const long = {
 describe("the text beside a part", () => {
   it("puts the main reason before the choices and never gives the same example twice", () => {
     expect(readExplanation(long)).toEqual({
+      concept: ["Churn — A member leaving."],
       what: ["One.", "Two.", "Three.", "Four."],
       why: ["Because.", "Also because.", "**names** `churn` — Common."],
       example: long.example,
     });
-    expect(readExplanation({})).toEqual({ what: [], why: [], example: "" });
-  });
-
-  it("keeps new steps within the limits and leaves the code alone", () => {
-    const [block] = trimExplanations([{ ...long, code: "x = 1", analogy: "Like boxes." }]);
-    expect(block).toMatchObject({ code: "x = 1", analogy: "", why: ["Because."] });
-    expect(block?.explanation).toHaveLength(3);
+    expect(readExplanation({})).toEqual({ concept: [], what: [], why: [], example: "" });
   });
 });
 

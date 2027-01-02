@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 
+import { isPrivateFile } from "@/lib/private-files";
 import {
   README,
   buildReadme,
@@ -57,8 +58,6 @@ export interface PublishPlan {
   finished: boolean;
 }
 
-const PRIVATE_FILE =
-  /(^|\/)(\.env(\.(?!example$|sample$|template$)[^/]*)?|id_rsa|id_ed25519|[^/]+\.(pem|p12|pfx)|\.git|\.git\/.*)$/i;
 const WORKFLOW_FILE = /^\.github\/workflows\//i;
 
 const SECRET_PATTERNS = [
@@ -73,7 +72,7 @@ const SECRET_PATTERNS = [
 ];
 
 const hasSecret = (content: string) => SECRET_PATTERNS.some((pattern) => pattern.test(content));
-const isPrivate = (path: string) => PRIVATE_FILE.test(path) || WORKFLOW_FILE.test(path);
+const isPrivate = (path: string) => isPrivateFile(path) || WORKFLOW_FILE.test(path);
 
 export function planPublish(
   entries: RepoEntry[],

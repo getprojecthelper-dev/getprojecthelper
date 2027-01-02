@@ -1,6 +1,6 @@
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
 
-import brandMark from "@/assets/mentor-mark.png";
+import brandMark from "@/assets/mentor-mark.webp";
 
 import { PublicFeedbackForm } from "@/components/public-feedback-form";
 import { PublicPage, publicPages } from "@/components/public-page";

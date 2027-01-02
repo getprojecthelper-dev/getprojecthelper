@@ -2,7 +2,7 @@ import "./homepage-features.css";
 
 import { Github } from "lucide-react";
 
-import owl from "@/assets/mentor-mark.png";
+import owl from "@/assets/mentor-mark.webp";
 
 /*
  * Six pictures in the home page's own style: white rounded shapes, the four

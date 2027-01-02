@@ -19,6 +19,8 @@ export interface JsonRequest {
   name: string;
   schema: Record<string, unknown>;
   maxOutputTokens?: number;
+  /** More thinking for work where a mistake is costly. */
+  effort?: "low" | "medium";
   signal?: AbortSignal;
   usage?: UsageMeta;
 }
@@ -74,7 +76,7 @@ export async function generateJson<T>(req: JsonRequest): Promise<T> {
       input: req.input,
       ...(req.maxOutputTokens ? { max_output_tokens: req.maxOutputTokens } : {}),
       stream: true,
-      reasoning: { effort: "low", summary: "auto" },
+      reasoning: { effort: req.effort ?? "low", summary: "auto" },
       text: {
         format: {
           type: "json_schema",

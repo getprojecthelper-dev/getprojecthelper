@@ -1,6 +1,6 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 
-import brandMark from "@/assets/mentor-mark.png";
+import brandMark from "@/assets/mentor-mark.webp";
 import { FaqList } from "@/components/homepage-faq";
 import { PlanCards } from "@/components/plan-cards";
 import { Button } from "@/components/ui/button";

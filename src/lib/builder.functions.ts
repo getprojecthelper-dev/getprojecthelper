@@ -1,22 +1,28 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Database } from "@/integrations/supabase/types";
 import { generateJson, nullableStr, obj, str, strArray } from "@/lib/ai.server";
 import { getPlaybook, PM_ARTIFACT_PLAN, type PmProfile } from "@/lib/domain-playbooks";
 import { pickFresh, varietyBrief } from "@/lib/idea-variety";
 import {
+  buildRemainingSteps,
   buildRoadmap,
+  isKeptStep,
   ROADMAP_RULES,
   type PlannedRequirement,
   type PlannedStep,
 } from "@/lib/roadmap";
 import {
   CODE_ACCURACY_INSTRUCTIONS,
+  CODE_CHECK_INSTRUCTIONS,
   codeLevelInstructions,
+  PROJECT_CONTEXT_INSTRUCTIONS,
   savedCodeContext,
 } from "@/lib/code-quality";
-import { EXPLANATION_REVIEW, EXPLANATION_RULES, trimExplanations } from "@/lib/explanations";
+import { EXPLANATION_REVIEW, EXPLANATION_RULES } from "@/lib/explanations";
 import { syncProjectWorkspace } from "@/lib/project-workspace.server";
 
 export interface SuggestedProject {
@@ -299,6 +305,23 @@ export const findDatasets = createServerFn({ method: "POST" })
 /* 3. Create the project and plan its implementation sections          */
 /* ------------------------------------------------------------------ */
 
+const planSchema = obj({
+  requirements: { type: "array", items: obj({ title: str, detail: str }) },
+  sections: {
+    type: "array",
+    items: obj({
+      title: str,
+      question: str,
+      objective: str,
+      kind: str,
+      covers: { type: "array", items: { type: "integer" } },
+    }),
+  },
+});
+
+const STEP_TITLES =
+  "TITLES MUST BE VERY SIMPLE, everyday language a beginner instantly understands, 2-5 words. Never use jargon-heavy titles.";
+
 export const createGuidedProject = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
@@ -375,22 +398,10 @@ export const createGuidedProject = createServerFn({ method: "POST" })
       plan = await generateJson<typeof plan>({
         usage: { userId, feature: "plan_sections" },
         name: "implementation_plan",
-        instructions: `You break a student project into simple, sequential steps. TITLES MUST BE VERY SIMPLE, everyday language a beginner instantly understands, 2-5 words. Never use jargon-heavy titles. ${ROADMAP_RULES} Each section must build on the previous one. The FIRST section must be titled 'Problem Statement' and have kind 'overview' — it is an explanation-only section (problem, solution, approach, objective), never code. AT MOST ONE section may have kind 'structure' (the project folder/file layout) — never plan two structure sections, and never repeat the folder tree in another section. ${playbook.planInstructions} Keep 'question' and 'objective' in plain, short language too.`,
-        input: `Project: ${data.title}\nStudent's own idea: ${data.idea || "none given"}\nDescription: ${data.description}\nDomain: ${data.domain}\n${data.jobDescription ? `Job description this project must prove skills for:\n"""\n${data.jobDescription}\n"""\n` : ""}Tech stack: ${data.techStack.join(", ")}\nDataset: ${data.dataset ? `${data.dataset.name} (${data.dataset.source}, ${data.dataset.format})` : "none"}\nTypical deliverables for this domain: ${playbook.deliverables.join("; ")}\n${playbook.buildsCode ? "" : "This domain produces documents and plans, NOT software. Do not plan any coding sections.\n"}\nReturn every requirement, then the sections in execution order that together deliver all of them.`,
+        instructions: `You break a student project into simple, sequential steps. ${STEP_TITLES} ${ROADMAP_RULES} Each section must build on the previous one. The FIRST section must be titled 'Problem Statement' and have kind 'overview' — it is an explanation-only section (problem, solution, approach, objective), never code. AT MOST ONE section may have kind 'structure' (the project folder/file layout) — never plan two structure sections, and never repeat the folder tree in another section. ${playbook.planInstructions} Keep 'question' and 'objective' in plain, short language too.`,
+        input: `Project: ${data.title}\nStudent's own idea: ${data.idea || "none given"}\nDescription: ${data.description}\nDomain: ${data.domain}\n${data.jobDescription ? `Job description this project must prove skills for:\n"""\n${data.jobDescription}\n"""\n` : ""}Tech stack: ${data.techStack.join(", ")}\nDataset: ${data.dataset ? `${data.dataset.name} (${data.dataset.source}, ${data.dataset.format})` : "none"}\nExamples of what projects in this domain produce (ideas only, not a list of steps): ${playbook.deliverables.join("; ")}\n${playbook.buildsCode ? "" : "This domain produces documents and plans, NOT software. Do not plan any coding sections.\n"}\nReturn every requirement, then the sections in execution order that together deliver all of them.`,
 
-        schema: obj({
-          requirements: { type: "array", items: obj({ title: str, detail: str }) },
-          sections: {
-            type: "array",
-            items: obj({
-              title: str,
-              question: str,
-              objective: str,
-              kind: str,
-              covers: { type: "array", items: { type: "integer" } },
-            }),
-          },
-        }),
+        schema: planSchema,
       });
     }
 
@@ -451,6 +462,98 @@ export const createGuidedProject = createServerFn({ method: "POST" })
     return { projectId: project.id };
   });
 
+/** Plans the unbuilt steps of a project again. Everything already built stays as it is. */
+export const updateSteps = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ projectId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const [{ data: project }, { data: steps }, { data: files }] = await Promise.all([
+      supabase
+        .from("projects")
+        .select("id,name,idea,description,domain,tech_stack,dataset")
+        .eq("id", data.projectId)
+        .eq("user_id", userId)
+        .maybeSingle(),
+      supabase
+        .from("build_sections")
+        .select("id,position,title,objective,kind,status")
+        .eq("project_id", data.projectId)
+        .order("position"),
+      supabase
+        .from("project_workspace_entries")
+        .select("path,type")
+        .eq("project_id", data.projectId),
+    ]);
+    if (!project || !steps?.length) throw new Error("Project not found.");
+    if (project.domain === "project_management")
+      throw new Error("Project management plans always use the same deliverables.");
+
+    const playbook = getPlaybook(project.domain);
+    const kept = steps.filter(isKeptStep);
+    const replaced = steps.filter((step) => !isKeptStep(step));
+    const describe = (list: typeof steps) =>
+      list.map((step) => `- ${step.title}: ${step.objective ?? ""}`).join("\n") || "none";
+    const paths = (files ?? []).filter((f) => f.type !== "directory").map((f) => `- ${f.path}`);
+    const dataset = project.dataset as { name?: string; source?: string } | null;
+
+    const plan = await generateJson<{
+      requirements: PlannedRequirement[];
+      sections: PlannedStep[];
+    }>({
+      usage: { userId, projectId: project.id, feature: "plan_sections" },
+      name: "remaining_plan",
+      instructions: `You plan the remaining steps of a student project that has already started. ${STEP_TITLES} ${ROADMAP_RULES} ${playbook.planInstructions} THIS PROJECT HAS ALREADY STARTED, and these rules win over the ones above: the KEPT STEPS stay exactly as they are, so never return them, an overview, or a 'structure' section. In \`requirements\`, list only what the kept steps do not already deliver. In \`sections\`, return only the steps that come after the kept ones, all with kind 'step'; every requirement must be covered by one of them, including the first. The OLD UNBUILT STEPS are being replaced: keep their good ideas, but do not copy their number. When PROJECT FILES are listed, build the steps around those exact files, name the file each step writes in its 'objective', and leave no planned file without a step. Return two empty lists only if the kept steps already deliver the whole project. Keep 'question' and 'objective' in plain, short language.`,
+      input: `Project: ${project.name}\nStudent's own idea: ${project.idea || "none given"}\nDescription: ${project.description ?? ""}\nDomain: ${project.domain}\nTech stack: ${((project.tech_stack as string[] | null) ?? []).join(", ")}\nDataset: ${dataset?.name ? `${dataset.name} (${dataset.source ?? ""})` : "none"}\n${playbook.buildsCode ? "" : "This domain produces documents and plans, NOT software. Do not plan any coding sections.\n"}\nKEPT STEPS:\n${describe(kept)}\n\nOLD UNBUILT STEPS:\n${describe(replaced)}\n\nPROJECT FILES:\n${paths.join("\n") || "none yet"}`,
+      schema: planSchema,
+    });
+
+    const next = buildRemainingSteps(plan.sections, plan.requirements);
+    // An empty plan is only right when nothing was left to build.
+    if (!next.length) {
+      if (replaced.length) throw new Error("The steps could not be updated. Please try again.");
+      return { total: kept.length };
+    }
+
+    const start = Math.max(-1, ...kept.map((step) => step.position)) + 1;
+    const { data: added, error } = await supabase
+      .from("build_sections")
+      .insert(
+        next.map((step, index) => ({
+          ...step,
+          user_id: userId,
+          project_id: project.id,
+          position: start + index,
+          status: "pending",
+        })),
+      )
+      .select("id");
+    if (error || !added) throw new Error("The new steps could not be saved.");
+
+    if (replaced.length) {
+      // Only steps that are still unbuilt, in case one was generated in another tab meanwhile.
+      const { error: removeError } = await supabase
+        .from("build_sections")
+        .delete()
+        .in(
+          "id",
+          replaced.map((step) => step.id),
+        )
+        .eq("status", "pending");
+      if (removeError) {
+        await supabase
+          .from("build_sections")
+          .delete()
+          .in(
+            "id",
+            added.map((step) => step.id),
+          );
+        throw new Error("The steps could not be updated. Please try again.");
+      }
+    }
+    return { total: kept.length + next.length };
+  });
+
 /* ------------------------------------------------------------------ */
 /* 4. Generate / fix a single section                                  */
 /* ------------------------------------------------------------------ */
@@ -462,6 +565,7 @@ const sectionFields = {
     items: obj({
       title: str,
       code: str,
+      concept: strArray,
       explanation: strArray,
       why: strArray,
       parameters: {
@@ -575,20 +679,16 @@ async function loadContext(supabase: { from: (t: string) => any }, sectionId: st
     )
     .join("\n\n");
 
-  // The file-planning step must see the whole roadmap, otherwise it can only
-  // guess and falls back to generic names like "01_explore.ipynb".
-  let roadmap = "";
-  if (section.kind === "structure") {
-    const { data: upcoming } = await supabase
-      .from("build_sections")
-      .select("position,title,objective")
-      .eq("project_id", section.project_id)
-      .gt("position", section.position)
-      .order("position");
-    roadmap = ((upcoming ?? []) as SectionRow[])
-      .map((p) => `- Step ${p.position + 1}: ${p.title} — ${p.objective ?? ""}`)
-      .join("\n");
-  }
+  // Every step sees what comes next, so its files and functions fit the steps that use them.
+  const { data: upcoming } = await supabase
+    .from("build_sections")
+    .select("position,title,objective")
+    .eq("project_id", section.project_id)
+    .gt("position", section.position)
+    .order("position");
+  const roadmap = ((upcoming ?? []) as SectionRow[])
+    .map((p) => `- Step ${p.position + 1}: ${p.title} — ${p.objective ?? ""}`)
+    .join("\n");
 
   const playbook = getPlaybook(project.domain as string | null);
 
@@ -599,8 +699,8 @@ async function loadContext(supabase: { from: (t: string) => any }, sectionId: st
   } | null;
   const codeComplexity =
     (project.code_complexity as "easy" | "intermediate" | "advanced" | null) ?? "intermediate";
-  const complexityInstruction = `${codeLevelInstructions(codeComplexity)}\n${CODE_ACCURACY_INSTRUCTIONS}`;
-  const brief = `Project: ${project.name}\nDescription: ${project.description ?? ""}\nDomain: ${project.domain}${pm ? `\nIndustry: ${pm.industry}\nMethodology: ${pm.methodology}\nDuration: ${pm.duration}` : ""}\nTech stack: ${(project.tech_stack as string[] | null)?.join(", ") ?? ""}\nDataset: ${dataset ? `${dataset["name"]} — ${dataset["source"]} (${dataset["format"]}, ${dataset["size"]}) ${dataset["url"]}` : "none"}\nTypical deliverables for this domain: ${playbook.deliverables.join("; ")}\n${playbook.buildsCode ? complexityInstruction : "IMPORTANT: this domain produces documents, plans and tables — NOT software. Never write programming code."}\nCONCISENESS RULE: write exactly as much code as the task needs — if something can be done correctly in 3 lines, write 3 lines, never pad it into 100. No filler code, no speculative features, no boilerplate that adds nothing.\nREADABILITY RULE: In every student-facing explanatory sentence, use Markdown **bold** for one or two key terms only. Never put Markdown markers inside generated code, terminal commands, or file contents.\n\nPrevious sections:\n${priorContext || "(this is the first section)"}${roadmap ? `\n\nUPCOMING STEPS (the files you plan must cover every one of these):\n${roadmap}` : ""}`;
+  const complexityInstruction = `${codeLevelInstructions(codeComplexity)}\n${CODE_ACCURACY_INSTRUCTIONS}\n${PROJECT_CONTEXT_INSTRUCTIONS}`;
+  const brief = `Project: ${project.name}\nStudent's own idea: ${project.idea || "none given"}\nDescription: ${project.description ?? ""}\nDomain: ${project.domain}${pm ? `\nIndustry: ${pm.industry}\nMethodology: ${pm.methodology}\nDuration: ${pm.duration}` : ""}\nTech stack: ${(project.tech_stack as string[] | null)?.join(", ") ?? ""}\nDataset: ${dataset ? `${dataset["name"]} — ${dataset["source"]} (${dataset["format"]}, ${dataset["size"]}) ${dataset["url"]}` : "none"}\nTypical deliverables for this domain: ${playbook.deliverables.join("; ")}\n${playbook.buildsCode ? complexityInstruction : "IMPORTANT: this domain produces documents, plans and tables — NOT software. Never write programming code."}\nCONCISENESS RULE: write exactly as much code as the task needs — if something can be done correctly in 3 lines, write 3 lines, never pad it into 100. No filler code, no speculative features, no boilerplate that adds nothing.\nREADABILITY RULE: In every student-facing explanatory sentence, use Markdown **bold** for one or two key terms only. Never put Markdown markers inside generated code, terminal commands, or file contents.\n\nPrevious sections:\n${priorContext || "(this is the first section)"}${roadmap ? `\n\nUPCOMING STEPS (${section.kind === "structure" ? "the files you plan must cover every one of these" : "planned for later; prepare for them, but do not build them now"}):\n${roadmap}` : ""}`;
 
   return {
     section: section as SectionRow & { project_id: string },
@@ -686,6 +786,17 @@ function mergeByPath(files: { path: string; content: string }[]) {
     if (!prev || (f.content ?? "").length > (prev.content ?? "").length) out.set(f.path, f);
   }
   return [...out.values()];
+}
+
+/** The project's files as the student has them now, including their own edits. */
+async function loadSavedFiles(supabase: SupabaseClient<Database>, projectId: string) {
+  const { data, error } = await supabase
+    .from("project_workspace_entries")
+    .select("path,content,type")
+    .eq("project_id", projectId);
+  // Writing code without seeing the project would break what is already there.
+  if (error) throw new Error("Couldn't read your project files. Please try again.");
+  return (data ?? []).filter((entry) => entry.type !== "directory");
 }
 
 export const generateSection = createServerFn({ method: "POST" })
@@ -783,23 +894,16 @@ export const generateSection = createServerFn({ method: "POST" })
     // Code steps write into the files the structure step already planned,
     // never into new files with made-up names.
     const existing =
-      isStructure || !playbook.buildsCode
-        ? []
-        : (
-            (
-              await supabase
-                .from("project_workspace_entries")
-                .select("path,content,type")
-                .eq("project_id", section.project_id)
-            ).data ?? []
-          ).filter((e) => e.type !== "directory");
+      isStructure || !playbook.buildsCode ? [] : await loadSavedFiles(supabase, section.project_id);
     const targets = stepTargets(section.title, existing);
     const fileRule = existing.length
       ? `\n\nEXISTING PROJECT FILES (already created; write ONLY into these exact paths and NEVER create a file with any other name, except .env when a secret is needed):\n${existing
           .map(
             (e) => `- ${e.path}${(e.content ?? "").trim() ? "" : " (empty, waiting for its step)"}`,
           )
-          .join("\n")}${targets.length ? `\nTHIS STEP WRITES INTO: ${targets.join(", ")}` : ""}\n${savedCodeContext(existing)}`
+          .join(
+            "\n",
+          )}${targets.length ? `\nTHIS STEP WRITES INTO: ${targets.join(", ")}` : ""}\n${savedCodeContext(existing, targets)}`
       : "";
 
     const draft = await generateJson<SectionContent>({
@@ -825,16 +929,16 @@ Never mention terminals, command lines, repositories, code files or developer to
     // student ever sees it.
     const reviewed = await generateJson<SectionContent>({
       usage: { userId: context.userId, projectId: section.project_id, feature: "section_review" },
+      effort: playbook.buildsCode ? "medium" : "low",
       name: "section_content",
       instructions: playbook.buildsCode
-        ? `You are a strict code reviewer AND a beginner-friendliness reviewer. Before returning anything, mentally RUN the draft line by line and verify the logic actually produces the intended result: check control flow and conditions, variable definition order, function signatures and argument order, imports, indentation/syntax validity, file paths, edge cases (empty input, missing file, division by zero) and that every variable used is defined earlier. Fix anything that would not run or would give a wrong result. Also review for undefined variables, wrong APIs, data leakage, and continuity breaks with the previous sections. Then SIMPLIFY: rewrite any clever, dense or over-engineered code into the simplest logic that still works efficiently, remove unnecessary abstractions, and rename unclear variables. Ensure the meaningful lines or small groups have inline comments written in the STUDENT'S OWN VOICE (first person, e.g. \`# i filter out the empty rows here\`) — rewrite any formal, instructional or third-person comments into that voice and add missing ones yourself. Then HUMANISE: make the final code look hand-written by a real developer — natural lowercase conversational comments, no mechanical comment-on-every-line, no decorative separators or banner blocks, no boilerplate docstring templates on trivial functions, no repeated formulaic phrasing, varied comment length, natural blank-line grouping, and short practical variable names. Strip anything that smells machine-generated while keeping the code correct and easy to follow. ${EXPLANATION_REVIEW} Enforce the SIMPLICITY CONTRACT: the final code must be beginner-readable WITHOUT losing logic — never delete validation, edge-case handling or real computation while simplifying; unpack dense one-liners into named steps and replace clever tricks with plain loops and if/else, keeping behaviour identical. Respect the CODE LEVEL in the brief: at the ESSENTIAL (easy) level, rewrite anything a first-year student could not follow (classes, decorators, comprehensions, lambdas, chained methods, advanced library features) into plain beginner code. For notebooks, split any cell longer than about 15 lines into several small cells with one idea each. Return the corrected, final version in the same shape, keeping everything already correct. Preserve COMPLETE actual content in files for every generated file, never blank it. For a structure step preserve empty source modules, tests and notebooks; only README, dependency files and .gitignore receive setup contents. Do not generate implementation code during setup review. For other steps files must contain the complete updated files, not fragments. Keep terminal commands separate.`
+        ? `You are a strict code reviewer AND a beginner-friendliness reviewer. Before returning anything, mentally RUN the draft line by line and verify the logic actually produces the intended result: check control flow and conditions, variable definition order, function signatures and argument order, imports, indentation/syntax validity, file paths, edge cases (empty input, missing file, division by zero) and that every variable used is defined earlier. Fix anything that would not run or would give a wrong result. ${CODE_CHECK_INSTRUCTIONS} Also review for undefined variables, wrong APIs, data leakage, and continuity breaks with the previous sections. Then SIMPLIFY: rewrite any clever, dense or over-engineered code into the simplest logic that still works efficiently, remove unnecessary abstractions, and rename unclear variables. Ensure the meaningful lines or small groups have inline comments written in the STUDENT'S OWN VOICE (first person, e.g. \`# i filter out the empty rows here\`) — rewrite any formal, instructional or third-person comments into that voice and add missing ones yourself. Then HUMANISE: make the final code look hand-written by a real developer — natural lowercase conversational comments, no mechanical comment-on-every-line, no decorative separators or banner blocks, no boilerplate docstring templates on trivial functions, no repeated formulaic phrasing, varied comment length, natural blank-line grouping, and short practical variable names. Strip anything that smells machine-generated while keeping the code correct and easy to follow. ${EXPLANATION_REVIEW} Enforce the SIMPLICITY CONTRACT: the final code must be beginner-readable WITHOUT losing logic — never delete validation, edge-case handling or real computation while simplifying; unpack dense one-liners into named steps and replace clever tricks with plain loops and if/else, keeping behaviour identical. Respect the CODE LEVEL in the brief: at the ESSENTIAL (easy) level, rewrite anything a first-year student could not follow (classes, decorators, comprehensions, lambdas, chained methods, advanced library features) into plain beginner code. For notebooks, split any cell longer than about 15 lines into several small cells with one idea each. Return the corrected, final version in the same shape, keeping everything already correct. Preserve COMPLETE actual content in files for every generated file, never blank it. For a structure step preserve empty source modules, tests and notebooks; only README, dependency files and .gitignore receive setup contents. Do not generate implementation code during setup review. For other steps files must contain the complete updated files, not fragments. Keep terminal commands separate.`
         : `You are a strict reviewer of professional project documents. Check the draft for vague or placeholder content, missing owners, dates, dependencies or numbers, unrealistic estimates, and breaks in continuity with the previous sections. Remove any programming code entirely and make every table concrete and specific to this project. MERGE INTO ONE PIECE: the result must contain EXACTLY ONE block holding the whole deliverable as one continuous document — if the draft split it into parts, stages or several blocks, join them in reading order into a single block, delete every 'Part 1 / Part 2 / continued' label and any instruction to create the same file more than once, and merge split tables back into one complete table with all rows together. The block \`title\` is the deliverable's own name with no numbering, and \`file\` is a plain office file name with no section or sheet suffix (e.g. 'Project Charter.docx', 'Risk Register.xlsx'). Keep the document formatted as markdown headings, paragraphs, bullets and pipe tables. ${EXPLANATION_REVIEW}`,
 
       input: `${brief}\n\n${playbook.buildsCode ? `${selectedLevelInstruction}\n${CODE_ACCURACY_INSTRUCTIONS}\n${continuityAndVerification}\n${isStructure ? `${task}\nSETUP REVIEW: Keep source modules, tests and notebooks empty at this planning step. Do not add finished code while reviewing the structure.\n` : ""}` : ""}CURRENT SECTION ${section.position + 1}: ${section.title}\nObjective: ${section.objective ?? ""}${fileRule}\n\nDRAFT TO REVIEW:\n${JSON.stringify(draft)}`,
       schema: sectionSchema,
     });
 
-    reviewed.blocks = trimExplanations(reviewed.blocks ?? []);
     const remap = pathRemapper(existing, targets);
     for (const b of reviewed.blocks ?? []) if (b.file) b.file = remap(b.file);
     const finalFiles = mergeByPath(
@@ -906,6 +1010,11 @@ export const fixSectionError = createServerFn({ method: "POST" })
       .map((b, i) => `Part ${i + 1}: ${b.title}${b.file ? ` (${b.file})` : ""}\n${b.code ?? ""}`)
       .join("\n\n");
 
+    const partFiles = currentBlocks.map((b) => (b.file ?? "").split(" — ")[0]?.trim() ?? "");
+    const savedFiles = playbook.buildsCode
+      ? `\n\n${savedCodeContext(await loadSavedFiles(supabase, section.project_id), partFiles)}`
+      : "";
+
     const fixed = await generateJson<{
       language: string;
       diagnosis: string;
@@ -928,11 +1037,13 @@ export const fixSectionError = createServerFn({ method: "POST" })
       }[];
     }>({
       usage: { userId: context.userId, projectId: section.project_id, feature: "section_fix" },
+      effort: playbook.buildsCode ? "medium" : "low",
       name: "section_fix",
       instructions: playbook.buildsCode
-        ? "The student hit an error running this section's code. NEVER rewrite or replace the whole section: the original parts stay exactly as they are. Instead, identify ONLY the parts that actually caused the problem and return a corrected copy of each one in `fixed_blocks`, one entry per affected part, with `part_number` = that part's original number (1-based) and `title` = its original title. If more than one part is affected, return one entry per affected part. Do not include parts you did not change. Each fixed part must contain the COMPLETE corrected code for that part (not a diff), with `file` and `action` copied from the original part, plus `explanation` = 1-2 short bullets naming the exact line, name or value that changed and what it does now. Before returning, mentally run the corrected code and check logic, variable order, imports and continuity with the other parts. MARK THE FIX IN THE CODE: put a short inline comment on (or directly above) each changed or added line, in the language's comment syntax, starting with `FIX:` and written in the student's own first-person voice — e.g. `# FIX: i convert this to int so the comparison works`. Where a line was deleted, leave a one-line comment in its place such as `# FIX: removed <old line> because it crashed`. Keep the existing teaching comments; do not mark unchanged lines. ALSO fill: `error_explained` = 1-2 plain sentences explaining the error message in student language; `diagnosis` = 1-2 plain sentences on the root cause; and `changes` with one entry per edit: `file` = the exact file the student must edit (always fill it); `part` = the part title or function you touched; `what_changed`; `why`; `removed` = the EXACT old lines you deleted or replaced (one per array item, no leading - sign, empty when you only added); `added` = the EXACT new lines including their `FIX:` comments (no leading + sign, empty when you only deleted). Never leave `changes` empty when you edited anything."
+        ? `${CODE_CHECK_INSTRUCTIONS} ` +
+          "The student hit an error running this section's code. NEVER rewrite or replace the whole section: the original parts stay exactly as they are. Instead, identify ONLY the parts that actually caused the problem and return a corrected copy of each one in `fixed_blocks`, one entry per affected part, with `part_number` = that part's original number (1-based) and `title` = its original title. If more than one part is affected, return one entry per affected part. Do not include parts you did not change. Each fixed part must contain the COMPLETE corrected code for that part (not a diff), with `file` and `action` copied from the original part, plus `explanation` = 1-2 short bullets naming the exact line, name or value that changed and what it does now. Before returning, mentally run the corrected code and check logic, variable order, imports and continuity with the other parts. MARK THE FIX IN THE CODE: put a short inline comment on (or directly above) each changed or added line, in the language's comment syntax, starting with `FIX:` and written in the student's own first-person voice — e.g. `# FIX: i convert this to int so the comparison works`. Where a line was deleted, leave a one-line comment in its place such as `# FIX: removed <old line> because it crashed`. Keep the existing teaching comments; do not mark unchanged lines. ALSO fill: `error_explained` = 1-2 plain sentences explaining the error message in student language; `diagnosis` = 1-2 plain sentences on the root cause; and `changes` with one entry per edit: `file` = the exact file the student must edit (always fill it); `part` = the part title or function you touched; `what_changed`; `why`; `removed` = the EXACT old lines you deleted or replaced (one per array item, no leading - sign, empty when you only added); `added` = the EXACT new lines including their `FIX:` comments (no leading + sign, empty when you only deleted). Never leave `changes` empty when you edited anything."
         : "The student reported a problem with this deliverable. NEVER rewrite the whole deliverable: the original parts stay as they are. Identify ONLY the parts that were wrong and return a corrected copy of each in `fixed_blocks`, with `part_number` = the original part number (1-based), the original `title`, the COMPLETE corrected content in `code` (markdown tables where relevant), `file` and `action` copied from the original part, and `explanation` = 1-2 short bullets naming exactly what changed. Write no programming code. Mark edits inside the content with short `(Updated: ...)` and `(Removed: ...)` notes. ALSO fill `error_explained` (1-2 plain sentences restating the reported problem), `diagnosis` (1-2 plain sentences on what was wrong) and `changes` with one entry per edit: `file` = the document/sheet to update (always fill it); `part`; `what_changed`; `why`; `removed` = exact old lines/rows removed (empty if none); `added` = exact new lines/rows (empty if none). Never leave `changes` empty when you edited anything.",
-      input: `${brief}\n\nCURRENT SECTION ${section.position + 1}: ${section.title}\n\nEXISTING PARTS (do not rewrite these — only return corrected copies of the broken ones):\n${partsList || section.code || ""}\n\nPREVIOUS FIX ROUNDS ALREADY APPLIED: ${previousRounds.length}\n\nPROBLEM REPORTED BY THE STUDENT:\n${data.errorText}`,
+      input: `${brief}\n\nCURRENT SECTION ${section.position + 1}: ${section.title}\n\nEXISTING PARTS (do not rewrite these — only return corrected copies of the broken ones):\n${partsList || section.code || ""}${savedFiles}\n\nPREVIOUS FIX ROUNDS ALREADY APPLIED: ${previousRounds.length}\n\nPROBLEM REPORTED BY THE STUDENT:\n${data.errorText}`,
       schema: fixSchema,
     });
 

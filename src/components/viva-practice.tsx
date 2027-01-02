@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Check, Loader2, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import mentorMark from "@/assets/mentor-mark.png";
+import mentorMark from "@/assets/mentor-mark.webp";
 import { withMeter } from "@/components/credit-meter";
 import { cn } from "@/lib/utils";
 import {

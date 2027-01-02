@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   AlertTriangle,
   ArrowRight,
+  BookOpen,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -35,6 +36,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { withMeter } from "@/components/credit-meter";
+import { ACTION_LABELS } from "@/lib/credit-costs";
 import { CodeBlock } from "@/components/code-block";
 import { LiveCodeEditor } from "@/components/live-code-editor";
 import { ProjectFolderSetup } from "@/components/project-folder-setup";
@@ -48,6 +50,17 @@ import { NotebookView } from "@/components/notebook-cell";
 import "@/components/build-part.css";
 import { readExplanation } from "@/lib/explanations";
 import { DocSheet } from "@/components/doc-sheet";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -58,7 +71,7 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
-import { fixSectionError, generateSection } from "@/lib/builder.functions";
+import { fixSectionError, generateSection, updateSteps } from "@/lib/builder.functions";
 import { asDataset, datasetFacts } from "@/lib/dataset";
 import { getPlaybook, type DomainPlaybook } from "@/lib/domain-playbooks";
 import { type OfficeApp } from "@/lib/file-guidance";
@@ -104,6 +117,7 @@ export const Route = createFileRoute("/_authenticated/projects/$projectId/build"
 });
 
 interface Block {
+  concept?: string[];
   title: string;
   code: string;
   explanation: string[];
@@ -256,12 +270,13 @@ function BuildPage() {
     queryFn: async () => {
       const { data } = await supabase
         .from("projects")
-        .select("domain,name,pm_profile,dataset")
+        .select("domain,name,pm_profile,dataset,status")
         .eq("id", projectId)
         .maybeSingle();
       return {
         domain: (data?.domain as string | null) ?? null,
         name: (data?.name as string | null) ?? null,
+        completed: data?.status === "completed",
         pm:
           (data?.pm_profile as {
             industry?: string;
@@ -275,6 +290,7 @@ function BuildPage() {
   const domain = meta?.domain ?? null;
   const playbook = getPlaybook(domain);
   const generate = withMeter("generate_section", useServerFn(generateSection));
+  const update = withMeter("update_steps", useServerFn(updateSteps));
   const fix = withMeter("fix_section", useServerFn(fixSectionError));
 
   const [openId, setOpenId] = useState<string | null>(null);
@@ -301,6 +317,16 @@ function BuildPage() {
     },
     onError: (error: unknown) =>
       toast.error(error instanceof Error ? error.message : "Generation failed."),
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: () => update({ data: { projectId } }),
+    onSuccess: async ({ total }) => {
+      await invalidate();
+      toast.success(`Steps updated. Your project now has ${total}.`);
+    },
+    onError: (error: unknown) =>
+      toast.error(error instanceof Error ? error.message : "Couldn't update the steps."),
   });
 
   // The overview is the orientation page for a new project. Generate it once
@@ -405,6 +431,37 @@ function BuildPage() {
           </span>
           <span>{percent}%</span>
         </div>
+        {meta && !meta.completed && domain !== "project_management" && sections.length ? (
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-3"
+                disabled={updateMutation.isPending || generateMutation.isPending}
+              >
+                <RefreshCw className={cn("h-4 w-4", updateMutation.isPending && "animate-spin")} />
+                {updateMutation.isPending ? "Updating steps…" : "Update steps"}
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent className="settings-dialog">
+              <AlertDialogHeader>
+                <AlertDialogTitle>Plan the remaining steps again?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Steps you haven’t built are replaced with as many as your project needs. Steps
+                  you’ve built, and your files, stay the same. This uses about{" "}
+                  {ACTION_LABELS["update_steps"]?.estimate} credits.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={() => updateMutation.mutate()}>
+                  Update steps
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        ) : null}
       </header>
 
       {meta?.dataset ? (
@@ -475,7 +532,10 @@ function BuildPage() {
                 setOpenId((v) => (v === section.id ? null : section.id));
                 if (openId !== section.id) setEditor({ sectionId: section.id, path: null });
               }}
-              generating={generateMutation.isPending && generateMutation.variables === section.id}
+              generating={
+                (generateMutation.isPending && generateMutation.variables === section.id) ||
+                (updateMutation.isPending && section.status === "pending")
+              }
               fixing={fixMutation.isPending && fixMutation.variables?.sectionId === section.id}
               onGenerate={() => generateMutation.mutate(section.id)}
               onFix={(errorText) => fixMutation.mutate({ sectionId: section.id, errorText })}
@@ -883,16 +943,27 @@ function BlockExplanation({
   hasCode: boolean;
   showAll?: boolean;
 }) {
-  const { what, why, example } = readExplanation(block);
-  if (!what.length && !why.length && !example) return null;
+  const { concept, what, why, example } = readExplanation(block);
+  if (!concept.length && !what.length && !why.length && !example) return null;
   return (
     <div className="overview-brief grid gap-4">
+      {concept.length ? (
+        <BriefCard
+          eyebrow="The idea"
+          title="Understand the concept"
+          tone={{ ...briefTone("goal"), icon: BookOpen }}
+          lines={concept}
+          limit={4}
+          showAll={showAll}
+        />
+      ) : null}
       {what.length ? (
         <BriefCard
           eyebrow="How it works"
           title={hasCode ? "What this code does" : "What this covers"}
           tone={briefTone("solution")}
           lines={what}
+          limit={6}
           showAll={showAll}
         />
       ) : null}
@@ -902,7 +973,6 @@ function BlockExplanation({
           title="Why it matters"
           tone={briefTone("problem")}
           lines={why}
-          limit={1}
           showAll={showAll}
         />
       ) : null}
@@ -920,8 +990,8 @@ function BlockExplanation({
 
 /** Ends every step with what now exists and what comes next. */
 function StepRecap({ recap, showAll = false }: { recap: Walkthrough; showAll?: boolean }) {
-  const finished = (recap.completed ?? []).slice(0, 3);
-  const next = (recap.whats_next ?? []).slice(0, 2);
+  const finished = recap.completed ?? [];
+  const next = recap.whats_next ?? [];
   const analogy = recap.analogy?.trim();
   if (!finished.length && !next.length) return null;
   return (
@@ -932,7 +1002,7 @@ function StepRecap({ recap, showAll = false }: { recap: Walkthrough; showAll?: b
           title="What you finished"
           tone={briefTone("goal")}
           lines={analogy ? [...finished, `**Think of it like:** ${analogy}`] : finished}
-          limit={finished.length}
+          limit={6}
           showAll={showAll}
         />
       ) : null}

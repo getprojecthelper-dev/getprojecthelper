@@ -1,5 +1,5 @@
 import { ArrowLeft, Eye, EyeOff, Loader2 } from "lucide-react";
-import brandMark from "@/assets/mentor-mark.png";
+import brandMark from "@/assets/mentor-mark.webp";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";

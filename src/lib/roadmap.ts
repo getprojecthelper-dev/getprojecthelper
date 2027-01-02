@@ -60,3 +60,19 @@ export function buildRoadmap(
     return { title, question, objective, kind: "step" };
   });
 }
+
+/** Steps a new plan must not touch: anything already made, plus the explanation and the folders. */
+export const isKeptStep = (step: { status: string; kind: string }) =>
+  step.status !== "pending" || step.kind !== "step";
+
+/** The steps that replace the unbuilt ones in a project that has already started. */
+export function buildRemainingSteps(
+  sections: PlannedStep[],
+  requirements: PlannedRequirement[],
+): RoadmapStep[] {
+  // Stands in for the steps being kept, so the first new one isn't read as the explanation.
+  const kept: PlannedStep = { title: "", question: "", objective: "", kind: "overview" };
+  return buildRoadmap([kept, ...sections], requirements, false)
+    .slice(1)
+    .map((step) => ({ ...step, kind: "step" }));
+}

@@ -4,18 +4,15 @@
  */
 export const ICON_NAMES = [
   "account_balance_wallet",
-  "add_circle",
   "arrow_back",
   "arrow_forward",
   "bolt",
   "dashboard",
   "description",
   "home",
-  "lock",
   "logout",
   "record_voice_over",
   "settings",
-  "shopping_bag",
   "support_agent",
   "tune",
 ] as const;

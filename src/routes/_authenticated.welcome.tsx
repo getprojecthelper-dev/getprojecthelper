@@ -4,6 +4,7 @@ import { ArrowRight, ChevronDown, ChevronRight, Github } from "lucide-react";
 import { Fragment, useState, type CSSProperties } from "react";
 
 import { MaterialIcon } from "@/components/material-icon";
+import { IdeaArt, JobArt, ReadyArt, SuggestArt } from "@/components/start-art";
 import { MAX_TRACK_STEPS, StepTrack } from "@/components/step-track";
 import { useIsAdmin } from "@/hooks/use-is-admin";
 import { usePremadeAvailability } from "@/hooks/use-site-availability";
@@ -167,13 +168,38 @@ function OtherProjects({ list, total }: { list: ProjectOverview[]; total: number
   );
 }
 
+/** The three ways to begin, each opening its own starting screen. */
+const START_WAYS = [
+  {
+    start: "idea",
+    title: "I have an idea",
+    detail: "Describe it in a sentence. We’ll turn it into a step-by-step plan.",
+    action: "Write my idea",
+    Art: IdeaArt,
+  },
+  {
+    start: "suggest",
+    title: "Suggest one for me",
+    detail: "Pick a subject and a level, then choose from projects that fit.",
+    action: "See suggestions",
+    Art: SuggestArt,
+  },
+  {
+    start: "job",
+    title: "I’m aiming for a job",
+    detail: "Paste the job description to build a project that shows its skills.",
+    action: "Use a job description",
+    Art: JobArt,
+  },
+] as const;
+
 function StartSomething({ first }: { first: boolean }) {
   const availability = usePremadeAvailability();
   const { isAdmin } = useIsAdmin();
   const buyOpen = canOpenPremade(availability.data === true, isAdmin);
   const buy = (detail: string) => (
     <>
-      <MaterialIcon name={buyOpen ? "shopping_bag" : "lock"} />
+      <ReadyArt locked={!buyOpen} />
       <span className="min-w-0">
         <span className="workspace-home__label">Buy a ready-made project</span>
         <span className="workspace-home__detail">{detail}</span>
@@ -184,28 +210,39 @@ function StartSomething({ first }: { first: boolean }) {
   return (
     <section aria-labelledby="start-project">
       <div className="workspace-home__section-head">
-        <h2 id="start-project">{first ? "Choose how to start" : "Start a new project"}</h2>
+        <h2 id="start-project">{first ? "How do you want to start?" : "Start a new project"}</h2>
       </div>
-      <div className="workspace-home__choices">
-        <Link to="/new-project" className="workspace-home__choice">
-          <MaterialIcon name="add_circle" />
-          <span className="min-w-0">
-            <span className="workspace-home__label">Build your own</span>
-            <span className="workspace-home__detail">
-              Start from an idea, a suggestion or a job description.
+      <div className="workspace-home__starts">
+        {START_WAYS.map(({ start, title, detail, action, Art }) => (
+          <Link
+            key={start}
+            to="/new-project"
+            search={{ start }}
+            className={`workspace-home__start is-${start}`}
+          >
+            <span className="workspace-home__start-art">
+              <Art />
             </span>
-          </span>
-        </Link>
-        {buyOpen ? (
-          <Link to="/premade" className="workspace-home__choice">
-            {buy("Pay once and follow a guided project.")}
+            <span className="workspace-home__start-text">
+              <span className="workspace-home__start-title">{title}</span>
+              <span className="workspace-home__detail">{detail}</span>
+              <span className="workspace-home__start-action">
+                {action} <ArrowRight aria-hidden="true" />
+              </span>
+            </span>
           </Link>
-        ) : (
-          <div className="workspace-home__choice is-closed">
-            {buy("Not open yet. You can build your own for now.")}
-          </div>
-        )}
+        ))}
       </div>
+      {buyOpen ? (
+        <Link to="/premade" className="workspace-home__buy">
+          {buy("Pay once and follow a guided project.")}
+          <ChevronRight aria-hidden="true" />
+        </Link>
+      ) : (
+        <div className="workspace-home__buy is-closed">
+          {buy("Not open yet. Start with one of the options above for now.")}
+        </div>
+      )}
     </section>
   );
 }

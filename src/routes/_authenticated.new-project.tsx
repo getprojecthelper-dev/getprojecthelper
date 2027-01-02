@@ -38,8 +38,17 @@ import { canContinueWithoutDataset } from "@/lib/dataset";
 import { DOMAINS } from "@/lib/project-domain";
 import { cn } from "@/lib/utils";
 
+/** The ways to begin; the workspace home links straight to each one. */
+const START_MODES = ["idea", "suggest", "job"] as const;
+type StartMode = (typeof START_MODES)[number];
+
 export const Route = createFileRoute("/_authenticated/new-project")({
-  validateSearch: (search: Record<string, unknown>): { idea?: string; pick?: string } => ({
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { idea?: string; pick?: string; start?: StartMode } => ({
+    ...(START_MODES.includes(search["start"] as StartMode)
+      ? { start: search["start"] as StartMode }
+      : {}),
     ...(typeof search["idea"] === "string" ? { idea: search["idea"].slice(0, 600) } : {}),
     // The router parses JSON-looking values, so a pick may arrive as an object.
     ...(typeof search["pick"] === "string"
@@ -131,7 +140,7 @@ const marketLabel = (score: number) =>
 const marketTier = (score: number) => (score >= 80 ? "high" : score >= 60 ? "solid" : "niche");
 
 function NewProject() {
-  const { idea: initialIdea, pick: initialPick } = Route.useSearch();
+  const { idea: initialIdea, pick: initialPick, start } = Route.useSearch();
   const navigate = useNavigate();
   const userId = useAuth().user?.id ?? "guest";
   const suggest = withMeter("suggest_projects", useServerFn(suggestProjects));
@@ -140,7 +149,7 @@ function NewProject() {
   const create = withMeter("create_project", useServerFn(createGuidedProject));
 
   const [step, setStep] = useState(0);
-  const [mode, setMode] = useState<"idea" | "suggest" | "job">("idea");
+  const [mode, setMode] = useState<StartMode>(start ?? "idea");
   const [difficulty, setDifficulty] = useState<Difficulty>("intermediate");
   const [idea, setIdea] = useState(initialIdea ?? "");
   const ideaRef = useRef<HTMLTextAreaElement>(null);

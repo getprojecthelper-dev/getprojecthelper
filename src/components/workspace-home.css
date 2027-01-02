@@ -184,8 +184,7 @@
   padding-inline: 1.5rem 1rem;
 }
 
-.workspace-home__shortcuts > a,
-.workspace-home__choice {
+.workspace-home__shortcuts > a {
   display: flex;
   min-width: 0;
   align-items: center;
@@ -195,7 +194,6 @@
 }
 
 .workspace-home__shortcuts > a:hover,
-a.workspace-home__choice:hover,
 .workspace-home__row:hover {
   background: #f3f7fe;
 }
@@ -275,24 +273,116 @@ a.workspace-home__choice:hover,
 }
 
 /* Starting something new */
-.workspace-home__choices {
+/* Ways to start: a picture, a plain title and what happens next */
+.workspace-home__starts {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
 }
 
-.workspace-home__choice {
+.workspace-home__start {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #dadfe6;
+  border-radius: 1.25rem;
+  background: #fff;
+  transition:
+    border-color 150ms var(--home-ease),
+    transform 150ms var(--home-ease);
+}
+
+.workspace-home__start-art {
+  display: grid;
+  place-items: center;
+  background: #e8f0fe;
+}
+
+.workspace-home__start.is-suggest .workspace-home__start-art {
+  background: #e6f4ea;
+}
+
+.workspace-home__start.is-job .workspace-home__start-art {
+  background: #fef3d6;
+}
+
+.workspace-home__start-art svg {
+  display: block;
+  width: 100%;
+  max-width: 17rem;
+  height: auto;
+}
+
+.workspace-home__start-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 1.1rem 1.25rem 1.2rem;
+}
+
+.workspace-home__start-title {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.workspace-home__start-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: auto;
+  padding-top: 0.9rem;
+  color: #1765cc;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.workspace-home__start-action svg {
+  width: 1.05rem;
+  height: 1.05rem;
+  transition: transform 180ms var(--home-ease);
+}
+
+a.workspace-home__start:hover {
+  border-color: #1a73e8;
+}
+
+a.workspace-home__start:active {
+  transform: scale(0.985);
+}
+
+.workspace-home__buy {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1rem;
   border: 1px solid #dadfe6;
   border-radius: 1rem;
   background: #fff;
+  padding: 0.75rem 1.25rem;
 }
 
-a.workspace-home__choice:hover {
-  border-color: #a8c7fa;
+.workspace-home__buy > svg:first-child {
+  width: 4rem;
+  height: auto;
+  flex: 0 0 auto;
 }
 
-.workspace-home__choice.is-closed .material-symbols-rounded {
+.workspace-home__buy > svg:last-child {
+  width: 1.2rem;
+  margin-left: auto;
+  flex: 0 0 auto;
   color: #6b7482;
+}
+
+a.workspace-home__buy:hover {
+  border-color: #a8c7fa;
+  background: #f3f7fe;
+}
+
+.workspace-home__buy.is-closed {
+  background: transparent;
 }
 
 .workspace-home__message {
@@ -332,8 +422,27 @@ a.workspace-home__choice:hover {
   }
 
   .workspace-home__shortcuts,
-  .workspace-home__choices {
+  .workspace-home__starts {
     grid-template-columns: 1fr;
+  }
+
+  /* Picture beside the text, so all three ways fit on one phone screen. */
+  .workspace-home__start {
+    flex-direction: row;
+  }
+
+  .workspace-home__start-art {
+    width: 34%;
+    flex: 0 0 auto;
+  }
+
+  .workspace-home__start-text {
+    min-width: 0;
+    padding: 0.9rem 1rem;
+  }
+
+  .workspace-home__start-action {
+    padding-top: 0.5rem;
   }
 
   .workspace-home__current-main {
@@ -425,20 +534,9 @@ a.workspace-home__choice:hover {
 
 /* Feedback */
 .workspace-home__action:active,
-a.workspace-home__choice:active {
-  transform: scale(0.98);
-}
-
-.workspace-home a.workspace-home__choice {
-  transition:
-    background-color 150ms var(--home-ease),
-    border-color 150ms var(--home-ease),
-    transform 150ms var(--home-ease);
-}
-
 .workspace-home__action svg,
 .workspace-home__row > svg,
-.workspace-home__choice .material-symbols-rounded {
+.start-art__move {
   transition: transform 180ms var(--home-ease);
 }
 
@@ -448,12 +546,12 @@ a.workspace-home__choice:active {
     transform: translateX(3px);
   }
 
-  a.workspace-home__choice[href="/new-project"]:hover .material-symbols-rounded {
-    transform: rotate(90deg);
+  .workspace-home__start:hover .workspace-home__start-action svg {
+    transform: translateX(3px);
   }
 
-  a.workspace-home__choice[href="/premade"]:hover .material-symbols-rounded {
-    transform: translateY(-2px);
+  .workspace-home__start:hover .start-art__move {
+    transform: translateY(-5px);
   }
 }
 

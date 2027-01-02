@@ -4,6 +4,7 @@ import { Search, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import "@/components/header-idea-search.css";
+import { TurnstileWidget } from "@/components/turnstile-widget";
 import { suggestIdeasForSearch, type IdeaSuggestion } from "@/lib/idea-search.functions";
 
 const DEBOUNCE_MS = 650;
@@ -22,6 +23,13 @@ export function HeaderIdeaSearch({ signedIn }: { signedIn: boolean }) {
   const [active, setActive] = useState(-1);
   const requestId = useRef(0);
   const shown = useRef<string[]>([]);
+  // The search is open to everyone, so the server asks for a human check
+  // before its first AI call. The check only loads once it is asked for.
+  const [needsCheck, setNeedsCheck] = useState(false);
+  const [checkReset, setCheckReset] = useState(0);
+  const [checkTick, setCheckTick] = useState(0);
+  const checkToken = useRef<string | null>(null);
+  const failedChecks = useRef(0);
 
   useEffect(() => {
     const q = query.trim();
@@ -36,7 +44,29 @@ export function HeaderIdeaSearch({ signedIn }: { signedIn: boolean }) {
     setLoading(true);
     const timer = window.setTimeout(async () => {
       try {
-        const result = await suggest({ data: { query: q, exclude: shown.current } });
+        const token = checkToken.current;
+        checkToken.current = null;
+        const result = await suggest({
+          data: { query: q, exclude: shown.current, ...(token ? { token } : {}) },
+        });
+        if (result.needsCheck) {
+          // A token that was sent and refused is spent, so ask for a new one.
+          if (token) {
+            failedChecks.current += 1;
+            if (failedChecks.current < 3) setCheckReset((n) => n + 1);
+          }
+          setNeedsCheck(true);
+          if (id !== requestId.current) return;
+          setIdeas([]);
+          setNotice(
+            failedChecks.current >= 3
+              ? "We couldn't confirm you're human. Please reload the page and try again."
+              : "Checking you're human…",
+          );
+          return;
+        }
+        failedChecks.current = 0;
+        setNeedsCheck(false);
         if (id !== requestId.current) return;
         shown.current = [...new Set([...shown.current, ...result.ideas.map((idea) => idea.title)])].slice(-200);
         setIdeas(result.ideas);
@@ -60,7 +90,7 @@ export function HeaderIdeaSearch({ signedIn }: { signedIn: boolean }) {
       window.clearTimeout(timer);
       ++requestId.current;
     };
-  }, [query, suggest]);
+  }, [query, suggest, checkTick]);
 
   useEffect(() => {
     const close = (e: PointerEvent) => {
@@ -174,6 +204,17 @@ export function HeaderIdeaSearch({ signedIn }: { signedIn: boolean }) {
                 ))}
           </ul>
           {notice ? <p className="idea-search__notice">{notice}</p> : null}
+          {needsCheck ? (
+            <TurnstileWidget
+              action="search"
+              quiet
+              resetKey={checkReset}
+              onToken={(token) => {
+                checkToken.current = token;
+                if (token) setCheckTick((n) => n + 1);
+              }}
+            />
+          ) : null}
         </div>
       ) : null}
     </div>

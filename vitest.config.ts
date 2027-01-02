@@ -36,6 +36,7 @@ export default defineConfig({
       "src/lib/idea-variety.test.ts",
       "src/lib/suggest-projects.test.ts",
       "src/lib/idea-search.functions.test.ts",
+      "src/lib/idea-pass.server.test.ts",
       "src/lib/code-quality.test.ts",
       "src/lib/code-generation.test.ts",
       "src/lib/readme-details.test.ts",

@@ -35,10 +35,13 @@ export function TurnstileWidget({
   action,
   onToken,
   resetKey = 0,
+  quiet = false,
 }: {
-  action: "login" | "signup" | "verify" | "contact" | "issue" | "grievance";
+  action: "login" | "signup" | "verify" | "contact" | "issue" | "grievance" | "search";
   onToken: (token: string | null) => void;
   resetKey?: number;
+  /** Stays hidden unless the visitor has to do something. */
+  quiet?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const widgetId = useRef<string | undefined>(undefined);
@@ -67,6 +70,7 @@ export function TurnstileWidget({
           action,
           size: "flexible",
           theme: "light",
+          ...(quiet ? { appearance: "interaction-only" } : {}),
           callback: (t: string) => {
             setWidgetError(false);
             cb.current(t);
@@ -91,7 +95,7 @@ export function TurnstileWidget({
       if (id !== undefined) window.turnstile?.remove(id);
       widgetId.current = undefined;
     };
-  }, [siteKey, action, retryAttempt]);
+  }, [siteKey, action, retryAttempt, quiet]);
 
   useEffect(() => {
     cb.current(null);
@@ -101,7 +105,7 @@ export function TurnstileWidget({
 
   return (
     <div>
-      <div ref={ref} className="min-h-[65px] w-full" />
+      <div ref={ref} className={quiet ? "w-full" : "min-h-[65px] w-full"} />
       {(isError || data?.siteKey === "" || widgetError) && (
         <div role="alert" className="mt-2 text-sm text-muted-foreground">
           <p>Human verification could not load. Check your connection and try again.</p>

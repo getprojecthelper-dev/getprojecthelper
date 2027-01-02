@@ -1442,7 +1442,8 @@ function SectionCard({
       ).map(([path, cells]) => ({ path, cells }))
     : [];
 
-  const downloadZip = async (targetSection: BuildSection = section) => {
+  // The step is required, so a button can't pass its click event in its place.
+  const downloadZip = async (targetSection: BuildSection) => {
     setZipping(true);
     try {
       const { default: JSZip } = await import("jszip");
@@ -1470,7 +1471,8 @@ function SectionCard({
       a.href = url;
       a.download = `${PROJECT_DOWNLOAD_FOLDER}.zip`;
       a.click();
-      URL.revokeObjectURL(url);
+      // Give the browser time to start the download before the link is released.
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch {
       toast.error("Couldn't build the zip file.");
     } finally {
@@ -1678,7 +1680,7 @@ function SectionCard({
                   {previewSection.structure && playbook.buildsCode ? (
                     <ProjectFolderSetup
                       structure={previewSection.structure}
-                      onDownload={() => downloadZip(previewSection)}
+                      onDownload={() => void downloadZip(previewSection)}
                       downloading={zipping}
                     />
                   ) : null}
@@ -1798,7 +1800,7 @@ function SectionCard({
           {section.structure && playbook.buildsCode ? (
             <ProjectFolderSetup
               structure={section.structure}
-              onDownload={downloadZip}
+              onDownload={() => void downloadZip(section)}
               downloading={zipping}
             />
           ) : null}

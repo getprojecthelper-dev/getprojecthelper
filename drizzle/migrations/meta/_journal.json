@@ -246,6 +246,13 @@
       "when": 1798907210474,
       "tag": "0034_apply_consistent_plans_and_saves",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798907642190,
+      "tag": "0035_enforce_maintenance_on_project_writes",
+      "breakpoints": true
     }
   ]
 }

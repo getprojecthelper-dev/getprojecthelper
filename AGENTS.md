@@ -46,3 +46,4 @@
 - Every file save goes through `saveFileContent` with the revision it was based on. Code editor remembers the version each unsaved edit started from and asks which to keep when a newer one exists.
 - `src/lib/fix-history.ts` is the only reader of `fix_notes`: Build shows fixes and the workspace applies them from it, original parts stay unchanged, and a fix that can't be placed exactly is reported instead of guessed.
 - `settleCredits` adds to a per-request total that `reportRunCharge` returns with the reply, so the meter shows one action's full charge; AI Mentor sends its own as a `data-credits` part.
+- Maintenance is also enforced by the `t_maintenance_read_only` trigger on `projects` and its child tables; add it to new ones, as the screen alone stops nothing.

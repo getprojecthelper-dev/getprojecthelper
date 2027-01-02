@@ -519,6 +519,25 @@ export type Database = {
           },
         ]
       }
+      payment_mode: {
+        Row: {
+          environment: string
+          id: boolean
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          environment: string
+          id?: boolean
+          updated_at?: string
+        }
+        Update: {
+          environment?: string
+          id?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
       premade_listings: {
         Row: {
           created_at: string

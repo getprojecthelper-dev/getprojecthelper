@@ -4,6 +4,7 @@ import { Check, Loader2, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { StoreThumb } from "@/components/store-art";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { useRazorpayCheckout } from "@/lib/razorpay";
@@ -71,13 +72,9 @@ function ProjectDetails() {
           <div className="flex flex-wrap gap-2 text-xs font-semibold uppercase text-muted-foreground">
             <span>{domainLabel}</span>
           </div>
-          {entry.imageUrl ? (
-            <img
-              src={entry.imageUrl}
-              alt={entry.title}
-              className="mt-4 aspect-[16/9] w-full rounded-lg object-cover"
-            />
-          ) : null}
+          <div className="store-detail__picture">
+            <StoreThumb domain={entry.domain} imageUrl={entry.imageUrl} />
+          </div>
           <h1 className="mt-4 font-display text-3xl sm:text-4xl">{entry.title}</h1>
           <p className="mt-4 text-base leading-7 text-muted-foreground">
             <span className="whitespace-pre-line">{entry.description}</span>
@@ -100,7 +97,7 @@ function ProjectDetails() {
             <p className="mt-2 text-sm text-muted-foreground">{entry.techStack}</p>
           </section>
         </div>
-        <aside className="panel h-fit p-5 lg:sticky lg:top-24">
+        <aside className="store-detail__buy h-fit p-5 lg:sticky lg:top-24">
           <div className="rounded-md border border-border/60 bg-secondary/40 px-3 py-2 text-xs leading-5 text-muted-foreground">
             <strong className="text-foreground">Personal &amp; academic use only.</strong> This
             project is for your own learning or coursework. It may not be resold, redistributed, or

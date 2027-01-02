@@ -15,6 +15,7 @@ export default defineConfig({
       "src/lib/premade.functions.test.ts",
       "src/lib/plans.functions.test.ts",
       "src/lib/premade-listings.functions.test.ts",
+      "src/lib/premade-filter.test.ts",
       "src/lib/payment-rules.test.ts",
       "src/lib/razorpay.server.test.ts",
       "src/lib/razorpay.functions.test.ts",

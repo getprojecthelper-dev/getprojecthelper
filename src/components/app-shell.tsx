@@ -22,7 +22,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isProjectOverview = /^\/projects\/[^/]+\/?$/.test(pathname);
   const isDocumentation = /\/documents$/.test(pathname);
   const isCredits = pathname === "/credits";
-  const isLightPage = pathname === "/settings" || pathname === "/github";
+  const isLightPage = /^\/(settings|github|premade)(\/|$)/.test(pathname);
   const isDashboard = pathname === "/dashboard" || pathname === "/dashboard/";
   const backAction = backTarget ? "history" : isWorkspaceHome ? "landing" : "workspace";
   return (

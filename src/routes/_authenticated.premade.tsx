@@ -1,3 +1,5 @@
+import "@/components/settings.css";
+import "@/components/project-store.css";
 import { Outlet, createFileRoute } from "@tanstack/react-router";
 import { Loader2, LockKeyhole } from "lucide-react";
 

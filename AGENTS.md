@@ -47,3 +47,4 @@
 - `src/lib/fix-history.ts` is the only reader of `fix_notes`: Build shows fixes and the workspace applies them from it, original parts stay unchanged, and a fix that can't be placed exactly is reported instead of guessed.
 - `settleCredits` adds to a per-request total that `reportRunCharge` returns with the reply, so the meter shows one action's full charge; AI Mentor sends its own as a `data-credits` part.
 - Maintenance is also enforced by the `t_maintenance_read_only` trigger on `projects` and its child tables; add it to new ones, as the screen alone stops nothing.
+- The store's carousel shows available listings marked "Show on homepage", or the newest when none are; search and category live in the address, and a listing without a picture gets its category's drawing from `store-art.tsx`.

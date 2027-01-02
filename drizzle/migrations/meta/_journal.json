@@ -253,6 +253,13 @@
       "when": 1798907642190,
       "tag": "0035_enforce_maintenance_on_project_writes",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798907800782,
+      "tag": "0036_protect_project_timestamps",
+      "breakpoints": true
     }
   ]
 }

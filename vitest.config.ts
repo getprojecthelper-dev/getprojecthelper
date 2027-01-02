@@ -44,6 +44,7 @@ export default defineConfig({
       "src/lib/project-workspace.server.test.ts",
       "src/components/credit-meter.test.ts",
       "src/lib/run-charge.test.ts",
+      "src/lib/credits.server.test.ts",
     ],
   },
 });

@@ -26,9 +26,10 @@ export class ProjectReadOnlyError extends Error {
 }
 
 /** Completed projects are read-only, so AI work on them is refused before any credits are reserved. */
-async function assertProjectOpen(projectId: string) {
+async function assertProjectOpen(userId: string, projectId: string) {
   const db = await admin();
-  const { data: project } = await db.from("projects").select("status,user_id").eq("id", projectId).maybeSingle();
+  // Only the caller's own project is looked up, so nobody can learn another person's project status.
+  const { data: project } = await db.from("projects").select("status,user_id").eq("id", projectId).eq("user_id", userId).maybeSingle();
   if (project?.status !== "completed") return;
   const { data: ownerIsAdmin } = await db.rpc("has_role", { _user_id: project.user_id, _role: "admin" });
   if (ownerIsAdmin !== true) throw new ProjectReadOnlyError();
@@ -36,7 +37,7 @@ async function assertProjectOpen(projectId: string) {
 
 /** Reserve credits for an upcoming AI run. Returns the hold id. */
 export async function holdCredits(userId: string, feature: string, projectId?: string | null): Promise<string> {
-  if (projectId) await assertProjectOpen(projectId);
+  if (projectId) await assertProjectOpen(userId, projectId);
   const db = await admin();
   const { data, error } = await db.rpc("hold_credits", {
     _user_id: userId,

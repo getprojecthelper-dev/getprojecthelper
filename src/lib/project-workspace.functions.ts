@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { syncProjectWorkspace } from "@/lib/project-workspace.server";
+import { saveFileContent, syncProjectWorkspace } from "@/lib/project-workspace.server";
 import { workspacePath } from "@/lib/project-workspace";
 
 export const loadProjectWorkspace = createServerFn({ method: "POST" })
@@ -25,8 +25,7 @@ export const saveWorkspaceFile = createServerFn({ method: "POST" })
     const path = workspacePath(data.path);
     const { data: project } = await context.supabase.from("projects").select("user_id").eq("id", data.projectId).eq("user_id", context.userId).maybeSingle();
     if (!project) throw new Error("Only the project owner can save files.");
-    const { data: saved, error } = await context.supabase.from("project_workspace_entries").update({ content: data.content, edited: true, revision: data.revision + 1, updated_at: new Date().toISOString() }).eq("project_id", data.projectId).eq("path", path).eq("type", "file").eq("revision", data.revision).select().maybeSingle();
-    if (error) throw new Error("Couldn't save this file. Your edits are still open.");
-    if (!saved) throw new Error("This file changed elsewhere. Reopen the project before saving to avoid overwriting changes.");
+    const saved = await saveFileContent(context.supabase, data.projectId, { path, content: data.content, revision: data.revision });
+    if (!saved) throw new Error("This file changed after you started editing, so it wasn't saved. Your edits are still open.");
     return saved;
   });

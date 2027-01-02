@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { DOMAINS } from "@/lib/project-domain";
 import { listLiveListings, type PremadeListing } from "@/lib/premade-listings.functions";
 import { listProjectPurchases } from "@/lib/premade.functions";
-import { usePaymentEnvironment } from "@/lib/razorpay";
 
 export const Route = createFileRoute("/_authenticated/premade/")({
   head: () => ({
@@ -54,17 +53,16 @@ function PremadeCard({ entry, projectId }: { entry: PremadeListing; projectId: s
 }
 
 function PremadePage() {
-  const environment = usePaymentEnvironment();
   const { data: listings = [], isPending } = useQuery({
-    queryKey: ["premade-listings", environment],
-    queryFn: () => listLiveListings({ data: { environment } }),
+    queryKey: ["premade-listings"],
+    queryFn: () => listLiveListings(),
     staleTime: 0,
     refetchOnMount: "always",
     refetchOnWindowFocus: true,
   });
   const { data: purchases = [] } = useQuery({
-    queryKey: ["project-purchases", environment],
-    queryFn: () => listProjectPurchases({ data: { environment } }),
+    queryKey: ["project-purchases"],
+    queryFn: () => listProjectPurchases(),
   });
   const owned = new Map(purchases.map((purchase) => [purchase.catalog_project_id, purchase.project_id]));
   return (

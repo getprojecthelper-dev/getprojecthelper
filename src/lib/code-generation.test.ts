@@ -7,7 +7,7 @@ vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => ({ middleware: () => ({ inputValidator: () => ({ handler: (handler: unknown) => handler }) }) }),
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
-vi.mock("@/lib/project-workspace.server", () => ({ syncProjectWorkspace }));
+vi.mock("@/lib/project-workspace.server", () => ({ syncProjectWorkspace, placeFixes: async () => [] }));
 vi.mock("@/lib/ai.server", () => ({
   generateJson, nullableStr: {}, obj: (value: unknown) => value, str: {}, strArray: {},
 }));

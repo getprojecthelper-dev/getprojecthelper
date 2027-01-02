@@ -59,15 +59,16 @@ async function reconcilePendingPurchases(context: PurchaseReadContext, environme
 export const getProjectPurchase = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
-    z.object({ id: z.string().min(1), environment: z.enum(["sandbox", "live"]) }).parse(input),
+    z.object({ id: z.string().min(1) }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    await reconcilePendingPurchases(context, data.environment);
+    const environment = (await import("@/lib/razorpay.server")).paymentEnvironment();
+    await reconcilePendingPurchases(context, environment);
     const { data: purchase, error } = await context.supabase
       .from("project_purchases")
       .select("project_id")
       .eq("catalog_project_id", data.id)
-      .eq("environment", data.environment)
+      .eq("environment", environment)
       .eq("user_id", context.userId)
       .eq("status", "completed")
       .maybeSingle();
@@ -77,15 +78,13 @@ export const getProjectPurchase = createServerFn({ method: "GET" })
 
 export const listProjectPurchases = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
-    z.object({ environment: z.enum(["sandbox", "live"]) }).parse(input),
-  )
-  .handler(async ({ data, context }) => {
-    await reconcilePendingPurchases(context, data.environment);
+  .handler(async ({ context }) => {
+    const environment = (await import("@/lib/razorpay.server")).paymentEnvironment();
+    await reconcilePendingPurchases(context, environment);
     const { data: purchases, error } = await context.supabase
       .from("project_purchases")
       .select("catalog_project_id,project_id")
-      .eq("environment", data.environment)
+      .eq("environment", environment)
       .eq("user_id", context.userId)
       .eq("status", "completed");
     if (error) throw new Error("We couldn't load your purchased projects.");

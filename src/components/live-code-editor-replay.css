@@ -76,3 +76,18 @@
     animation: none;
   }
 }
+/* Shown when AI Mentor or a build step saved the file while it was being edited. */
+.live-code-editor__conflict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  border-bottom: 1px solid #f3d37a;
+  background: #fef7e0;
+  padding: 0.6rem 0.9rem;
+  color: #5f3b00;
+  font-size: 0.8125rem;
+}
+.live-code-editor__conflict p {
+  flex: 1 1 16rem;
+}

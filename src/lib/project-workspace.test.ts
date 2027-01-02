@@ -34,7 +34,7 @@ describe("generated workspace", () => {
   });
   it("does not create explanatory tree labels or block group names as files", () => {
     const entries = collectWorkspace([{ position: 1, structure: "project/\n├── data/\n│   └── raw/\n│       └── (download CSV here)\n└── app.py", files: [{ path: "app.py", content: "print('ready')" }], blocks: [{ file: "terminal", action: "run", code: "mkdir data" }] }]);
-    expect(entries.map((e) => e.path)).toEqual(["app.py", "data", "data/raw"]);
+    expect(entries.map((e) => e.path)).toEqual([".gitignore", "app.py", "data", "data/raw", "requirements.txt"]);
   });
   it("opens all parts under the one saved file path, including the project root", () => {
     const sections = [{ position: 1, structure: "project/\n└── src/\n    └── app.py", blocks: [{ file: "./project/src/app.py", code: "def main():" }, { file: "project/src/app.py", code: "    print('ready')" }] }];
@@ -44,7 +44,7 @@ describe("generated workspace", () => {
       expect(requested).toBe("src/app.py");
       expect(entries.find((e) => e.path === requested)?.content).toBe("def main():\n\n    print('ready')");
     }
-    expect(entries.filter((e) => e.type === "file")).toHaveLength(1);
+    expect(entries.filter((e) => e.path.endsWith("app.py"))).toHaveLength(1);
   });
   it("does not invent workspace files for unnamed code or terminal commands", () => {
     const entries = collectWorkspace([{ position: 1, blocks: [{ title: "Example", code: "print('example')" }, { file: "terminal", code: "pip install pandas" }] }]);

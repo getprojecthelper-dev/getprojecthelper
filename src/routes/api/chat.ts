@@ -5,11 +5,19 @@
 
 import { createOpenAI } from "@ai-sdk/openai";
 import { createFileRoute } from "@tanstack/react-router";
-import { convertToModelMessages, stepCountIs, streamText, tool, type UIMessage } from "ai";
+import {
+  convertToModelMessages,
+  createUIMessageStreamResponse,
+  stepCountIs,
+  streamText,
+  tool,
+  type UIMessage,
+  type UIMessageChunk,
+} from "ai";
 import { z } from "zod";
 
 import { MENTOR_SYSTEM, authenticateRequest, buildProjectContext } from "@/lib/mentor.server";
-import { syncProjectWorkspace } from "@/lib/project-workspace.server";
+import { saveFileContent, syncProjectWorkspace } from "@/lib/project-workspace.server";
 import { workspacePath } from "@/lib/project-workspace";
 
 import { MODEL } from "@/lib/ai.server";
@@ -194,6 +202,7 @@ export const Route = createFileRoute("/api/chat")({
 
         const { holdCredits, releaseCredits, settleCredits } = await import("@/lib/credits.server");
         const hold: { id: string | null; settled: boolean } = { id: null, settled: false };
+        let charged = 0;
         try {
           hold.id = await holdCredits(auth.userId, "mentor_chat", projectId);
         } catch (error) {
@@ -305,21 +314,10 @@ export const Route = createFileRoute("/api/chat")({
 
                     const appliedFiles: string[] = [];
                     for (const file of prepared) {
-                      const { data: saved, error } = await auth.supabase
-                        .from("project_workspace_entries")
-                        .update({
-                          content: file.content,
-                          edited: true,
-                          revision: file.revision + 1,
-                          updated_at: new Date().toISOString(),
-                        })
-                        .eq("project_id", projectId)
-                        .eq("path", file.path)
-                        .eq("type", "file")
-                        .eq("revision", file.revision)
-                        .select("path")
-                        .maybeSingle();
-                      if (error || !saved) {
+                      const saved = await saveFileContent(auth.supabase, projectId, file).catch(
+                        () => null,
+                      );
+                      if (!saved) {
                         return {
                           success: false,
                           appliedFiles,
@@ -329,6 +327,12 @@ export const Route = createFileRoute("/api/chat")({
                         };
                       }
                       appliedFiles.push(saved.path);
+                      // A second change in the same answer builds on this one.
+                      const snapshot = allowed.get(saved.path);
+                      if (snapshot) {
+                        snapshot.content = saved.content;
+                        snapshot.revision = saved.revision;
+                      }
                     }
 
                     return { success: true, summary, appliedFiles };
@@ -374,7 +378,6 @@ export const Route = createFileRoute("/api/chat")({
               const outputTokens = usage?.outputTokens ?? 0;
               const total = usage?.totalTokens ?? inputTokens + outputTokens;
               try {
-                let charged = 0;
                 if (hold.id && !hold.settled) {
                   hold.settled = true;
                   charged = await settleCredits(hold.id, inputTokens, outputTokens);
@@ -409,10 +412,21 @@ export const Route = createFileRoute("/api/chat")({
             },
           });
 
-          return result.toUIMessageStreamResponse({
-            originalMessages: messages,
-            sendReasoning: true,
-          });
+          const stream = result
+            .toUIMessageStream({ originalMessages: messages, sendReasoning: true })
+            .pipeThrough(
+              new TransformStream<UIMessageChunk, UIMessageChunk>({
+                // Credits are settled before the stream closes, so this is the real charge.
+                flush(controller) {
+                  controller.enqueue({
+                    type: "data-credits",
+                    data: { charged },
+                    transient: true,
+                  });
+                },
+              }),
+            );
+          return createUIMessageStreamResponse({ stream });
         } catch (error) {
           if (hold.id && !hold.settled) {
             hold.settled = true;

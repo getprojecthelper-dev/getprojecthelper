@@ -18,7 +18,8 @@ export interface PremadeListing {
   showOnHomepage: boolean;
 }
 
-const env = z.enum(["sandbox", "live"]);
+/** The store, project pages, admin list and checkout all use the connected payment keys' mode. */
+const paymentMode = async () => (await import("@/lib/razorpay.server")).paymentEnvironment();
 const COLUMNS = "id,title,description,tech_stack,image_url,domain,price_minor,provider_price_id,is_live,is_available,show_on_homepage";
 
 type Row = {
@@ -43,7 +44,6 @@ const toListing = (r: Row): PremadeListing => ({
 
 const listingInput = z.object({
   id: z.string().uuid().optional(),
-  environment: env,
   title: z.string().trim().min(2).max(120),
   description: z.string().trim().min(10).max(4000),
   techStack: z.string().trim().min(1).max(300),
@@ -55,12 +55,11 @@ const listingInput = z.object({
 
 /** Public homepage: live listings the admin chose to feature. No sign-in needed. */
 export const listHomepageListings = createServerFn({ method: "GET" })
-  .inputValidator((i: unknown) => z.object({ environment: env }).parse(i))
-  .handler(async ({ data }) => {
+  .handler(async () => {
     const { createPublishableReadClient } = await import("@/lib/premade.functions");
     const { data: rows, error } = await createPublishableReadClient()
       .from("premade_listings").select(COLUMNS)
-      .eq("environment", data.environment).eq("is_live", true).eq("show_on_homepage", true)
+      .eq("environment", await paymentMode()).eq("is_live", true).eq("show_on_homepage", true)
       .order("created_at", { ascending: false }).limit(6);
     if (error) return [];
     return (rows ?? []).map(toListing);
@@ -69,11 +68,10 @@ export const listHomepageListings = createServerFn({ method: "GET" })
 /** Students: live listings only (RLS also enforces this). */
 export const listLiveListings = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ environment: env }).parse(i))
-  .handler(async ({ data, context }) => {
+  .handler(async ({ context }) => {
     const { data: rows, error } = await context.supabase
       .from("premade_listings").select(COLUMNS)
-      .eq("environment", data.environment).eq("is_live", true)
+      .eq("environment", await paymentMode()).eq("is_live", true)
       .order("created_at", { ascending: false });
     if (error) throw new Error("Projects could not be loaded.");
     return (rows ?? []).map(toListing);
@@ -85,18 +83,18 @@ export const getLiveListing = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     if (!z.string().uuid().safeParse(data.id).success) return null;
     const { data: row } = await context.supabase
-      .from("premade_listings").select(COLUMNS).eq("id", data.id).eq("is_live", true).maybeSingle();
+      .from("premade_listings").select(COLUMNS).eq("id", data.id)
+      .eq("environment", await paymentMode()).eq("is_live", true).maybeSingle();
     return row ? toListing(row) : null;
   });
 
 export const listAdminListings = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ environment: env }).parse(i))
-  .handler(async ({ data, context }) => {
+  .handler(async ({ context }) => {
     await assertAdmin(context);
     const { data: rows, error } = await context.supabase
       .from("premade_listings").select(COLUMNS)
-      .eq("environment", data.environment).order("created_at", { ascending: false });
+      .eq("environment", await paymentMode()).order("created_at", { ascending: false });
     if (error) throw new Error("Listings could not be loaded.");
     return (rows ?? []).map(toListing);
   });
@@ -125,7 +123,7 @@ export const saveListing = createServerFn({ method: "POST" })
 
     const query = existing
       ? context.supabase.from("premade_listings").update({ ...fields, provider_price_id: null }).eq("id", existing.id)
-      : context.supabase.from("premade_listings").insert({ ...fields, provider_price_id: null, environment: data.environment });
+      : context.supabase.from("premade_listings").insert({ ...fields, provider_price_id: null, environment: await paymentMode() });
     const { data: saved, error } = await query.select(COLUMNS).single();
     if (error || !saved) throw new Error("The listing could not be saved.");
     return toListing(saved);

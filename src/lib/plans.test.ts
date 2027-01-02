@@ -1,8 +1,19 @@
 import { describe, test } from "vitest";
 import { strict as assert } from "node:assert";
-import { getPlan, planForPriceId } from "./plans";
+import { readFileSync, readdirSync } from "node:fs";
+import { getPlan, planForPriceId, PLANS } from "./plans";
 
 describe("plans", () => {
+  test("Pricing and the database allow the same number of projects", () => {
+    const dir = "drizzle/migrations/";
+    const limits = readdirSync(dir).filter((name) => name.endsWith(".sql")).sort()
+      .flatMap((name) => readFileSync(dir + name, "utf8").match(/FUNCTION public\.plan_project_limit\(_plan text\)[\s\S]*?\$\$;/g) ?? []).at(-1)!;
+    for (const plan of PLANS) {
+      const limit = limits.match(new RegExp(`WHEN '${plan.id}' THEN (\\d+)`))?.[1] ?? limits.match(/ELSE (\d+)/)?.[1];
+      assert.equal(Number(limit), plan.projectLimit);
+      assert.equal(plan.features.filter((line) => /active project/.test(line)).join(), `${limit} active project${limit === "1" ? "" : "s"}`);
+    }
+  });
   test("free gives 100 credits and 1 project", () => {
     assert.equal(getPlan("free").credits, 100);
     assert.equal(getPlan("free").projectLimit, 1);

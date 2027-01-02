@@ -58,6 +58,8 @@ export function LiveCodeEditor({
   const [selected, setSelected] = useState<string | null>(null);
   const [tabs, setTabs] = useState<string[]>([]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  /** The saved version each unsaved edit started from, so a newer save is never overwritten. */
+  const [bases, setBases] = useState<Record<string, { content: string; revision: number }>>({});
   const [closed, setClosed] = useState<Set<string>>(new Set());
   const [downloadingProject, setDownloadingProject] = useState(false);
   const [terminalOpen, setTerminalOpen] = useState(() => Boolean(terminal.trim()));
@@ -87,6 +89,27 @@ export function LiveCodeEditor({
   const active = entries.find((e) => e.path === selected && e.type === "file");
   const content = active ? (drafts[active.path] ?? active.content) : "";
   const dirty = active ? content !== active.content : false;
+  /** True when someone else saved this file after the student began editing it. */
+  const outdated = (entry: { path: string; content: string }) => {
+    const base = bases[entry.path];
+    const draft = drafts[entry.path];
+    return Boolean(
+      base && draft !== undefined && draft !== entry.content && base.content !== entry.content,
+    );
+  };
+  const conflict = active ? outdated(active) : false;
+  const edit = (entry: { path: string; content: string; revision: number }, value: string) => {
+    const { path, content: saved, revision } = entry;
+    if (drafts[path] === undefined || drafts[path] === saved)
+      setBases((old) => ({ ...old, [path]: { content: saved, revision } }));
+    setDrafts((old) => ({ ...old, [path]: value }));
+  };
+  const takeSavedVersion = (path: string) =>
+    setDrafts((old) => {
+      const next = { ...old };
+      delete next[path];
+      return next;
+    });
 
   /* ---------------- Build replay: open each written file and type it out --------------- */
   const snapshot = useRef<Map<string, string> | null>(null);
@@ -194,8 +217,17 @@ export function LiveCodeEditor({
       setDownloadingProject(false);
     }
   };
-  const saveFile = async (vars: { path: string; content: string; revision: number }) => {
-    const saved = await save({ data: { projectId, ...vars } });
+  const saveFile = async (vars: { path: string; content: string }) => {
+    const entry = entries.find((e) => e.path === vars.path);
+    if (!entry) throw new Error("This file is no longer in the project.");
+    if (outdated(entry))
+      throw new Error(`${vars.path} has a newer version. Choose which one to keep first.`);
+    // The content is what the edit was based on, so its revision is safe to save over.
+    const saved = await save({ data: { projectId, ...vars, revision: entry.revision } });
+    setBases((old) => ({
+      ...old,
+      [vars.path]: { content: saved.content, revision: saved.revision },
+    }));
     qc.setQueryData(workspaceKey(projectId), (old: typeof workspace.data) =>
       old ? { ...old, entries: old.entries.map((e) => (e.path === saved.path ? saved : e)) } : old,
     );
@@ -211,13 +243,17 @@ export function LiveCodeEditor({
     for (const entry of entries) {
       const draft = drafts[entry.path];
       if (draft === undefined || draft === entry.content) continue;
-      await saveFile({ path: entry.path, content: draft, revision: entry.revision });
+      await saveFile({ path: entry.path, content: draft });
     }
   };
   const mutation = useMutation({
     mutationFn: saveFile,
     onSuccess: () => toast.success("File saved."),
-    onError: (error) => toast.error(error.message),
+    onError: (error) => {
+      toast.error(error.message);
+      // Bring in the newer version, so the student can compare and choose.
+      void workspace.refetch();
+    },
   });
   const toggle = (path: string) =>
     setClosed((old) => {
@@ -295,9 +331,9 @@ export function LiveCodeEditor({
           variant="ghost"
           aria-label="Save file"
           title="Save file"
-          disabled={!dirty || mutation.isPending || !workspace.data?.canEdit}
+          disabled={!dirty || conflict || mutation.isPending || !workspace.data?.canEdit}
           onClick={() => {
-            if (active) mutation.mutate({ path: active.path, content, revision: active.revision });
+            if (active) mutation.mutate({ path: active.path, content });
           }}
         >
           {mutation.isPending ? (
@@ -385,6 +421,28 @@ export function LiveCodeEditor({
           <p className="live-code-editor__path h-8 shrink-0 truncate border-b px-4 py-2 font-mono text-[11px]">
             {active?.path ?? ""}
           </p>
+          {conflict && active ? (
+            <div className="live-code-editor__conflict" role="alert">
+              <p>
+                A newer version of this file was saved while you were editing. Your changes are not
+                saved yet.
+              </p>
+              <Button size="sm" variant="outline" onClick={() => takeSavedVersion(active.path)}>
+                Use the newer version
+              </Button>
+              <Button
+                size="sm"
+                onClick={() =>
+                  setBases((old) => ({
+                    ...old,
+                    [active.path]: { content: active.content, revision: active.revision },
+                  }))
+                }
+              >
+                Keep my version
+              </Button>
+            </div>
+          ) : null}
           {playing ? (
             <div className="live-code-editor__replay" role="status" aria-live="polite">
               <span className="live-code-editor__replay-step">
@@ -432,7 +490,7 @@ export function LiveCodeEditor({
                   content={content}
                   readOnly={!workspace.data?.canEdit}
                   displayText={playingHere ? playing!.text.slice(0, replay!.typed) : undefined}
-                  onChange={(value) => setDrafts((old) => ({ ...old, [active.path]: value }))}
+                  onChange={(value) => edit(active, value)}
                 />
               </Suspense>
             ) : (

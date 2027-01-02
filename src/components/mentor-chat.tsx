@@ -167,15 +167,24 @@ export function MentorChat({
     [projectId, threadId, importedIds],
   );
 
+  /** This question's run on the credit meter, and what it was charged. */
+  const run = useRef(0);
+  const charged = useRef(0);
+
   const { messages, sendMessage, status, stop, setMessages } = useChat({
     id: threadId,
     transport,
+    onData: (part) => {
+      if (part.type === "data-credits")
+        charged.current = (part.data as { charged: number }).charged;
+    },
     onError: (error) => {
-      creditMeter.cancel();
+      creditMeter.cancel(run.current);
       toast.error(error.message || "The mentor could not answer right now.");
     },
-    onFinish: ({ message }) => {
-      creditMeter.finish();
+    onFinish: ({ message, isAbort, isError }) => {
+      if (isAbort || isError) creditMeter.cancel(run.current);
+      else creditMeter.finish(run.current, charged.current);
       void queryClient.invalidateQueries({ queryKey: ["credits"] });
       void queryClient.invalidateQueries({ queryKey: ["mentor-history", threadId] });
       void queryClient.invalidateQueries({ queryKey: ["mentor-threads", projectId] });
@@ -207,7 +216,8 @@ export function MentorChat({
   const ask = (text: string) => {
     const trimmed = text.trim();
     if (!trimmed || busy) return;
-    creditMeter.start("mentor_chat");
+    charged.current = 0;
+    run.current = creditMeter.start("mentor_chat");
     void sendMessage({ text: trimmed });
   };
 

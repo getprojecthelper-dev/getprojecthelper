@@ -17,6 +17,20 @@ export function configuredRazorpayEnvironment() {
   return paymentEnvironment();
 }
 
+let rememberedMode: string | null = null;
+/** Tells the database which mode is live, so its project limit ignores plans from the other one. */
+export async function rememberPaymentMode() {
+  const environment = configuredRazorpayEnvironment();
+  if (!environment || rememberedMode === environment) return;
+  try {
+    const { error } = await (await adminDb()).from("payment_mode").upsert({ id: true, environment, updated_at: new Date().toISOString() });
+    if (error) throw error;
+    rememberedMode = environment;
+  } catch (error) {
+    console.error("payment mode could not be saved", error);
+  }
+}
+
 export function razorpayConfig() {
   const keyId = process.env["RAZORPAY_CONNECTION_KEY_ID"];
   const environment = configuredRazorpayEnvironment();

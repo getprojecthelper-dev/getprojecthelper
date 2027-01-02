@@ -2,12 +2,13 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { moneySchema, subscriptionHasAccess } from "@/lib/payment-rules";
+import { givesPlan, moneySchema, planInUse } from "@/lib/payment-rules";
 import { getPlan } from "@/lib/plans";
 import { visitorCountryFromHeaders } from "@/lib/pricing";
 
 export const getPaymentEnvironment = createServerFn({ method: "GET" }).handler(async () => {
-  const { paymentEnvironment } = await import("@/lib/razorpay.server");
+  const { paymentEnvironment, rememberPaymentMode } = await import("@/lib/razorpay.server");
+  await rememberPaymentMode();
   return { environment: paymentEnvironment() };
 });
 export const startProjectCheckout = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
@@ -67,9 +68,9 @@ export const startOneTimePlanCheckout = createServerFn({ method: "POST" }).middl
     const country = visitorCountryFromHeaders(getRequest().headers);
     const currency = country === "IN" ? "INR" : "USD";
     const db = await adminDb();
-    const { data: current, error: currentError } = await context.supabase.from("subscriptions").select("status,current_period_end,cancel_at_period_end").eq("user_id", context.userId).eq("environment", config.environment);
+    const { data: current, error: currentError } = await context.supabase.from("subscriptions").select("plan,status,environment,payment_provider,provider_subscription_id,current_period_end").eq("user_id", context.userId).eq("environment", config.environment);
     if (currentError) throw currentError;
-    if (current?.some(s => subscriptionHasAccess(s.status, s.current_period_end))) throw new Error("Your current plan is active. Wait for it to end before buying another month.");
+    if (planInUse(current ?? [], config.environment)) throw new Error("Your current plan is active. Wait for it to end before buying another month.");
     const { data: configuredPrice, error: priceError } = await db.from("subscription_plan_prices").select("inr_price_minor,usd_price_minor").eq("plan_id", data.plan).single();
     if (priceError || !configuredPrice) throw priceError ?? new Error("This plan is not available.");
     const amount = currency === "INR" ? configuredPrice.inr_price_minor : configuredPrice.usd_price_minor;
@@ -117,7 +118,7 @@ export const startPlanCheckout = createServerFn({ method: "POST" }).middleware([
     }
     const { data: refreshed, error: readError } = await context.supabase.from("subscriptions").select("*").eq("user_id", context.userId).eq("environment", config.environment).order("created_at", { ascending: false });
     if (readError) throw readError;
-    if (refreshed?.some(s => ["razorpay","razorpay_one_time"].includes(s.payment_provider) && subscriptionHasAccess(s.status, s.current_period_end) && !s.cancel_at_period_end)) throw new Error("Use Change plan or cancel your current plan before subscribing again.");
+    if (refreshed?.some(s => s.payment_provider !== "legacy" && givesPlan(s, config.environment) && !s.cancel_at_period_end)) throw new Error("Use Change plan or cancel your current plan before subscribing again.");
     let planId = await getOrCreatePlan(data.plan, currency);
     const existing = refreshed?.find(s => s.payment_provider === "razorpay" && s.provider_plan_id === planId && ["created", "authenticated"].includes(s.status));
     if (existing?.provider_subscription_id) return { keyId: config.keyId, subscriptionId: existing.provider_subscription_id };

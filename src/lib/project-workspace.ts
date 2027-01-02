@@ -1,3 +1,11 @@
+import {
+  fixRounds,
+  partsCover,
+  partsWithFixes,
+  replaceCode,
+  stepFixes,
+  type FixedPart,
+} from "@/lib/fix-history";
 import { buildNotebook, notebookCellIndex, notebookPath, savedCells } from "@/lib/notebook";
 
 export const PROJECT_DOWNLOAD_FOLDER = "GetprojectHelper";
@@ -10,22 +18,17 @@ export interface WorkspaceEntry {
   content: string;
 }
 
+interface FixNotes {
+  fixed_blocks?: FixedPart[];
+  rounds?: FixNotes[];
+}
+
 export interface WorkspaceSection {
   position: number;
   structure?: string | null;
   files?: { path: string; content: string }[];
   blocks?: { file?: string; action?: string; title?: string; code?: string }[];
-  fix_notes?: {
-    rounds?: {
-      fixed_blocks?: {
-        part_number?: number;
-        file?: string;
-        code?: string;
-        title?: string;
-        action?: string;
-      }[];
-    }[];
-  } | null;
+  fix_notes?: FixNotes | null;
 }
 
 const SETUP_FILLED = /(^|\/)(readme(\.md|\.txt)?|requirements[\w-]*\.txt|package\.json)$/i;
@@ -161,16 +164,26 @@ export function collectWorkspace(sections: WorkspaceSection[]): WorkspaceEntry[]
       if (section.structure && !content.trim()) continue;
       if (content.trim()) complete.add(normalize(f.path));
     }
-    const blocks = [...(section.blocks ?? [])];
-    for (const round of section.fix_notes?.rounds ?? []) {
-      for (const fixed of round.fixed_blocks ?? []) {
-        const index = (fixed.part_number ?? 0) - 1;
-        if (index >= 0 && index < blocks.length) {
-          blocks[index] = { ...blocks[index], ...fixed };
-          const file = blocks[index]?.file;
-          if (file) complete.delete(normalize(file));
-        }
-      }
+    const parts = section.blocks ?? [];
+    const rounds = fixRounds<FixNotes>(section.fix_notes ?? null);
+    const blocks = partsWithFixes(parts, rounds);
+    for (const { index, before, after } of stepFixes(parts, rounds)) {
+      const part = parts[index]!;
+      if (!part.file || isTerminalBlock(part)) continue;
+      const path = normalize(part.file);
+      if (!complete.has(path)) continue;
+      // Put the fix where the old code was, so the rest of the complete file stays as it is.
+      const content = entries.get(path)?.content ?? "";
+      const next = replaceCode(path, content, before, after);
+      if (next !== null) put(path, "file", next);
+      else if (
+        partsCover(
+          path,
+          content,
+          parts.filter((p) => p.file && normalize(p.file) === path).map((p) => p.code ?? ""),
+        )
+      )
+        complete.delete(path);
     }
     const pieces = new Map<string, string[]>();
     for (const block of blocks) {

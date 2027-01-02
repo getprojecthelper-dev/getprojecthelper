@@ -16,7 +16,7 @@ export function WorkspacePlanStatus({ justPaid }: { justPaid: boolean }) {
   const fetchPlan = useServerFn(getMyPlan);
   const { data, dataUpdatedAt, isLoading } = useQuery({
     queryKey: ["my-plan", user?.id, environment],
-    queryFn: () => fetchPlan({ data: { environment } }),
+    queryFn: () => fetchPlan(),
     enabled: Boolean(user),
     refetchInterval: (q) => (justPaid && (!q.state.data || q.state.data.plan === "free") && q.state.dataUpdateCount < 20 ? 3000 : false),
   });

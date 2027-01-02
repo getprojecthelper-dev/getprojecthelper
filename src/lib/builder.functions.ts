@@ -23,7 +23,8 @@ import {
   savedCodeContext,
 } from "@/lib/code-quality";
 import { EXPLANATION_REVIEW, EXPLANATION_RULES } from "@/lib/explanations";
-import { syncProjectWorkspace } from "@/lib/project-workspace.server";
+import { fixedPartIndex, fixRounds, partsWithFixes, stepFixes } from "@/lib/fix-history";
+import { placeFixes, syncProjectWorkspace } from "@/lib/project-workspace.server";
 
 export interface SuggestedProject {
   title: string;
@@ -994,19 +995,16 @@ export const fixSectionError = createServerFn({ method: "POST" })
     const { supabase } = context;
     const { section, brief, playbook } = await loadContext(supabase as never, data.sectionId);
 
-    const previousRounds: unknown[] = Array.isArray(
-      (section as Record<string, any>)["fix_notes"]?.rounds,
-    )
-      ? (section as Record<string, any>)["fix_notes"].rounds
-      : (section as Record<string, any>)["fix_notes"]?.diagnosis
-        ? [(section as Record<string, any>)["fix_notes"]]
-        : [];
+    const previousRounds = fixRounds((section as Record<string, any>)["fix_notes"] ?? null);
 
     const currentBlocks = Array.isArray((section as Record<string, any>)["blocks"])
       ? ((section as Record<string, any>)["blocks"] as CodeBlock[])
       : [];
 
-    const partsList = currentBlocks
+    // Later fixes start from the code as earlier fixes left it.
+    const partsNow = partsWithFixes(currentBlocks, previousRounds);
+
+    const partsList = partsNow
       .map((b, i) => `Part ${i + 1}: ${b.title}${b.file ? ` (${b.file})` : ""}\n${b.code ?? ""}`)
       .join("\n\n");
 
@@ -1047,6 +1045,21 @@ export const fixSectionError = createServerFn({ method: "POST" })
       schema: fixSchema,
     });
 
+    // Tie each fix to its original part, so Build and Code editor change the same place.
+    const fixedBlocks = (fixed.fixed_blocks ?? []).map((block) => {
+      const index = fixedPartIndex(currentBlocks, block);
+      const part = currentBlocks[index];
+      return part
+        ? {
+            ...block,
+            part_number: index + 1,
+            title: part.title || block.title,
+            file: part.file || block.file,
+            action: part.action || block.action,
+          }
+        : block;
+    });
+
     const round = {
       round: previousRounds.length + 1,
       reported: data.errorText,
@@ -1054,7 +1067,7 @@ export const fixSectionError = createServerFn({ method: "POST" })
       language: fixed.language || (playbook.buildsCode ? "python" : "markdown"),
       diagnosis: fixed.diagnosis ?? "",
       error_explained: fixed.error_explained ?? "",
-      fixed_blocks: fixed.fixed_blocks ?? [],
+      fixed_blocks: fixedBlocks,
       changes: fixed.changes ?? [],
     };
 
@@ -1068,6 +1081,36 @@ export const fixSectionError = createServerFn({ method: "POST" })
       .eq("id", section.id);
     if (error) throw new Error("The fix could not be saved.");
 
-    if (playbook.buildsCode) await syncProjectWorkspace(supabase, section.project_id);
-    return fixed;
+    if (!playbook.buildsCode) return { ...fixed, notPlaced: [] as string[] };
+    await syncProjectWorkspace(supabase, section.project_id);
+    const notPlaced = await placeFixes(supabase, section.project_id, [
+      ...stepFixes(partsNow, [{ fixed_blocks: fixedBlocks }]).map(({ index, before, after }) => ({
+        file: partsNow[index]!.file || fixedBlocks.find((b) => b.part_number === index + 1)!.file,
+        action: partsNow[index]!.action,
+        before,
+        after,
+      })),
+      // No matching part, so there is no old code to replace.
+      ...fixedBlocks
+        .filter((block) => block.code?.trim() && fixedPartIndex(currentBlocks, block) < 0)
+        .map((block) => ({
+          file: block.file,
+          action: block.action,
+          before: "",
+          after: block.code,
+        })),
+    ]);
+    if (notPlaced.length) {
+      // Say so on the fix itself, so it is never mistaken for one that is already in the file.
+      const { error: noteError } = await supabase
+        .from("build_sections")
+        .update({
+          fix_notes: JSON.parse(
+            JSON.stringify({ rounds: [...previousRounds, { ...round, not_placed: notPlaced }] }),
+          ),
+        })
+        .eq("id", section.id);
+      if (noteError) console.error("fix note could not be saved", noteError);
+    }
+    return { ...fixed, notPlaced };
   });

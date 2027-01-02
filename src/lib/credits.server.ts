@@ -59,7 +59,10 @@ export async function settleCredits(holdId: string, inputTokens: number, outputT
     console.error("credit settlement failed", error);
     return actual;
   }
-  return Number(data ?? actual);
+  const charged = Number(data ?? actual);
+  const { addToRunCharge } = await import("@/lib/run-charge.server");
+  addToRunCharge(charged);
+  return charged;
 }
 
 /** Give the hold back when the run fails before producing anything. */

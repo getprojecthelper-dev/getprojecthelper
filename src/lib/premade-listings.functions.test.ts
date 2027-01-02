@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-const { assertAdmin } = vi.hoisted(() => ({ assertAdmin: vi.fn() }));
+const { assertAdmin, paymentEnvironment } = vi.hoisted(() => ({ assertAdmin: vi.fn(), paymentEnvironment: vi.fn(() => "live") }));
+vi.mock("@/lib/razorpay.server", () => ({ paymentEnvironment }));
 vi.mock("@tanstack/react-start", () => ({ createServerFn: () => { const builder = { middleware: () => builder, inputValidator: () => builder, handler: (handler: unknown) => handler }; return builder; } }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("@/lib/admin-codes", () => ({ assertAdmin }));
@@ -22,8 +23,8 @@ const row = {
 };
 
 type Context = { userId: string; supabase: unknown };
-const listLive = listLiveListings as unknown as (i: { data: { environment: "sandbox" | "live" }; context: Context }) => Promise<unknown[]>;
-const listAdmin = listAdminListings as unknown as (i: { data: { environment: "sandbox" | "live" }; context: Context }) => Promise<unknown[]>;
+const listLive = listLiveListings as unknown as (i: { context: Context }) => Promise<unknown[]>;
+const listAdmin = listAdminListings as unknown as (i: { context: Context }) => Promise<unknown[]>;
 const getLive = getLiveListing as unknown as (i: { data: { id: string }; context: Context }) => Promise<unknown>;
 
 function listQuery() {
@@ -35,10 +36,10 @@ function listQuery() {
 }
 
 describe("catalog reads without payment configuration", () => {
-  it("lists live student catalog records in the requested environment", async () => {
+  it("lists live student catalog records in the connected payment mode", async () => {
     const query = listQuery();
     const supabase = { from: vi.fn(() => query) };
-    expect(await listLive({ data: { environment: "live" }, context: { userId: "student", supabase } })).toHaveLength(1);
+    expect(await listLive({ context: { userId: "student", supabase } })).toHaveLength(1);
     expect(query.eq).toHaveBeenCalledWith("environment", "live");
     expect(query.eq).toHaveBeenCalledWith("is_live", true);
   });
@@ -50,14 +51,17 @@ describe("catalog reads without payment configuration", () => {
     query.maybeSingle.mockResolvedValue({ data: row, error: null });
     const supabase = { from: vi.fn(() => query) };
     expect(await getLive({ data: { id: "4f7f0a1c-8719-4c1f-b75c-0dd62195f90f" }, context: { userId: "student", supabase } })).toMatchObject({ id: "4f7f0a1c-8719-4c1f-b75c-0dd62195f90f", isLive: true });
+    // A link to a listing from the other payment mode must not open.
+    expect(query.eq).toHaveBeenCalledWith("environment", "live");
     expect(query.eq).toHaveBeenCalledWith("id", "4f7f0a1c-8719-4c1f-b75c-0dd62195f90f");
     expect(query.eq).toHaveBeenCalledWith("is_live", true);
   });
 
   it("keeps admin catalog reads admin-only without requiring Razorpay keys", async () => {
+    paymentEnvironment.mockReturnValueOnce("sandbox");
     const query = listQuery();
     const supabase = { from: vi.fn(() => query) };
-    expect(await listAdmin({ data: { environment: "sandbox" }, context: { userId: "admin", supabase } })).toHaveLength(1);
+    expect(await listAdmin({ context: { userId: "admin", supabase } })).toHaveLength(1);
     expect(assertAdmin).toHaveBeenCalled();
     expect(query.eq).toHaveBeenCalledWith("environment", "sandbox");
   });

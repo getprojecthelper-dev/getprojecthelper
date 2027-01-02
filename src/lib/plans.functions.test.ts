@@ -4,13 +4,13 @@ const { configuredRazorpayEnvironment, syncSubscription } = vi.hoisted(() => ({
   configuredRazorpayEnvironment: vi.fn((): "sandbox" | "live" | null => null),
   syncSubscription: vi.fn(),
 }));
-vi.mock("@tanstack/react-start", () => ({ createServerFn: () => ({ middleware: () => ({ inputValidator: () => ({ handler: (handler: unknown) => handler }) }) }) }));
+vi.mock("@tanstack/react-start", () => ({ createServerFn: () => { const b = { middleware: () => b, inputValidator: () => b, handler: (handler: unknown) => handler }; return b; } }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
-vi.mock("@/lib/razorpay.server", () => ({ configuredRazorpayEnvironment, syncSubscription }));
+vi.mock("@/lib/razorpay.server", () => ({ configuredRazorpayEnvironment, syncSubscription, paymentEnvironment: () => "live", rememberPaymentMode: async () => {} }));
 
 import { getMyPlan } from "./plans.functions";
 
-const handler = getMyPlan as unknown as (i: { data: { environment: "sandbox" | "live" }; context: { userId: string; supabase: unknown } }) => Promise<{ plan: string; status: string | null; provider: string | null }>;
+const handler = getMyPlan as unknown as (i: { context: { userId: string; supabase: unknown } }) => Promise<{ plan: string; status: string | null; provider: string | null }>;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -22,6 +22,7 @@ describe("plan reads", () => {
     const row = {
       plan: "starter",
       status: "active",
+      environment: "live",
       current_period_end: "2099-01-01T00:00:00.000Z",
       cancel_at_period_end: false,
       payment_provider: "razorpay",
@@ -33,7 +34,7 @@ describe("plan reads", () => {
     query.order.mockResolvedValue({ data: [row], error: null });
     const supabase = { from: vi.fn(() => query) };
 
-    expect(await handler({ data: { environment: "live" }, context: { userId: "owner", supabase } })).toMatchObject({ plan: "starter", status: "active", provider: "razorpay" });
+    expect(await handler({ context: { userId: "owner", supabase } })).toMatchObject({ plan: "starter", status: "active", provider: "razorpay" });
     expect(syncSubscription).not.toHaveBeenCalled();
     expect(query.eq).toHaveBeenCalledWith("user_id", "owner");
     expect(query.eq).toHaveBeenCalledWith("environment", "live");

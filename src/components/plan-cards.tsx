@@ -54,7 +54,7 @@ export function PlanCards({
 
   const { data: mine } = useQuery({
     queryKey: ["my-plan", user?.id, environment],
-    queryFn: () => fetchPlan({ data: { environment } }),
+    queryFn: () => fetchPlan(),
     enabled: Boolean(user),
   });
   const { data: configuredPrices } = useQuery({ queryKey: ["subscription-plan-prices"], queryFn: () => fetchPrices() });

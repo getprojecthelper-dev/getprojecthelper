@@ -18,7 +18,6 @@ import { useAuth } from "@/hooks/use-auth";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listHomepageListings } from "@/lib/premade-listings.functions";
-import { usePaymentEnvironment } from "@/lib/razorpay";
 
 const demoPreviewKinds: Record<string, ProjectKind> = {
   "demo-campus-companion": "campus",
@@ -88,11 +87,10 @@ export const Route = createFileRoute("/")({
 function Landing() {
   const [motionReady, setMotionReady] = useState(false);
   const [showCookieNotice, setShowCookieNotice] = useState(false);
-  const environment = usePaymentEnvironment();
   const fetchListings = useServerFn(listHomepageListings);
   const { data: listings = [] } = useQuery({
-    queryKey: ["homepage-listings", environment],
-    queryFn: () => fetchListings({ data: { environment } }),
+    queryKey: ["homepage-listings"],
+    queryFn: () => fetchListings(),
   });
   const catalogPreview = listings.slice(0, 4).map((listing) => ({ ...listing, demo: false }));
   const { session } = useAuth();

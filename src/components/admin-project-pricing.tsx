@@ -10,7 +10,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { premadeAvailabilityKey, usePremadeAvailability } from "@/hooks/use-site-availability";
-import { usePaymentEnvironment } from "@/lib/razorpay";
 import {
   deleteListing,
   listAdminListings,
@@ -57,16 +56,15 @@ async function resizeImage(file: File): Promise<string> {
 }
 
 export function AdminProjectPricing() {
-  const environment = usePaymentEnvironment();
   const queryClient = useQueryClient();
   const list = useServerFn(listAdminListings);
   const save = useServerFn(saveListing);
   const flags = useServerFn(setListingFlags);
   const remove = useServerFn(deleteListing);
   const [draft, setDraft] = useState<Draft | null>(null);
-  const key = ["admin-premade-listings", environment];
+  const key = ["admin-premade-listings"];
 
-  const { data: listings = [], isPending } = useQuery({ queryKey: key, queryFn: () => list({ data: { environment } }) });
+  const { data: listings = [], isPending } = useQuery({ queryKey: key, queryFn: () => list() });
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: key });
     void queryClient.invalidateQueries({ queryKey: ["premade-listings"] });
@@ -76,7 +74,6 @@ export function AdminProjectPricing() {
   const saveMutation = useMutation({
     mutationFn: (d: Draft) => save({ data: {
       ...(d.id ? { id: d.id } : {}),
-      environment,
       title: d.title,
       description: d.description,
       techStack: d.techStack,

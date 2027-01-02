@@ -1,18 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { confirmOrder, configuredRazorpayEnvironment } = vi.hoisted(() => ({
+const { confirmOrder, configuredRazorpayEnvironment, paymentEnvironment } = vi.hoisted(() => ({
+  paymentEnvironment: vi.fn(() => "sandbox"),
   confirmOrder: vi.fn(),
   configuredRazorpayEnvironment: vi.fn((): "sandbox" | "live" | null => "sandbox"),
 }));
-vi.mock("@tanstack/react-start", () => ({ createServerFn: () => ({ middleware: () => ({ inputValidator: () => ({ handler: (handler: unknown) => handler }) }) }) }));
+vi.mock("@tanstack/react-start", () => ({ createServerFn: () => { const b = { middleware: () => b, inputValidator: () => b, handler: (handler: unknown) => handler }; return b; } }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
-vi.mock("@/lib/razorpay.server", () => ({ confirmOrder, configuredRazorpayEnvironment }));
+vi.mock("@/lib/razorpay.server", () => ({ confirmOrder, configuredRazorpayEnvironment, paymentEnvironment }));
 
 import { getProjectPurchase, listProjectPurchases } from "./premade.functions";
 
 type Context = { userId: string; supabase: unknown };
-const getHandler = getProjectPurchase as unknown as (i: { data: { id: string; environment: "sandbox" | "live" }; context: Context }) => Promise<{ owned: boolean; projectId: string | null }>;
-const listHandler = listProjectPurchases as unknown as (i: { data: { environment: "sandbox" | "live" }; context: Context }) => Promise<unknown[]>;
+const getHandler = getProjectPurchase as unknown as (i: { data: { id: string }; context: Context }) => Promise<{ owned: boolean; projectId: string | null }>;
+const listHandler = listProjectPurchases as unknown as (i: { context: Context }) => Promise<unknown[]>;
 
 function pendingQuery() {
   const query = { select: vi.fn(), eq: vi.fn(), then: vi.fn() };
@@ -41,7 +42,7 @@ describe("purchase reads", () => {
     const purchases = singlePurchaseQuery();
     const supabase = { from: vi.fn((table: string) => table === "razorpay_orders" ? pending : purchases) };
 
-    expect(await getHandler({ data: { id: "listing", environment: "sandbox" }, context: { userId: "owner", supabase } })).toEqual({ owned: true, projectId: "workspace" });
+    expect(await getHandler({ data: { id: "listing" }, context: { userId: "owner", supabase } })).toEqual({ owned: true, projectId: "workspace" });
     expect(confirmOrder).toHaveBeenCalledWith("pending-order");
     expect(pending.eq).toHaveBeenCalledWith("user_id", "owner");
     expect(purchases.eq).toHaveBeenCalledWith("user_id", "owner");
@@ -51,10 +52,11 @@ describe("purchase reads", () => {
 
   it("returns an existing completed purchase without Razorpay keys and does not reconcile pending orders", async () => {
     configuredRazorpayEnvironment.mockReturnValue(null);
+    paymentEnvironment.mockReturnValueOnce("live");
     const purchases = singlePurchaseQuery();
     const supabase = { from: vi.fn(() => purchases) };
 
-    expect(await getHandler({ data: { id: "listing", environment: "live" }, context: { userId: "owner", supabase } })).toEqual({ owned: true, projectId: "workspace" });
+    expect(await getHandler({ data: { id: "listing" }, context: { userId: "owner", supabase } })).toEqual({ owned: true, projectId: "workspace" });
     expect(confirmOrder).not.toHaveBeenCalled();
     expect(supabase.from).toHaveBeenCalledTimes(1);
     expect(supabase.from).toHaveBeenCalledWith("project_purchases");
@@ -71,7 +73,7 @@ describe("purchase reads", () => {
     purchases.then.mockImplementation((resolve) => resolve({ data: [{ catalog_project_id: "listing", project_id: "workspace" }], error: null }));
     const supabase = { from: vi.fn(() => purchases) };
 
-    expect(await listHandler({ data: { environment: "sandbox" }, context: { userId: "owner", supabase } })).toEqual([{ catalog_project_id: "listing", project_id: "workspace" }]);
+    expect(await listHandler({ context: { userId: "owner", supabase } })).toEqual([{ catalog_project_id: "listing", project_id: "workspace" }]);
     expect(confirmOrder).not.toHaveBeenCalled();
     expect(purchases.eq).toHaveBeenCalledWith("environment", "sandbox");
     expect(purchases.eq).toHaveBeenCalledWith("user_id", "owner");

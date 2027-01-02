@@ -71,6 +71,7 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
+import { fixedPartIndex, fixRounds } from "@/lib/fix-history";
 import { fixSectionError, generateSection, updateSteps } from "@/lib/builder.functions";
 import { asDataset, datasetFacts } from "@/lib/dataset";
 import { getPlaybook, type DomainPlaybook } from "@/lib/domain-playbooks";
@@ -161,6 +162,8 @@ interface FixRound {
   language?: string;
   reported?: string;
   at?: string;
+  /** Files this fix could not be put into automatically. */
+  not_placed?: string[];
 }
 
 interface FixNotes extends FixRound {
@@ -348,11 +351,13 @@ function BuildPage() {
 
   const fixMutation = useMutation({
     mutationFn: (vars: { sectionId: string; errorText: string }) => fix({ data: vars }),
-    onSuccess: (_r, vars) => {
+    onSuccess: (result, vars) => {
       void invalidate();
       setOpenId(vars.sectionId);
       setFixTokens((prev) => ({ ...prev, [vars.sectionId]: (prev[vars.sectionId] ?? 0) + 1 }));
-      toast.success("Fixed — see the fix report in this step.");
+      if (result.notPlaced.length)
+        toast.warning("The fix is ready, but one file needs you to paste it in. See this step.");
+      else toast.success("Fixed — see the fix report in this step.");
     },
 
     onError: (error: unknown) =>
@@ -1715,10 +1720,11 @@ function SectionCard({
                       <StepRecap recap={previewSection.walkthrough} showAll />
                     </div>
                   ) : null}
-                  {fixRounds(previewSection.fix_notes).map((round, roundIndex) => (
+                  {fixRounds<FixRound>(previewSection.fix_notes).map((round, roundIndex) => (
                     <FixRoundCard
                       key={`fullscreen-fix-${round.at ?? roundIndex}`}
                       round={round}
+                      parts={previewSection.blocks}
                       index={roundIndex}
                       language={round.language || previewSection.language}
                       partLabel={playbook.buildsCode ? "Part" : "Deliverable"}
@@ -1898,10 +1904,11 @@ function SectionCard({
             <StepRecap recap={section.walkthrough} />
           ) : null}
 
-          {fixRounds(section.fix_notes).map((round, ri) => (
+          {fixRounds<FixRound>(section.fix_notes).map((round, ri) => (
             <FixRoundCard
               key={`round-${round.at ?? ri}`}
               round={round}
+              parts={section.blocks}
               index={ri}
               language={round.language || section.language}
               partLabel={playbook.buildsCode ? "Part" : "Deliverable"}
@@ -2002,24 +2009,16 @@ function SectionCard({
   );
 }
 
-/** Older sections stored a single fix object; newer ones store a list of rounds. */
-function fixRounds(notes: FixNotes | null): FixRound[] {
-  if (!notes) return [];
-  if (Array.isArray(notes.rounds)) return notes.rounds;
-  if (notes.diagnosis || notes.error_explained || (notes.changes?.length ?? 0) > 0) {
-    return [notes];
-  }
-  return [];
-}
-
 function FixRoundCard({
   round,
+  parts,
   index,
   language,
   partLabel,
   buildsCode,
 }: {
   round: FixRound;
+  parts: Block[];
   index: number;
   language: string;
   partLabel: string;
@@ -2105,6 +2104,13 @@ function FixRoundCard({
           </div>
         ) : null}
 
+        {round.not_placed?.length ? (
+          <p className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm" role="note">
+            We couldn’t put this fix into {round.not_placed.join(", ")} for you, because the code
+            there is different from this step. Copy the fixed code into Code editor and save.
+          </p>
+        ) : null}
+
         {fixedBlocks.length ? (
           <div className="space-y-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -2114,7 +2120,8 @@ function FixRoundCard({
             {fixedBlocks.map((block, bi) => (
               <div key={`fixed-${bi}-${block.title ?? ""}`} className="space-y-2">
                 <p className="text-sm font-semibold">
-                  {partLabel} {block.part_number ?? bi + 1} fixed
+                  {partLabel} {fixedPartIndex(parts, block) + 1 || (block.part_number ?? bi + 1)}{" "}
+                  fixed
                   {block.title ? ` — ${block.title}` : ""}
                 </p>
                 {buildsCode && block.file ? (

@@ -4,7 +4,6 @@ import { CheckCircle2, Loader2 } from "lucide-react";
 import { useEffect } from "react";
 
 import { Button } from "@/components/ui/button";
-import { usePaymentEnvironment } from "@/lib/razorpay";
 import { getProjectPurchase } from "@/lib/premade.functions";
 
 export const Route = createFileRoute("/_authenticated/checkout/success")({
@@ -25,12 +24,11 @@ export const Route = createFileRoute("/_authenticated/checkout/success")({
 
 function CheckoutSuccess() {
   const { project } = Route.useSearch();
-  const environment = usePaymentEnvironment();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data } = useQuery({
-    queryKey: ["project-purchase", project, environment],
-    queryFn: () => getProjectPurchase({ data: { id: project, environment } }),
+    queryKey: ["project-purchase", project],
+    queryFn: () => getProjectPurchase({ data: { id: project } }),
     enabled: Boolean(project),
     refetchInterval: (query) => query.state.data?.owned ? false : 1500,
   });

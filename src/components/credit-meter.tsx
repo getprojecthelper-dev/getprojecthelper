@@ -4,20 +4,20 @@
  */
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, Loader2, Sparkles, Zap } from "lucide-react";
+import { Check, Loader2, Zap } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { ACTION_LABELS, formatCredits } from "@/lib/credit-costs";
-import { getLastCharge } from "@/lib/credits.functions";
+import { chargeOf } from "@/lib/run-charge";
 import { cn } from "@/lib/utils";
 
 interface MeterState {
+  /** Number of the run on show; it changes when a newer action starts. */
+  run: number;
   active: boolean;
   label: string;
   estimate: number;
   spent: number;
-  /** True while we look up the real settled amount in the ledger. */
-  settling: boolean;
   startedAt: number;
   finishedAt: number | null;
   /** Bumped whenever a run settles or fails, so listeners can refresh balances. */
@@ -25,11 +25,11 @@ interface MeterState {
 }
 
 const initial: MeterState = {
+  run: 0,
   active: false,
   label: "",
   estimate: 0,
   spent: 0,
-  settling: false,
   startedAt: 0,
   finishedAt: null,
   revision: 0,
@@ -49,72 +49,45 @@ export const creditMeter = {
     return () => listeners.delete(listener);
   },
   get: () => state,
-  start(action: string) {
+  /** Returns the run's number, so only that run can finish what the meter shows. */
+  start(action: string): number {
     const meta = ACTION_LABELS[action] ?? { label: "Working", estimate: 3 };
     set({
+      run: state.run + 1,
       active: true,
       label: meta.label,
       estimate: meta.estimate,
       spent: 0,
-      settling: false,
       startedAt: Date.now(),
       finishedAt: null,
     });
+    return state.run;
   },
-  finish(spent?: number) {
-    if (typeof spent === "number") {
-      set({
-        active: false,
-        spent,
-        settling: false,
-        finishedAt: Date.now(),
-        revision: state.revision + 1,
-      });
-      return;
-    }
-
-    // The hold settles server-side; read what the ledger actually charged
-    // instead of showing the reserved estimate.
-    const since = new Date(state.startedAt - 5_000).toISOString();
-    set({ active: false, spent: 0, settling: true, finishedAt: Date.now() });
-
-    void (async () => {
-      for (let attempt = 0; attempt < 6; attempt += 1) {
-        try {
-          const { charged } = await getLastCharge({ data: { since } });
-          if (charged !== null) {
-            set({ spent: charged, settling: false, revision: state.revision + 1 });
-            return;
-          }
-        } catch {
-          break;
-        }
-        await new Promise((resolve) => setTimeout(resolve, 600));
-      }
-      set({ settling: false, revision: state.revision + 1 });
-    })();
+  /** `spent` is the total the ledger charged for this run. */
+  finish(run: number, spent: number) {
+    // A newer action is on show; only refresh the balance for this one.
+    if (run !== state.run) return set({ revision: state.revision + 1 });
+    set({ active: false, spent, finishedAt: Date.now(), revision: state.revision + 1 });
   },
-  cancel() {
-    set({
-      active: false,
-      spent: 0,
-      settling: false,
-      finishedAt: null,
-      revision: state.revision + 1,
-    });
+  cancel(run: number) {
+    if (run !== state.run) return set({ revision: state.revision + 1 });
+    set({ active: false, spent: 0, finishedAt: null, revision: state.revision + 1 });
   },
 };
 
 /** Wrap any AI server function so the meter runs while it is in flight. */
 export function withMeter<A extends unknown[], R>(action: string, fn: (...args: A) => Promise<R>) {
   return async (...args: A): Promise<R> => {
-    creditMeter.start(action);
+    const run = creditMeter.start(action);
     try {
       const result = await fn(...args);
-      creditMeter.finish();
+      creditMeter.finish(run, chargeOf(result) ?? 0);
       return result;
     } catch (error) {
-      creditMeter.cancel();
+      // A run that fails part-way can still have paid for the AI calls that worked.
+      const charged = chargeOf(error);
+      if (charged) creditMeter.finish(run, charged);
+      else creditMeter.cancel(run);
       throw error;
     }
   };
@@ -142,12 +115,12 @@ export function CreditMeter() {
 
   useEffect(() => {
     if (meter.active || meter.finishedAt) setVisible(true);
-    if (!meter.active && !meter.settling && meter.finishedAt) {
+    if (!meter.active && meter.finishedAt) {
       const id = window.setTimeout(() => setVisible(false), 4000);
       return () => window.clearTimeout(id);
     }
     return undefined;
-  }, [meter.active, meter.settling, meter.finishedAt]);
+  }, [meter.active, meter.finishedAt]);
 
   if (!visible) return null;
 
@@ -168,7 +141,7 @@ export function CreditMeter() {
         className={cn(
           "credit-run-toast rounded-2xl border p-4 shadow-xl backdrop-blur",
           "animate-in fade-in slide-in-from-bottom-2",
-          meter.active ? "is-running" : meter.settling ? "is-settling" : "is-complete",
+          meter.active ? "is-running" : "is-complete",
         )}
         aria-live="polite"
         role="status"
@@ -178,28 +151,20 @@ export function CreditMeter() {
             <span className="credit-run-toast__mark" aria-hidden="true">
               {meter.active ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
-              ) : meter.settling ? (
-                <Sparkles className="h-4 w-4" />
               ) : (
                 <Check className="h-4 w-4" />
               )}
             </span>
             <span className="min-w-0">
-              <span className="block text-sm font-semibold leading-5">
-                {meter.active ? meter.label : meter.settling ? "Settling credits" : "Run complete"}
-              </span>
+              <span className="block text-sm font-semibold leading-5">{meter.label}</span>
               <span className="credit-run-toast__eyebrow">
-                {meter.active
-                  ? "AI IN PROGRESS"
-                  : meter.settling
-                    ? "FINALISING USAGE"
-                    : "USAGE SUMMARY"}
+                {meter.active ? "AI IN PROGRESS" : "FINISHED"}
               </span>
             </span>
           </div>
           <span className="credit-run-toast__amount">
             <Zap className="h-3.5 w-3.5" />
-            {meter.settling ? "…" : formatCredits(meter.active ? running : meter.spent)}
+            {formatCredits(meter.active ? running : meter.spent)}
             <span>credits</span>
           </span>
         </div>
@@ -223,11 +188,9 @@ export function CreditMeter() {
             ? overHold
               ? `Above the ${formatCredits(meter.estimate)}-credit hold — the run continues and you pay what it uses.`
               : `Holding ${formatCredits(meter.estimate)} credits — you only pay for what the run uses.`
-            : meter.settling
-              ? "Working out the exact cost…"
-              : meter.spent === 0
-                ? "No credits were used for this run."
-                : `Charged ${formatCredits(meter.spent)} credits for this run.`}
+            : meter.spent === 0
+              ? "No credits were used for this run."
+              : `Charged ${formatCredits(meter.spent)} credits for this run.`}
         </p>
       </div>
     </div>

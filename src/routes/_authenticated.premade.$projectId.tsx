@@ -6,10 +6,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
-import {
-  usePaymentEnvironment,
-  useRazorpayCheckout,
-} from "@/lib/razorpay";
+import { useRazorpayCheckout } from "@/lib/razorpay";
 import { getLiveListing } from "@/lib/premade-listings.functions";
 import { getProjectPurchase } from "@/lib/premade.functions";
 import { DOMAINS, getTemplate } from "@/lib/project-domain";
@@ -33,7 +30,6 @@ function ProjectDetails() {
   const { projectId } = Route.useParams();
   const { user } = useAuth();
   const navigate = useNavigate();
-  const environment = usePaymentEnvironment();
   const { openProjectCheckout } = useRazorpayCheckout();
   const [busy, setBusy] = useState(false);
   const { data: entry, isPending } = useQuery({
@@ -41,8 +37,8 @@ function ProjectDetails() {
     queryFn: () => getLiveListing({ data: { id: projectId } }),
   });
   const { data: purchase } = useQuery({
-    queryKey: ["project-purchase", projectId, environment],
-    queryFn: () => getProjectPurchase({ data: { id: projectId, environment } }),
+    queryKey: ["project-purchase", projectId],
+    queryFn: () => getProjectPurchase({ data: { id: projectId } }),
   });
   if (isPending)
     return (

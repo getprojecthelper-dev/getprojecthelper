@@ -2,14 +2,15 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { getPlan } from "@/lib/plans";
-import { cancellationAtCycleEnd, subscriptionHasAccess } from "@/lib/payment-rules";
+import { cancellationAtCycleEnd, planInUse } from "@/lib/payment-rules";
 const input = z.object({ environment: z.enum(["sandbox", "live"]) });
 
+/** The plan the project limit uses too: same payment mode, same rule. */
 export const getMyPlan = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => input.parse(i))
-  .handler(async ({ data, context }) => {
-    const { configuredRazorpayEnvironment, syncSubscription } = await import("@/lib/razorpay.server");
-    const environment = data.environment;
+  .handler(async ({ context }) => {
+    const { configuredRazorpayEnvironment, paymentEnvironment, rememberPaymentMode, syncSubscription } = await import("@/lib/razorpay.server");
+    const environment = paymentEnvironment();
+    await rememberPaymentMode();
     const { data: rows, error } = await context.supabase.from("subscriptions").select("*").eq("user_id", context.userId).eq("environment", environment).order("created_at", { ascending: false });
     if (error) throw error;
     if (configuredRazorpayEnvironment() === environment) {
@@ -19,7 +20,7 @@ export const getMyPlan = createServerFn({ method: "GET" }).middleware([requireSu
     }
     const { data: subscriptions, error: readError } = await context.supabase.from("subscriptions").select("*").eq("user_id", context.userId).eq("environment", environment).order("created_at", { ascending: false });
     if (readError) throw readError;
-    const sub = subscriptions?.filter(s => subscriptionHasAccess(s.status, s.current_period_end)).sort((a, b) => getPlan(b.plan).projectLimit - getPlan(a.plan).projectLimit)[0];
+    const sub = planInUse(subscriptions ?? [], environment);
     return { plan: getPlan(sub?.plan ?? "free").id, status: sub?.status ?? null, periodEnd: sub?.current_period_end ?? null, cancelAtPeriodEnd: Boolean(sub?.cancel_at_period_end), provider: sub?.payment_provider ?? null, currency: sub?.currency ?? null, amount: sub?.amount_cents ?? null };
   });
 export const changePlan = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])

@@ -11,6 +11,7 @@ export interface Plan {
   priceId: string | null;
   tagline: string;
   credits: number;
+  /** The database enforces the same numbers in plan_project_limit(). */
   projectLimit: number;
   badge?: string;
   /** Hidden from new purchases while existing subscribers keep their plan. */
@@ -18,7 +19,9 @@ export interface Plan {
   features: string[];
 }
 
-export const PLANS: Plan[] = [
+const projectsLine = (limit: number) => `${limit} active project${limit === 1 ? "" : "s"}`;
+
+const ALLOWANCES: Plan[] = [
   {
     id: "free",
     name: "Free",
@@ -30,7 +33,6 @@ export const PLANS: Plan[] = [
     projectLimit: 1,
     features: [
       "100 free joining credits",
-      "1 active project",
       "Download files and folders as ZIP",
       "Project documentation",
     ],
@@ -48,7 +50,6 @@ export const PLANS: Plan[] = [
     projectLimit: 2,
     features: [
       "1,000 AI credits",
-      "2 active projects",
       "Everything in Free",
       "Requirements, tasks and schedule",
       "Research and dataset guidance",
@@ -68,7 +69,6 @@ export const PLANS: Plan[] = [
     projectLimit: 3,
     features: [
       "1,000 credits each month",
-      "3 active projects",
       "Better project suggestions",
       "Find relevant research papers",
       "Student viva practice",
@@ -88,12 +88,17 @@ export const PLANS: Plan[] = [
     projectLimit: 15,
     features: [
       "3,000 total credits",
-      "15 active projects",
       "Everything in Student",
       "Production-level code",
     ],
   },
 ];
+
+/** The project line comes from projectLimit, so Pricing can't promise a different number. */
+export const PLANS: Plan[] = ALLOWANCES.map((plan) => ({
+  ...plan,
+  features: [plan.features[0]!, projectsLine(plan.projectLimit), ...plan.features.slice(1)],
+}));
 
 export const getPlan = (id: string | null | undefined): Plan =>
   PLANS.find((p) => p.id === id) ?? PLANS[0]!;

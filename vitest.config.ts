@@ -39,6 +39,11 @@ export default defineConfig({
       "src/lib/code-quality.test.ts",
       "src/lib/code-generation.test.ts",
       "src/lib/readme-details.test.ts",
+      "src/lib/fix-history.test.ts",
+      "src/lib/project-workspace.test.ts",
+      "src/lib/project-workspace.server.test.ts",
+      "src/components/credit-meter.test.ts",
+      "src/lib/run-charge.test.ts",
     ],
   },
 });

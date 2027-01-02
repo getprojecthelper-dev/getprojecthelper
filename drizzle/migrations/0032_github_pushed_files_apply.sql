@@ -1,0 +1,1 @@
+ALTER TABLE public.project_github_repos ADD COLUMN IF NOT EXISTS pushed_files jsonb;
